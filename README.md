@@ -100,7 +100,7 @@ StrengthApp-Store/
 # Instalar dependencias
 npm install
 
-# Ejecutar suite de pruebas (24 tests automatizados)
+# Ejecutar las suites automatizadas
 npm test
 
 # Ejecutar linter
@@ -112,6 +112,30 @@ npm run sync
 # Servir localmente para pruebas web
 npm run serve
 ```
+
+## ✅ Estado de verificación
+
+La comprobación local completa se ejecuta con:
+
+```bash
+npm run verify
+```
+
+Este comando genera el bundle, verifica su presencia, ejecuta ESLint y las seis
+suites automatizadas actuales: seguridad e integridad, analítica, RIR,
+temporadas, dispatcher de cambios y ausencia de manejadores inline.
+
+Para crear un APK instalable de desarrollo en Android:
+
+```bash
+npm run sync
+cd android
+./gradlew assembleDebug
+```
+
+El resultado es `android/app/build/outputs/apk/debug/app-debug.apk`. Es un APK
+de depuración firmado con la clave debug local: es apropiado para instalación
+personal y pruebas, pero no para publicar en Google Play.
 
 ---
 
