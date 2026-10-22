@@ -163,6 +163,14 @@ export const analytics = {
         return analytics.filterPeriod(base, bounds);
     },
     movingTrend: (exposures) => exposures.map((item, indexOffset) => ({ ...item, trend: round(exposures.slice(Math.max(0, indexOffset - 2), indexOffset + 1).reduce((sum, value) => sum + value.adjusted_e1rm, 0) / Math.min(3, indexOffset + 1)), consolidated: indexOffset >= 2 })),
+    // [T-04] Un periodo que apunta a una temporada inexistente dejaría la vista
+    // vacía (periodBounds → null). Resolvemos siempre a un periodo con datos.
+    effectivePeriod: (period, seasons = {}) => {
+        const active = Object.values(seasons || {}).some(item => item && !item.end_date);
+        if (period === 'active_season' && !active) return 'last_30_days';
+        if (typeof period === 'string' && period.startsWith('season:') && !(seasons || {})[period.slice(7)]) return 'all_time';
+        return period || 'all_time';
+    },
     periodBounds: (period, seasons = {}, now = new Date()) => {
         const today = day(now);
         if (period === 'active_season') { const active = Object.values(seasons).find(item => !item.end_date); return active ? { start: active.start_date, end: today } : null; }

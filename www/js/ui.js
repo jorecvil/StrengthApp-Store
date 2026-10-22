@@ -787,16 +787,17 @@ export const ui = {
         const variants = analytics.getVariants(db);
         const selected = state.analyticsExerciseKey || variants[0]?.exercise_key || null;
         const activeSeason = Object.values(db.seasons || {}).find(season => !season.end_date);
+        const period = analytics.effectivePeriod(state.analyticsPeriod, db.seasons);
         const display = (value, suffix = '') => value === null || value === undefined ? '—' : `${value}${suffix}`;
         const periods = [['active_season', 'Temporada', !activeSeason], ['last_30_days', 'Último mes'], ['last_3_months', '3 meses'], ['last_6_months', '6 meses'], ['last_year', '1 año'], ['all_time', 'Toda la vida'], ...Object.values(db.seasons || {}).filter(season => season.end_date).sort((a, b) => b.start_date.localeCompare(a.start_date)).map(season => [`season:${season.season_id}`, season.name])];
-        const selectedSeasonId = state.analyticsPeriod?.startsWith('season:') ? state.analyticsPeriod.slice(7) : null;
-        const bundleKey = `${state.analyticsPeriod ?? ''}|${selected ?? ''}`;
+        const selectedSeasonId = period.startsWith('season:') ? period.slice(7) : null;
+        const bundleKey = `${period}|${selected ?? ''}`;
         const modifiedAt = db?.modified_at || '';
         let bundle = analyticsCache.db === db && analyticsCache.modifiedAt === modifiedAt && analyticsCache.key === bundleKey
             ? analyticsCache.value
             : null;
         if (!bundle) {
-            const bounds = analytics.periodBounds(state.analyticsPeriod, db.seasons);
+            const bounds = analytics.periodBounds(period, db.seasons);
             const metrics = analytics.summarize(db, selected, bounds);
             const seasonReport = selectedSeasonId ? (await import('./seasons.js')).seasons.summary(db, selectedSeasonId) : null;
             bundle = {
@@ -824,7 +825,7 @@ export const ui = {
             <header><button type="button" class="ghost" data-action="goHome">← Inicio</button><h3>Análisis de Esfuerzo</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button></header>
             <main class="container analytics-view">
                 <section class="card"><div class="flex justify-between align-center"><strong>${activeSeason ? utils.esc(activeSeason.name) : 'Sin temporada activa'}</strong><div class="flex gap-s"><button type="button" class="secondary small" data-action="createSeason">${activeSeason ? 'Nueva' : 'Crear'} temporada</button>${activeSeason ? '<button type="button" class="ghost small" data-action="closeActiveSeason">Cerrar</button>' : ''}<button type="button" class="ghost small" data-action="manageSeasons">Gestionar</button></div></div>${activeSeason ? `<button type="button" class="ghost small mt-m" data-action="exportSeasonJSON" data-season-id="${utils.esc(activeSeason.season_id)}">Exportar resumen</button>` : ''}</section>
-                <label class="text-small text-muted">Periodo<select data-change-action="selectAnalyticsPeriod">${periods.map(([id, label, disabled]) => `<option value="${utils.esc(id)}" ${disabled ? 'disabled' : ''} ${id === state.analyticsPeriod && !disabled ? 'selected' : ''}>${utils.esc(label)}${disabled ? ' (crea una temporada)' : ''}</option>`).join('')}</select></label>
+                <label class="text-small text-muted">Periodo<select data-change-action="selectAnalyticsPeriod">${periods.map(([id, label, disabled]) => `<option value="${utils.esc(id)}" ${disabled ? 'disabled' : ''} ${id === period && !disabled ? 'selected' : ''}>${utils.esc(label)}${disabled ? ' (crea una temporada)' : ''}</option>`).join('')}</select></label>
                 <label class="text-small text-muted">Variante<select data-change-action="selectAnalyticsVariant">${variants.length ? variants.map(item => `<option value="${utils.esc(item.exercise_key)}" ${item.exercise_key === selected ? 'selected' : ''}>${utils.esc(item.display_name)}${item.equipment_name !== 'General' ? ` (${utils.esc(item.equipment_name)})` : ''}</option>`).join('') : '<option>Sin series completadas</option>'}</select></label>
                 <section class="analytics-grid" aria-label="Resumen del periodo">
                     <article class="card"><span class="text-small text-muted">e1RM referencia</span><strong>${display(metrics.reference_e1rm, ' kg')}</strong></article>
