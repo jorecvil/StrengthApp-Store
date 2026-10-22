@@ -11,6 +11,12 @@ android/local.properties
 # Keystore (NUNCA versionar)
 keystore/strengthapp-release.jks
 keystore.properties
+android/keystore/
+android/keystore.properties*
+!android/keystore.properties.example
+
+# Source maps generados (el bundle versionado es dist/app.js)
+www/dist/*.map
 
 # Build outputs (firmas)
 dist/*.aab
