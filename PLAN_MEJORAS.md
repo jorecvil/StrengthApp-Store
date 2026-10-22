@@ -140,8 +140,9 @@ Detalle técnico en [`docs/IA-ONDEVICE.md`](docs/IA-ONDEVICE.md).
 > Backlog derivado de [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md). La secuencia
 > detallada, estimaciones y gates están en
 > [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md)
-> (**H1 ejecutado; T-02 pendiente de la clave de firma**). No bloquea el primer
-> envío salvo los puntos marcados como **pre-release**.
+> (**H1 y bugs H2 P2/P3 ejecutados; T-02 pendiente de la clave de firma; UX core
+> T-30…T-41 en curso**). No bloquea el primer envío salvo los puntos marcados
+> como **pre-release**.
 
 ### 5.1 Pre-release (cerrar antes de subir el AAB)
 
@@ -153,13 +154,13 @@ Detalle técnico en [`docs/IA-ONDEVICE.md`](docs/IA-ONDEVICE.md).
 
 ### 5.2 Primera actualización (semana 1)
 
-- [ ] **P2** Numeración de semana = `max(week_number) + 1` tras borrados
+- [x] **P2** Numeración de semana = `max(week_number) + 1` tras borrados — T-10
 - [x] **P2** Temporizador: parar al salir de la vista/finalizar sesión; barra en Semana/Sesión — T-07 (configurable queda en 5.3)
-- [ ] **P2** Bloquear `toggleComplete` en sesión completada o añadir "Reabrir sesión"
-- [ ] **P2** Búsqueda: resetear página y conservar la posición del cursor
-- [ ] **P2** Limpiar `input.value` tras importar para permitir reelegir el mismo archivo
+- [x] **P2** Bloquear `toggleComplete` en sesión completada — T-11 ("Reabrir sesión" queda en 5.3)
+- [x] **P2** Búsqueda: resetear página y conservar la posición del cursor — T-12
+- [x] **P2** Limpiar `input.value` tras importar para permitir reelegir el mismo archivo — T-13
 - [ ] UX: borrar serie individual + undo; contexto del plan en el modal de serie
-- [ ] Tests de los huecos: numeración, sesión bloqueada (+ restore-replace y timer ya cubiertos)
+- [x] Tests de los huecos: numeración, sesión bloqueada, búsqueda, archivos, versión, assets, UI P3, formularios y confirms (28 suites en total)
 
 ### 5.3 Medio plazo
 
@@ -167,7 +168,8 @@ Detalle técnico en [`docs/IA-ONDEVICE.md`](docs/IA-ONDEVICE.md).
 - [ ] Temporizador configurable (auto-inicio, duración recordada, sonido)
 - [ ] Exportar BD completa + "crear backup ahora"; importar varias semanas
 - [ ] Historial con orden/filtros; agenda con `scheduled_date`
-- [ ] Accesibilidad (aria-labels, foco en modales), tema automático sin FOUC
+- [x] Accesibilidad base: `aria-label`/`aria-pressed` en timer, tema, export y checks — T-21 (QA TalkBack pendiente)
+- [x] Tema sin FOUC: aplicar el tema antes del primer pintado — T-22 (opción "Sistema" en T-41)
 - [ ] Partir `ui.js`/`actions.js` y añadir E2E de Android
 - [ ] Diferidos ya conocidos: B.8 (merge por serie), E.2, E.6; validar F1–F3 en dispositivo físico
 

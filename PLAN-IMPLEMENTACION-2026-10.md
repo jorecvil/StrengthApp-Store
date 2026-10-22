@@ -1,6 +1,6 @@
 # Plan de implementación — Hallazgos de la auditoría (oct. 2026)
 
-**Fecha:** 2026-10-22 · **Origen:** [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md) · **Estado:** **PLANIFICADO — NO INICIADO**
+**Fecha:** 2026-10-22 · **Origen:** [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md) · **Estado:** **EN EJECUCIÓN — H1 y bugs H2 P2/P3 cerrados; T-02 y UX core H2 pendientes**
 **Alcance:** convertir los hallazgos P0/P1/P2/P3/P4 y las 28 mejoras UX en tareas ejecutables, con orden, criterios de aceptación, tests y verificación.
 
 > **Regla de oro:** este documento no autoriza a tocar código. La implementación
@@ -21,8 +21,10 @@
 | `T-06` Cierre de conflictos con fallo de cuota | ✅ Hecha | test P1-3 + reintento |
 | `T-07` Ciclo de vida del timer | ✅ Hecha | `test_rest_timer.mjs` |
 | `T-08` CHANGELOG + cierre documental | ✅ Hecha | `CHANGELOG.md`, status/auditoría/plan |
+| `T-10`…`T-13` bugs P2 de H2 | ✅ Hechas | `test_week_numbering`, `test_session_lock`, `test_search_state`, `test_file_input` |
+| `T-14`…`T-24` bugs P3 de H2 | ✅ Código y tests | 11/12 P3 (P3-5 pasa a H3/T-51) + 5 suites nuevas; T-16/T-21/T-22 pendientes de QA manual |
 
-**Verificación H1:** `npm run verify` exit 0 con **19 suites**; `npm run perf` dentro de umbral; árbol limpio. Lo único que impide cerrar H1 es `T-02`.
+**Verificación actual:** `npm run verify` exit 0 con **28 suites**; `npm run perf` render 0,46 ms / save 1,64 ms; árbol limpio. Para cerrar H1 solo falta `T-02`; para cerrar H2 faltan T-30…T-41 y la QA manual.
 
 ---
 
@@ -33,7 +35,7 @@ Se proponen **tres hitos** para no mezclar el desbloqueo del release con refacto
 | Hito | Versión | Objetivo | Alcance | Esfuerzo | Criterio de salida |
 |---|---|---|---:|---:|---|
 | **H1 — Desbloqueo** | `v1.1.0` | Poder publicar con seguridad | P0-1, P0-2, P1-1…P1-3, P2-2, commit del trabajo, CHANGELOG | **2–3 días** | AAB firmado con clave real + `verify` verde + árbol limpio |
-| **H2 — Estabilización** | `v1.1.1` | Quitar rozamientos y bugs P2/P3 | P2-1, P2-3…P2-5, P3-1…P3-12, UX-1…UX-6, UX-16…UX-21 | **8–10 días** | 20+ suites verdes + QA manual en dispositivo |
+| **H2 — Estabilización** | `v1.1.1` | Quitar rozamientos y bugs P2/P3 | P2-1, P2-3…P2-5, P3-1…P3-12 (P3-5 → T-51), UX-1…UX-6, UX-16…UX-21 | **8–10 días** | 28 suites verdes + QA manual en dispositivo |
 | **H3 — Madurez** | `v1.2.0` | Producto y deuda técnica | UX-7…UX-15, UX-22…UX-28, P4-1…P4-6, refactor `ui.js` | **15–20 días** | E2E Android + cobertura de vistas + bundle estable |
 
 **Decisión D-01:** el refactor de `ui.js`/`actions.js` **no** entra en H1 ni H2. Se planifica en H3 para no arriesgar el release.
@@ -56,7 +58,7 @@ Se proponen **tres hitos** para no mezclar el desbloqueo del release con refacto
 | P2-3 sesión bloqueada | `T-11` | H2 | Media |
 | P2-4 búsqueda/paginación | `T-12` | H2 | Media |
 | P2-5 reelegir archivo | `T-13` | H2 | Media |
-| P3-1…P3-12 | `T-14`…`T-24` | H2 | Baja |
+| P3-1…P3-12 (P3-5 → T-51) | `T-14`…`T-24` | H2 | Baja |
 | UX-1 borrar serie/undo | `T-30` | H2 | Alta |
 | UX-2 reabrir sesión | `T-31` | H2 | Alta |
 | UX-3 timer configurable | `T-32` | H2 | Alta |
@@ -228,15 +230,15 @@ git status         # limpio
 | `T-11` | P2-3 | Ocultar `toggleComplete` si `locked` **y** guard en `logic.toggleComplete` (defensa en profundidad). Test `test_session_lock.mjs`. | 0,25 |
 | `T-12` | P2-4 | Al cambiar consulta: `planesPage/historyPage = 0`; conservar `selectionStart/End` al repintar. Test de estado (sin DOM). | 0,5 |
 | `T-13` | P2-5 | `input.value = ''` tras leer el archivo y en `onerror`. Test manual + unitario del handler. | 0,1 |
-| `T-14` | P3-1 | Marcar "4+" cuando `rir === 4 && !rir_is_open_ended`; etiqueta "4 (histórico)". Test de render con mock DOM si es viable. | 0,25 |
+| `T-14` | P3-1 | Botón "4" histórico separado de "4+"; solo 4+ se marca si `rir_is_open_ended`. Test de render (`test_ui_p3.mjs`). | 0,25 |
 | `T-15` | P3-2 | `APP_VERSION` en `config.js`; test que compara con `package.json`; log usa la constante. | 0,1 |
-| `T-16` | P3-3 | Verificar en dispositivo si Capacitor inyecta el bridge; si sí, quitar `<script src="capacitor.js">`; si no, generar stub en build. **Probar Android antes de cerrar.** | 0,25 |
-| `T-17` | P3-4 | Estado `unknown` → "Comprobando IA…" con `aria-live`; sin parpadeo. Extender `test_ai_fallback.mjs`. | 0,1 |
+| `T-16` | P3-3 | Quitado `<script src="capacitor.js">`; Capacitor inyecta `native-bridge.js` desde el WebView. Test estático de assets + **QA Android pendiente**. | 0,25 |
+| `T-17` | P3-4 | Estado `unknown` → "Comprobando IA…" con `aria-live`; sin parpadeo. Cubierto en `test_ui_p3.mjs` y `test_ai_fallback.mjs`. | 0,1 |
 | `T-18` | P3-6 | BOM `\uFEFF` en CSV y fallback a portapapeles + toast si falla el share nativo. Extender `test_regression_extra.mjs`. | 0,25 |
 | `T-19` | P3-7 | `session_id: utils.uuid()`, título con "(Importada)". Test de merge/export/reimport. | 0,1 |
 | `T-20` | P3-8 | Resolver el `confirm` pendiente antes de abrir otro modal. Test de promesa. | 0,1 |
-| `T-21` | P3-9 | Lote de `aria-label`/`aria-pressed` + foco inicial/restaurado en modales. Sin test automático; checklist con TalkBack. | 0,5 |
-| `T-22` | P3-10 | Script inline mínimo antes del CSS que aplica el tema guardado; quitar `class="dark"` fijo. Test visual/manual. | 0,25 |
+| `T-21` | P3-9 | Lote base de `aria-label`/`aria-pressed` (timer, tema, export, checks) + test estático. **QA con TalkBack pendiente**. | 0,5 |
+| `T-22` | P3-10 | Script inline al inicio del body que aplica el tema guardado antes de pintar; sin `class="dark"` fijo y `color-scheme` sincronizado. Test estático + QA visual. | 0,25 |
 | `T-23` | P3-11 | Preview de importación: lista de ejercicios por sesión y avisos (equipo desconocido, carga 0). Test de preview. | 0,5 |
 | `T-24` | P3-12 | `validateFormField` valida números con `validate.number` y `min/max`; error inline en vez de fallback silencioso a 45. Test `test_form_validation.mjs`. | 0,5 |
 
@@ -259,7 +261,7 @@ git status         # limpio
 
 ### Gate de salida H2
 
-- `npm run verify` con **24+ suites** (17 actuales + nuevas).
+- `npm run verify` con **28 suites** (actual; el mínimo del gate era 24).
 - `npm run perf` sin regresión.
 - QA manual en Android real (con y sin Gemini Nano) y web.
 - Sin diálogos nativos (test existente) y sin handlers inline.
@@ -419,8 +421,9 @@ npm run sync       # assets Android sin www/js ni .map
 | D-09 | Pendiente | ¿El reporte de sesión se queda como descarga o pasa a vista in-app (T-51)? | Recomendada vista in-app |
 | D-10 | Pendiente | ¿Se publica PWA (UX-23) en H3 o se mantiene solo APK + web estática? | Abierta |
 | D-11 | 2026-10-22 | H1 ejecutado en 5 commits de código/tests + 4 de documentación; T-03 se agrupó en 3 commits coherentes (feature, docs, auditoría) en lugar de 8. | Aceptada |
+| D-12 | 2026-10-22 | Los bugs H2 se agruparon en dos commits (`3e65de4` P2 y `72b461a` P3) porque comparten `logic.js`/`ui.js`/`actions.js` y el bundle; se añadieron 9 suites (28 en total). | Aceptada |
 
-**Constancia:** documento creado el 2026-10-22. No se ha modificado ningún fichero de la aplicación, tests, scripts ni configuración de build como parte de este plan. La única intervención ha sido documental.
+**Constancia:** documento creado el 2026-10-22. H1 y los bugs H2 P2/P3 ya están implementados, con tests y bundle versionados; la documentación se actualiza en commits separados. T-02 sigue bloqueado por las credenciales del propietario.
 
 ---
 
@@ -440,21 +443,21 @@ npm run sync       # assets Android sin www/js ni .map
 
 ### H2
 
-- [ ] `T-10` Numeración de semanas
-- [ ] `T-11` Bloqueo de sesión
-- [ ] `T-12` Búsqueda/paginación
-- [ ] `T-13` Reelegir archivo
-- [ ] `T-14` RIR 4 histórico
-- [ ] `T-15` Versión única
-- [ ] `T-16` `capacitor.js` web
-- [ ] `T-17` Estado "Comprobando IA"
-- [ ] `T-18` CSV BOM + fallback
-- [ ] `T-19` ID de copia de conflicto
-- [ ] `T-20` Promesa de confirm
-- [ ] `T-21` Aria-labels base
-- [ ] `T-22` Tema sin FOUC
-- [ ] `T-23` Preview enriquecido
-- [ ] `T-24` Validación numérica de formularios
+- [x] `T-10` Numeración de semanas
+- [x] `T-11` Bloqueo de sesión
+- [x] `T-12` Búsqueda/paginación
+- [x] `T-13` Reelegir archivo
+- [x] `T-14` RIR 4 histórico
+- [x] `T-15` Versión única
+- [x] `T-16` `capacitor.js` web (QA Android pendiente)
+- [x] `T-17` Estado "Comprobando IA"
+- [x] `T-18` CSV BOM + fallback
+- [x] `T-19` ID de copia de conflicto
+- [x] `T-20` Promesa de confirm
+- [x] `T-21` Aria-labels base (QA TalkBack pendiente)
+- [x] `T-22` Tema sin FOUC (QA visual pendiente)
+- [x] `T-23` Preview enriquecido
+- [x] `T-24` Validación numérica de formularios
 - [ ] `T-30` Borrar serie + undo
 - [ ] `T-31` Reabrir sesión
 - [ ] `T-32` Timer configurable

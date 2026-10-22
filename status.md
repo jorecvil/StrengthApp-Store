@@ -1,10 +1,10 @@
 # STATUS — StrengthApp-Store
 
-**Fecha:** 2026-10-22 · **Versión:** 1.1.0 (`versionCode 10100`) · **Rama:** `master` · **HEAD:** `9b3d7a2`
-**Estado:** H1 EJECUTADO (T-01, T-03…T-07) · **PENDIENTE:** FIRMA REAL (T-02) + QA EN DISPOSITIVO · **NO PUBLICAR AÚN**
+**Fecha:** 2026-10-22 · **Versión:** 1.1.0 (`versionCode 10100`) · **Rama:** `master` · **HEAD de código:** `72b461a`
+**Estado:** H1 + BUGS H2 P2/P3 EJECUTADOS (T-01, T-03…T-08, T-10…T-24) · **PENDIENTE:** FIRMA REAL (T-02) + QA EN DISPOSITIVO + UX CORE H2 · **NO PUBLICAR AÚN**
 
 > Detalle completo de bugs, usabilidad y backlog: [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
-> Plan de ejecución por fases, con tareas, tests y gates: [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md) (**H1 ejecutado; T-02 pendiente de credenciales**).
+> Plan de ejecución por fases, con tareas, tests y gates: [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md) (**H1 y bugs H2 P2/P3 ejecutados; T-02 pendiente de credenciales; UX core T-30…T-41 por hacer**).
 > Este documento es el resumen operativo; la auditoría es la referencia técnica.
 
 ---
@@ -13,15 +13,16 @@
 
 | Comprobación | Resultado |
 |---|---|
-| `npm run verify` | ✅ exit 0 — build + ESLint + **19 suites** |
-| `npm run perf` | ✅ render 0,47 ms · save 1,70 ms · analytics 0,16 ms (dentro de umbral) |
-| Bundle web | ✅ `www/dist/app.js` 221 036 B min / **55 718 B gzip** |
-| Código fuente | ✅ 17 módulos ES |
-| Tests | ✅ 19 suites, 2 413 líneas (Node ESM, sin framework) |
+| `npm run verify` | ✅ exit 0 — build + ESLint + **28 suites** |
+| `npm run perf` | ✅ render 0,46 ms · save 1,64 ms · analytics 0,15 ms (dentro de umbral) |
+| Bundle web | ✅ `www/dist/app.js` 224 997 B min / **56 804 B gzip** |
+| Código fuente | ✅ 17 módulos ES, 6 792 líneas |
+| Tests | ✅ 28 suites, 3 206 líneas (Node ESM, sin framework) |
 | Build Android | ⚠️ No re-ejecutado en WSL2 ARM64; último AAB/APK verificado el 26-sep |
 | Firma de producción | ❌ Sigue usando credenciales de ejemplo (`Caf12345!`) |
-| Repositorio | ✅ Limpio; trabajo de septiembre versionado en 3 commits + 5 de H1 |
+| Repositorio | ✅ Limpio; trabajo de septiembre + H1 + H2 P2/P3 versionado en commits coherentes |
 | Correcciones H1 | ✅ P1-1, P1-2, P1-3, P2-2 y P0-1 cerrados con tests |
+| Correcciones H2 P2/P3 | ✅ P2-1, P2-3…P2-5 y 11/12 P3 (T-14…T-24) en código con tests; P3-5 pasa a H3/T-51 y T-16/T-21/T-22 requieren QA manual |
 
 ### Bloqueos antes de publicar
 
@@ -39,7 +40,7 @@ Plan de 5 fases para cerrar bugs y rendimiento antes de publicar, sin reescritur
 | Fase | Contenido | Verificación |
 |---|---|---|
 | **A — Empaquetado/CI** | `SOURCEMAP=0` en release, `scripts/prune-android-assets.js` (fuera `www/js` y `.map` del APK), verificación de assets en CI/release, `.at()` eliminado (target es2020) | `./gradlew lintRelease` ✅ |
-| **B — Integridad de datos** | merge desde `getDb()`, backup previo en `restore`, rollback del import, `discardImport`, guard `__proto__`, `flushSave` recola si falla, `flushBackup({sync})`; **H1:** restore-replace y cierre de conflictos comprueban el guardado | `test_data_integrity.mjs` 13/13 |
+| **B — Integridad de datos** | merge desde `getDb()`, backup previo en `restore`, rollback del import, `discardImport`, guard `__proto__`, `flushSave` recola si falla, `flushBackup({sync})`; **H1:** restore-replace y cierre de conflictos comprueban el guardado; **H2:** copia de conflicto con UUID estable | `test_data_integrity.mjs` 14/14 |
 | **C — UI** | `addSet` con reps/load `null`, contador `totalSets`, repintado tras "último válido", parche de fila, búsqueda antes de paginar, `toggleTheme` repinta | `test_ui_fixes.mjs` 7/7 |
 | **D — Errores silenciosos** | `unhandledrejection` + arranque con reintento, spinner de IA con `try/catch`, listener de IA sin duplicar, aviso de guardado throttled, timeout de `canonicalize` | `test_silent_errors.mjs` 7/7 |
 | **E — Rendimiento** | min/max del gráfico una vez, caché de analítica, tarjetas sin copias, `normalizeEquipmentCsv` con `Map`, transiciones concretas, `docs/PERF.md` | `test_perf_fixes.mjs` 6/6 |
@@ -73,12 +74,12 @@ Descartes documentados en `docs/PERF.md`: E.2 (`comparableRir`), E.6 (`TextEncod
 | **P1** | "Sobrescribir todo" ignora fallo de guardado | `actions.js:982` | ✅ T-05 |
 | **P1** | Fusión de backup ignora fallo de guardado | `actions.js:1048` | ✅ T-06 |
 | **P2** | Temporizador sigue vivo fuera del ejercicio | `actions.js:783/819`, `ui.js:684` | ✅ T-07 |
-| **P2** | Números de semana duplicados tras borrar | `logic.js:32`, `actions.js:424` | ⏳ T-10 (H2) |
-| **P2** | Sesión completada permite cambiar estado de ejercicios | `ui.js:679` | ⏳ T-11 (H2) |
-| **P2** | Búsqueda no resetea página y salta el cursor al final | `ui.js:389-404` | ⏳ T-12 (H2) |
-| **P2** | No se puede reelegir el mismo archivo de importación | `actions.js:863-910` | ⏳ T-13 (H2) |
-| **P3** | 12 hallazgos menores (RIR 4, versión v6.7, `capacitor.js` 404, CSV sin BOM, accesibilidad, FOUC…) | ver auditoría §3 | ⏳ H2 |
-| **UX** | 28 mejoras propuestas (borrar serie/undo, reabrir sesión, timer configurable, editar semana, export completo, accesibilidad…) | ver auditoría §4 | ⏳ H2/H3 |
+| **P2** | Números de semana duplicados tras borrar | `logic.js:32`, `actions.js:424` | ✅ T-10 |
+| **P2** | Sesión completada permite cambiar estado de ejercicios | `ui.js:679` | ✅ T-11 |
+| **P2** | Búsqueda no resetea página y salta el cursor al final | `ui.js:389-404` | ✅ T-12 |
+| **P2** | No se puede reelegir el mismo archivo de importación | `actions.js:863-910` | ✅ T-13 |
+| **P3** | 12 hallazgos menores (RIR 4, versión v6.7, `capacitor.js` 404, CSV sin BOM, accesibilidad, FOUC…) | ver auditoría §3 | ✅ 11/12 con T-14…T-24; P3-5 (reporte in-app) queda en H3/T-51; QA manual de T-16/T-21/T-22 pendiente |
+| **UX** | 28 mejoras propuestas (borrar serie/undo, reabrir sesión, timer configurable, editar semana, export completo, accesibilidad…) | ver auditoría §4 | ⏳ H2 (T-30…T-41) / H3 |
 
 Los detalles, reproducción y fix propuesto de cada uno están en [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
 La secuencia de ejecución, estimaciones y criterios de aceptación están en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
@@ -122,15 +123,17 @@ La secuencia de ejecución, estimaciones y criterios de aceptación están en [`
 3. Crear semana vacía, añadir sesión y ejercicio; editar título/fecha/objetivo.
 4. Registrar series con RIR 0–4 y 4+; comprobar badges, 1RM y récords.
 5. Guardar una serie → navegar a Semana/Sesión/Inicio: el temporizador debe verse o detenerse, nunca vibrar invisible (**corregido en H1**, verificar).
-6. Finalizar sesión → ver reporte; intentar editar un ejercicio completado (`toggleComplete` sigue activo hasta T-11, H2).
-7. Backups → fusionar con conflictos y restaurar; probar restore con cuota llena (**corregido en H1**, verificar).
-8. Exportar CSV y abrirlo en Excel con acentos (P3, sin BOM; H2).
-9. IA: sin soporte → fallback limpio; con soporte → F1–F3 en modo avión.
+6. Finalizar sesión → ver reporte; comprobar que la sesión queda de solo lectura y que el botón de completar ejercicio desaparece (**T-11**).
+7. Backups → fusionar con conflictos y restaurar; probar restore con cuota llena (**corregido en H1**, verificar). Al elegir "ambas", la copia debe conservar un UUID válido y el título "(Importada)" tras exportar/reimportar (**T-19**).
+8. Exportar CSV y abrirlo en Excel con acentos: debe conservar tildes por el BOM; en Android, si falla el share, comprobar el aviso y el portapapeles (**T-18**).
+9. IA: al arrancar debe mostrarse "Comprobando IA…" y luego disponible/no disponible sin parpadeo; sin soporte → fallback limpio; con soporte → F1–F3 en modo avión (**T-17**).
+10. Importar el mismo archivo dos veces seguidas y comprobar que el preview se abre en ambas (**T-13**); revisar la lista de ejercicios y los avisos de equipo/carga 0 (**T-23**).
+11. Cambiar a tema claro, recargar y verificar que no hay flash oscuro (**T-22**); recorrer timer, tema, export y series con TalkBack (**T-21**).
 
 ---
 
 ## 8. Veredicto
 
-**H1 cerrado: los bloqueos de código y de repositorio están resueltos.** Queda únicamente la firma real (T-02), que necesita la clave y los secrets del propietario, más la QA en dispositivo. Los P2 restantes y las mejoras UX están planificados en H2/H3.
+**H1 y los bugs P2/P3 de H2 están cerrados en código y tests.** El único bloqueo de release sigue siendo la firma real (T-02), que necesita la clave y los secrets del propietario, más la QA en dispositivo. Para cerrar el hito H2 completo quedan la UX core T-30…T-41, la verificación manual de T-16/T-21/T-22 y el tag `v1.1.1`.
 
 Con T-02 y la QA manual cerrados, el AAB es publicable; después basta completar la ficha de Play Console y las capturas reales.

@@ -1,13 +1,13 @@
 # Auditoría técnica y de usabilidad — Strength Tracker
 
-**Fecha:** 2026-10-22 · **Rama:** `master` · **HEAD:** `95761f5` (`fix: verify pipeline and document debug APK`, 2026-09-19)
-**Árbol de trabajo:** sucio (44 ficheros rastreados modificados/borrados + 26 sin rastrear, trabajo del 26-sep sin commitear)
+**Fecha:** 2026-10-22 · **Rama:** `master` · **HEAD inicial:** `95761f5` (`fix: verify pipeline and document debug APK`, 2026-09-19) · **HEAD de código:** `72b461a`
+**Árbol de trabajo:** limpio
 **Alcance:** código de `www/js/`, tests, scripts, build Android, documentación y estado de release.
 **Método:** lectura de código, `npm run verify`, `npm run perf`, `git status/log`, revisión de specs y docs.
 
 > Este documento es interno y no se publica en GitHub Pages (Jekyll solo construye `docs/`).
 > La ejecución está planificada en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
-> **Estado 2026-10-22:** H1 ejecutado (T-01, T-03…T-07); solo queda T-02 (firma real) y la QA en dispositivo.
+> **Estado 2026-10-22:** H1 y bugs P2/P3 de H2 ejecutados (T-01, T-03…T-08, T-10…T-24; P3-5 pasa a H3/T-51). Quedan T-02 (firma real), la QA en dispositivo y la UX core T-30…T-41.
 
 ---
 
@@ -17,12 +17,12 @@ La aplicación está **funcionalmente completa y el quality gate pasa**, pero **
 
 | Área | Estado |
 |---|---|
-| Build + lint + tests | ✅ `npm run verify` → exit 0 (19 suites) |
+| Build + lint + tests | ✅ `npm run verify` → exit 0 (28 suites) |
 | Rendimiento | ✅ dentro de umbrales (ver §2) |
 | Funcionalidad core | ✅ semanas, sesiones, series, RIR, 1RM, analítica, temporadas, backups, IA opcional |
-| Código de release | 🟡 3 bugs de datos/comportamiento alto (P1) y varios P2 |
+| Código de release | ✅ P1, P2 y P3 de código cerrados; queda QA manual de T-16/T-21/T-22 |
 | Firma de producción | ❌ sigue usando credenciales de ejemplo (`Caf12345!`) |
-| Repositorio | ❌ trabajo de septiembre sin commitear y material de firma de prueba sin ignorar |
+| Repositorio | ✅ limpio; material de firma ignorado y trabajo versionado |
 | Play Console | ⏳ solo quedan tareas manuales del propietario |
 
 **Conteo de hallazgos:**
@@ -36,7 +36,7 @@ La aplicación está **funcionalmente completa y el quality gate pasa**, pero **
 | **P4** | 6 | Cosmético o deuda técnica |
 | **UX** | 28 | Mejoras de usabilidad propuestas (no bugs) |
 
-### Estado de resolución tras H1 (2026-10-22)
+### Estado de resolución tras H1 y H2 P2/P3 (2026-10-22)
 
 | Hallazgo | Tarea | Estado |
 |---|---|---|
@@ -45,28 +45,33 @@ La aplicación está **funcionalmente completa y el quality gate pasa**, pero **
 | P1-1 Análisis vacío sin temporada | T-04 | ✅ Corregido + `test_analytics_periods.mjs` |
 | P1-2 restore-replace falso éxito | T-05 | ✅ Corregido + test P1-2 |
 | P1-3 merge falso éxito | T-06 | ✅ Corregido + test P1-3 + reintento |
+| P2-1 numeración de semanas | T-10 | ✅ `logic.nextWeekNumber` + `test_week_numbering.mjs` |
 | P2-2 timer fuera de vista | T-07 | ✅ Corregido + `test_rest_timer.mjs` |
-| Resto P2/P3/UX | H2/H3 | ⏳ Planificado |
+| P2-3 sesión completada editable | T-11 | ✅ Guard en lógica + solo lectura + `test_session_lock.mjs` |
+| P2-4 búsqueda/paginación/cursor | T-12 | ✅ `test_search_state.mjs` |
+| P2-5 reelegir mismo archivo | T-13 | ✅ `test_file_input.mjs` |
+| P3-1…P3-4 y P3-6…P3-12 | T-14…T-24 | ✅ Código + tests; T-16/T-21/T-22 pendientes de QA manual. P3-5 (reporte in-app) queda en H3/T-51. |
+| UX core y resto UX | T-30…T-41 / H3 | ⏳ Planificado |
 
 ---
 
 ## 2. Estado verificado (2026-10-22)
 
 ```text
-npm run verify   → exit 0   (build:check + eslint + 19 suites)
+npm run verify   → exit 0   (build:check + eslint + 28 suites)
 npm run perf     → dentro de umbrales
 ```
 
 | Operación | avg | p95 | max | Umbral |
 |---|---:|---:|---:|---:|
-| `render` | 0,47 ms | 0,79 ms | 8,46 ms | < 500 ms |
-| `save` | 1,70 ms | 3,09 ms | 5,86 ms | < 50 ms |
-| `analytics.observations` | 0,16 ms | 0,0 ms | 15,52 ms | — |
+| `render` | 0,46 ms | 0,81 ms | 8,65 ms | < 500 ms |
+| `save` | 1,64 ms | 2,08 ms | 3,00 ms | < 50 ms |
+| `analytics.observations` | 0,15 ms | 0,0 ms | 15,4 ms | — |
 
 - Benchmark: 30 semanas × 3 sesiones × 6 ejercicios × 4 series (540 ejercicios), 100 iteraciones.
-- Bundle: `www/dist/app.js` = 221 036 B minificados / **55 718 B gzip** (versionado en git).
-- Fuente: **17 módulos ES, 6 675 líneas** en `www/js/`. `ui.js` (1 633) y `actions.js` (1 171) concentran la complejidad.
-- Tests: **19 suites, 2 413 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest). H1 añadió `test_analytics_periods.mjs` y `test_rest_timer.mjs`.
+- Bundle: `www/dist/app.js` = 224 997 B minificados / **56 804 B gzip** (versionado en git).
+- Fuente: **17 módulos ES, 6 792 líneas** en `www/js/`. `ui.js` y `actions.js` concentran la complejidad.
+- Tests: **28 suites, 3 206 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest). H1 añadió `test_analytics_periods.mjs` y `test_rest_timer.mjs`; H2 añadió 9 suites para numeración, bloqueo, búsqueda, archivos, versión, assets, UI P3, formularios y confirms.
 - Build Android **no se re-ejecutó** en esta máquina (WSL2 ARM64 + `aapt2` sin binario linux-aarch64; ver `EXPLICACION.md`). Último APK/AAB verificado: 2 611 670 B / 2,58 MB (26-sep-2026).
 - CI: `.github/workflows/ci.yml` (build, lint, tests, sync Android), `release.yml` (AAB firmado), `pages.yml` (Jekyll).
 
@@ -133,6 +138,7 @@ npm run perf     → dentro de umbrales
 - **Reproducción:** crear semanas 1, 2 y 3 → borrar la 2 → crear otra. La nueva vuelve a ser "Semana 3".
 - **Impacto:** dos semanas con el mismo número; orden confuso, exportaciones y conversaciones con el entrenador se refieren a la semana equivocada. También afecta a la rutina generada por IA.
 - **Fix:** `Math.max(0, ...Object.values(db.weeks).map(w => w.week?.week_number || 0)) + 1`.
+- **Estado:** ✅ T-10 (`logic.nextWeekNumber` + `test_week_numbering.mjs`).
 
 #### P2-2 · El temporizador de descanso sigue vivo fuera de la vista de ejercicio
 
@@ -140,6 +146,7 @@ npm run perf     → dentro de umbrales
 - **Qué pasa:** el temporizador solo se detiene con "✕" o al iniciar otro. `goHome`, `finishSession` y la navegación a Semana/Sesión no lo cancelan. Si el usuario guarda una serie y vuelve a la sesión, el cronómetro corre invisible y puede vibrar minutos después; el wake lock sigue solicitado.
 - **Impacto:** vibraciones inesperadas, consumo de batería y desconcierto ("¿por qué vibra?").
 - **Fix:** (a) barra de temporizador persistente en todas las vistas de entrenamiento, o (b) detenerlo al salir de la vista de ejercicio/finalizar sesión. Además, hacer configurable el auto-inicio y la duración.
+- **Estado:** ✅ T-07 (barra en Semana/Sesión y parada al salir); la configuración queda en T-32.
 
 #### P2-3 · Una sesión completada permite cambiar el estado de sus ejercicios
 
@@ -147,6 +154,7 @@ npm run perf     → dentro de umbrales
 - **Qué pasa:** en una sesión finalizada se ocultan editar/borrar/añadir serie, pero el botón "Marcar Fin"/"✔ Hecho" sigue activo y muta `completion.status`.
 - **Impacto:** se puede alterar el estado de un entrenamiento cerrado, contradiciendo el bloqueo y ensuciando la analítica de adherencia.
 - **Fix:** deshabilitar/ocultar el botón si `locked`, o implementar "Reabrir sesión" explícito (ver UX-2).
+- **Estado:** ✅ T-11 (badge de solo lectura + guard en `logic.toggleComplete` + `test_session_lock.mjs`); "Reabrir sesión" queda en T-31.
 
 #### P2-4 · La búsqueda no reinicia la paginación y mueve el cursor al final
 
@@ -154,16 +162,20 @@ npm run perf     → dentro de umbrales
 - **Qué pasa:** al escribir una búsqueda no se resetea `planesPage`/`historyPage`, así que se muestran hasta 40/60 resultados de golpe y el contador de "Ver más" queda desfasado. Además el `innerHTML` se regenera en cada pulsación y se fuerza `setSelectionRange(value.length, ...)`: editar en medio de la consulta salta el cursor al final.
 - **Impacto:** búsqueda incómoda y resultados aparentemente inconsistentes.
 - **Fix:** resetear la página a 0 al cambiar la consulta y conservar `selectionStart`/`selectionEnd` en lugar de forzar el final.
+- **Estado:** ✅ T-12 (`test_search_state.mjs`).
 
 #### P2-5 · No se puede volver a seleccionar el mismo archivo de importación
 
 - **Dónde:** `www/js/actions.js:863-910` (`handleFileSelect` / `handleBackupFileSelect`).
 - **Qué pasa:** no se limpia `input.value`; si el usuario elige el mismo fichero dos veces, el evento `change` no se dispara y parece que "no pasa nada".
 - **Fix:** `input.value = ''` al terminar (o antes de abrir el selector).
+- **Estado:** ✅ T-13 (`test_file_input.mjs`, incluye error y archivo demasiado grande).
 
 ---
 
 ### P3 — Bajo
+
+> **Estado:** 11 de los 12 hallazgos P3 están corregidos en código con tests (T-14…T-24). P3-5 (reporte de sesión in-app) se difiere a H3/T-51. T-16 (bridge de Capacitor), T-21 (TalkBack) y T-22 (FOUC) conservan una comprobación manual en dispositivo.
 
 | ID | Dónde | Problema | Impacto / fix |
 |---|---|---|---|
@@ -244,12 +256,12 @@ Fortalezas: seguridad/XSS, integridad de import/merge, analítica y caché, temp
 
 Huecos detectados (sin test):
 
-- ~~`finishConflictResolution` y restore "replace" ante fallo de cuota~~ → cubiertos en H1 (`test_data_integrity.mjs` 13/13).
+- ~~`finishConflictResolution` y restore "replace" ante fallo de cuota~~ → cubiertos en H1/H2 (`test_data_integrity.mjs` 14/14).
 - ~~`restTimer`: parada al navegar y ciclo de vida~~ → cubierto en H1 (`test_rest_timer.mjs`).
-- Numeración de semanas tras borrar (P2-1).
-- `toggleComplete` en sesión bloqueada (P2-3).
-- Reset de paginación/búsqueda (P2-4).
-- BOM de CSV y escapes en Excel.
+- ~~Numeración de semanas tras borrar (P2-1)~~ → `test_week_numbering.mjs`.
+- ~~`toggleComplete` en sesión bloqueada (P2-3)~~ → `test_session_lock.mjs`.
+- ~~Reset de paginación/búsqueda (P2-4)~~ → `test_search_state.mjs`.
+- ~~BOM de CSV y escapes en Excel~~ → `test_regression_extra.mjs`.
 - Renderizado de vistas (no hay DOM/jsdom; los tests mockean `document`).
 - E2E Android/instrumentación real (solo boilerplate de Capacitor).
 
@@ -261,10 +273,10 @@ Además, `npm test` encadena con `&&`: el primer fallo detiene el resto y no hay
 
 | Documento | Decía | Ahora |
 |---|---|---|
-| `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 19 suites, shell + 17 módulos + bundle |
-| `docs/RELEASE.md` | "12 suites de tests" | 19 suites |
-| `docs/PERF.md` | "15 suites de tests", referencia de sept. | 19 suites + medición de oct. 2026 |
-| `status.md` | "16 suites", estado de sep. | 19 suites, estado 2026-10-22, H1 ejecutado |
+| `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 28 suites, shell + 17 módulos + bundle |
+| `docs/RELEASE.md` | "12 suites de tests" | 28 suites |
+| `docs/PERF.md` | "15 suites de tests", referencia de sept. | 28 suites + medición de oct. 2026 |
+| `status.md` | "16 suites", estado de sep. | 28 suites, estado 2026-10-22, H1 + H2 P2/P3 ejecutados |
 | `EXPLICACION.md` | app en 1 archivo, `minSdk 24`, `dist/`, `keystore/` en raíz, backups de 7 días | shell + módulos, `minSdk 28`, rutas reales en `android/`, backups últimos 5 |
 | `SPEC.md` | "pendiente de pruebas manuales", `test_security_merge.js` | implementada/verificada, suite eliminada y portada a `test_regression_extra.mjs` |
 | `PLAN_MEJORAS.md` | fases 0–4, sin backlog | fases 0–4 + Fase 5 abierta con el backlog priorizado |
@@ -313,7 +325,7 @@ Riesgos de documentación que **siguen abiertos**:
 
 ```bash
 cd /home/jorecvil/Proyectos/StrengthApp-Store
-npm run verify          # build + eslint + 19 suites
+npm run verify          # build + eslint + 28 suites
 npm run perf            # benchmark
 git status --short      # debe estar limpio
 git log --oneline -8
