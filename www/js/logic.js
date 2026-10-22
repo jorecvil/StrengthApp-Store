@@ -26,10 +26,19 @@ async function getLogicDeps() {
 }
 
 export const logic = {
+    // [T-10] El número de semana no puede derivarse del número de claves:
+    // tras borrar una semana intermedia el contador retrocedería y duplicaría
+    // el número de una semana existente.
+    nextWeekNumber: (db) => {
+        const numbers = Object.values(db?.weeks || {})
+            .map((item) => Number(item?.week?.week_number))
+            .filter((value) => Number.isFinite(value));
+        return (numbers.length ? Math.max(...numbers) : 0) + 1;
+    },
     createManualWeek: async () => {
         const { getDb } = await getLogicDeps();
         const db = getDb();
-        const weekNum = Object.keys(db.weeks).length + 1;
+        const weekNum = logic.nextWeekNumber(db);
         const weekId = utils.uuid();
         const newWeek = {
             week: { week_id: weekId, week_number: weekNum, source: "Manual", modified_at: utils.isoNow() },
@@ -244,6 +253,14 @@ export const logic = {
         }
     },
     toggleComplete: async (wId, sId, exId) => {
+        // [T-11] Una sesión finalizada es de solo lectura: cambiar el estado
+        // de un ejercicio después falsearía el reporte y la analítica.
+        const session = await logic.getSession(wId, sId);
+        if (session?.session_completion?.status === 'completed') {
+            const { ui } = await import('./ui.js');
+            ui.toast('🔒 La sesión está completada; reábrela para editarla');
+            return;
+        }
         const ex = await logic.getExercise(wId, sId, exId);
         if (!ex) return;
         ex.completion.status = ex.completion.status === 'completed' ? 'pending' : 'completed';

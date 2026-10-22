@@ -386,19 +386,23 @@ export const ui = {
     // [C.4] El buscador escribe en el estado y repinta la lista completa.
     // Se debuncea para no solapar renders y se restaura el foco porque el
     // innerHTML sustituye el nodo del input.
-    setListQuery: (key, value, inputAction) => {
+    setListQuery: (key, value, inputAction, caret = null) => {
         if (ui._queryTimer) clearTimeout(ui._queryTimer);
         ui._queryTimer = setTimeout(async () => {
             ui._queryTimer = null;
             const { getState, setState } = await getUiDeps();
             const state = getState();
             if ((state[key] || '') === value) return;
-            setState({ ...state, [key]: value });
+            // [T-12] Al cambiar el filtro la lista se acorta: mantener la
+            // página actual dejaría al usuario en una página vacía.
+            const pageKey = key === 'planesQuery' ? 'planesPage' : key === 'historyQuery' ? 'historyPage' : null;
+            setState({ ...state, [key]: value, ...(pageKey ? { [pageKey]: 0 } : {}) });
             await ui.render();
             const input = document.querySelector(`[data-input-action="${inputAction}"]`);
             if (input) {
                 input.focus();
-                try { input.setSelectionRange(value.length, value.length); } catch (_e) { /* noop */ }
+                const position = Number.isFinite(caret) ? Math.max(0, Math.min(caret, value.length)) : value.length;
+                try { input.setSelectionRange(position, position); } catch (_e) { /* noop */ }
             }
         }, 120);
     },
@@ -680,9 +684,11 @@ export const ui = {
         ui.app.innerHTML = `
             <header>
                 <button class="ghost" data-action="openSession" data-session-id="${utils.esc(sId)}">← Volver</button>
-                <button class="${ex.completion.status === 'completed' ? 'secondary' : 'ghost'}" data-action="toggleComplete" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">
+                ${locked
+                    ? `<span class="badge ${ex.completion.status === 'completed' ? 'completed' : ''}" title="Sesión completada: solo lectura">${ex.completion.status === 'completed' ? '✔ Hecho' : '○ Pendiente'}</span>`
+                    : `<button class="${ex.completion.status === 'completed' ? 'secondary' : 'ghost'}" data-action="toggleComplete" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">
                     ${ex.completion.status === 'completed' ? '✔ Hecho' : 'Marcar Fin'}
-                </button>
+                </button>`}
             </header>
             <div class="container">
                 ${ui.renderTimerBar()}
@@ -1613,8 +1619,8 @@ export const ui = {
             if (!target) return;
             const action = target.getAttribute('data-input-action');
             if (action === 'filterSeasonPriorities') ui.filterSeasonPriorities(target);
-            else if (action === 'filterPlanes') ui.setListQuery('planesQuery', target.value, 'filterPlanes');
-            else if (action === 'filterHistory') ui.setListQuery('historyQuery', target.value, 'filterHistory');
+            else if (action === 'filterPlanes') ui.setListQuery('planesQuery', target.value, 'filterPlanes', target.selectionStart);
+            else if (action === 'filterHistory') ui.setListQuery('historyQuery', target.value, 'filterHistory', target.selectionStart);
         });
 
         ui.app.addEventListener('submit', async (e) => {

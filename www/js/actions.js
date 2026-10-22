@@ -421,7 +421,7 @@ export const actions = {
         }
 
         const db = getDb();
-        const weekNum = Object.keys(db.weeks || {}).length + 1;
+        const weekNum = logic.nextWeekNumber(db);
         const weekPayload = {
             week: {
                 week_id: utils.uuid(),
@@ -864,7 +864,11 @@ export const actions = {
     handleFileSelect: async (input) => {
         const file = input.files[0];
         if(!file) return;
+        // [T-13] Limpiar el input permite volver a elegir el mismo archivo
+        // (el evento change no se dispara si el valor no cambia).
+        const resetInput = () => { try { input.value = ''; } catch (_e) { /* noop */ } };
         if (file.size > MAX_IMPORT_BYTES) {
+            resetInput();
             const { ui } = await import('./ui.js');
             ui.toast(`⚠️ El archivo excede el tamaño máximo (${(file.size / 1024 / 1024).toFixed(1)} MB)`);
             return;
@@ -873,11 +877,13 @@ export const actions = {
         return new Promise((resolve, reject) => {
             reader.onload = async (e) => {
                 document.getElementById('jsonInput').value = e.target.result;
+                resetInput();
                 const { ui } = await import('./ui.js');
                 ui.toast("✓ Archivo cargado");
                 resolve();
             };
             reader.onerror = async () => {
+                resetInput();
                 const { ui } = await import('./ui.js');
                 ui.toast("⚠️ Error al leer archivo");
                 reject();
@@ -888,7 +894,10 @@ export const actions = {
     handleBackupFileSelect: async (input) => {
         const file = input.files[0];
         if(!file) return;
+        // [T-13] Mismo reset que en la importación de semanas.
+        const resetInput = () => { try { input.value = ''; } catch (_e) { /* noop */ } };
         if (file.size > MAX_IMPORT_BYTES * 2) {
+            resetInput();
             const { ui } = await import('./ui.js');
             ui.toast(`⚠️ El archivo de backup excede el tamaño máximo (${(file.size / 1024 / 1024).toFixed(1)} MB)`);
             return;
@@ -897,11 +906,13 @@ export const actions = {
         return new Promise((resolve, reject) => {
             reader.onload = async (e) => {
                 document.getElementById('backupJsonInput').value = e.target.result;
+                resetInput();
                 const { ui } = await import('./ui.js');
                 ui.toast("✓ Archivo cargado");
                 resolve();
             };
             reader.onerror = async () => {
+                resetInput();
                 const { ui } = await import('./ui.js');
                 ui.toast("⚠️ Error al leer archivo");
                 reject();
