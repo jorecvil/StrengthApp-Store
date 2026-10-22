@@ -1047,10 +1047,20 @@ restoreFromBackupJSON: async (mode) => {
         // tras volcar el debounce, nunca de una copia de localStorage.
         utils.flushSave();
         const currentData = getDb();
-        currentData.weeks = state.pendingMergeData;
-        currentData.seasons = state.pendingMergeSeasons || currentData.seasons;
-        utils.save(currentData, backup.auto, true);
-        setDb(currentData);
+        // [P1-3] Aplicar la fusión sobre una copia: si la escritura falla no
+        // debe quedar un estado parcial en memoria ni anunciarse como éxito.
+        const nextData = {
+            ...currentData,
+            weeks: state.pendingMergeData,
+            seasons: state.pendingMergeSeasons || currentData.seasons
+        };
+        const saved = utils.save(nextData, backup.auto, true);
+        if (!saved) {
+            const { ui } = await import('./ui.js');
+            ui.toast('⚠️ No se pudo guardar la fusión: almacenamiento lleno');
+            return;
+        }
+        setDb(nextData);
         setState({
             ...state,
             conflictQueue: [],

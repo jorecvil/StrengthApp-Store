@@ -296,6 +296,60 @@ await test('P1-2 restore replace no anuncia éxito si utils.save falla', async (
     utils.flushSave();
 });
 
+/* ------------------------------------------------------------------ P1-3 */
+await test('P1-3 cerrar conflictos no pierde la fusión si el guardado falla', async () => {
+    storage.clear();
+    failWrites = false;
+    utils.flushSave();
+    setDb(emptyDb({ w_old: { week: { week_id: 'w_old', week_number: 1 }, sessions: [] } }));
+    utils.save(getDb(), null, true);
+
+    setState({
+        ...getState(),
+        modal: 'conflict',
+        conflictQueue: [{ type: 'session', weekId: 'w_new', sessionId: 's1' }],
+        currentConflictIndex: 0,
+        pendingMergeData: { w_new: { week: { week_id: 'w_new', week_number: 2 }, sessions: [] } },
+        pendingMergeSeasons: {}
+    });
+
+    const { ui } = await import(moduleUrl('ui.js'));
+    const originalToast = ui.toast;
+    const originalGoHome = actions.goHome;
+    const toasts = [];
+    let wentHome = false;
+    ui.toast = (msg) => toasts.push(String(msg));
+    actions.goHome = async () => { wentHome = true; };
+
+    failWrites = true;
+    try {
+        await quiet(() => actions.finishConflictResolution());
+    } finally {
+        failWrites = false;
+        ui.toast = originalToast;
+        actions.goHome = originalGoHome;
+    }
+
+    assert.equal(getDb().weeks.w_new, undefined, 'la fusión no debe aplicarse en memoria');
+    assert.ok(getState().pendingMergeData, 'la cola pendiente debe conservarse para reintentar');
+    assert.equal(getState().conflictQueue.length, 1);
+    assert.equal(wentHome, false);
+    assert.ok(!toasts.some(msg => /Fusión completada/i.test(msg)), 'no debe anunciar éxito');
+    assert.ok(toasts.some(msg => /almacenamiento|cuota/i.test(msg)), 'debe avisar del fallo');
+
+    // Reintento con almacenamiento disponible: ahora sí debe cerrar.
+    actions.goHome = async () => { wentHome = true; };
+    try {
+        await actions.finishConflictResolution();
+    } finally {
+        actions.goHome = originalGoHome;
+    }
+    assert.ok(getDb().weeks.w_new, 'el reintento debe aplicar la fusión');
+    assert.equal(getState().conflictQueue.length, 0);
+    assert.equal(wentHome, true);
+    utils.flushSave();
+});
+
 /* ------------------------------------------------------------------ extra */
 await test('writeNow no debe romper el test anterior (storage operativo)', () => {
     failWrites = false;
@@ -303,4 +357,4 @@ await test('writeNow no debe romper el test anterior (storage operativo)', () =>
     assert.equal(mainWriteCount() >= 1, true);
 });
 
-console.log(`Integridad de datos: ${passed}/12 superados`);
+console.log(`Integridad de datos: ${passed}/13 superados`);
