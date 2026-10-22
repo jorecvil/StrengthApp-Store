@@ -380,7 +380,7 @@ button.check-btn.done {
 /* 8. Botones del Selector de RIR (Fallo / Reserva) */
 .rir-selector {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     gap: 8px;
     margin: 14px 0;
 }
@@ -877,6 +877,7 @@ input:disabled, textarea:disabled {
     border: 1px solid var(--border);
 }
 .ai-badge.available { background: var(--accent-light); color: var(--accent); border-color: var(--accent); }
+.ai-badge.checking { background: var(--bg-input); color: var(--text-muted); opacity: .8; }
 .ai-badge.unavailable { background: var(--bg-input); color: var(--text-muted); }
 .ai-badge.downloadable { background: var(--warning-bg); color: var(--warning); border-color: var(--warning); cursor: pointer; }
 .ai-btn { color: var(--accent) !important; }

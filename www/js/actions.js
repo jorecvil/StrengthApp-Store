@@ -12,6 +12,7 @@ import { backup } from './backup.js';
 import { analytics } from './analytics.js';
 import { mergeEngine } from './merge.js';
 import { logic } from './logic.js';
+import { MACHINE_CATALOG } from './exerciseCatalog.js';
 import { getState, setState } from './data.js';
 import { restTimer } from './restTimer.js';
 
@@ -109,7 +110,7 @@ export const actions = {
                 { name: 'title', label: 'Título', type: 'text', required: true, maxLength: 100, value: session.title || '' },
                 { name: 'goal_summary', label: 'Objetivo', type: 'text', maxLength: 500, value: session.goal_summary || '' },
                 { name: 'scheduled_date', label: 'Fecha programada', type: 'date', value: session.scheduled_date || '' },
-                { name: 'estimated_duration_min', label: 'Duración (min)', type: 'number', min: 1, max: 600, value: String(session.estimated_duration_min || 45) }
+                { name: 'estimated_duration_min', label: 'Duración (min)', type: 'number', min: 1, max: 600, required: true, value: String(session.estimated_duration_min || 45) }
             ]
         });
     },
@@ -935,10 +936,37 @@ export const actions = {
             const exists = Boolean(db.weeks?.[cleanWeek.week.week_id]);
             const sessions = cleanWeek.sessions.length;
             const exercises = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises?.length || 0), 0);
-            const sets = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises || []).reduce((m, ex) => m + (ex.execution?.sets?.length || 0), 0), 0);
+            // Preferimos las series registradas; si la semana viene solo con
+            // planificación, contamos las series del plan para no mostrar 0.
+            const sets = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises || []).reduce((m, ex) => m + (ex.execution?.sets?.length || ex.baseline?.set_plan?.length || Number(ex.baseline?.planned_sets) || 0), 0), 0);
             const warnings = [];
             if (exists) warnings.push('Ya existe una semana con este ID; se fusionará con la actual.');
             if (exercises === 0) warnings.push('La semana no contiene ejercicios.');
+            // [T-23] El preview debe enseñar qué se va a importar antes de
+            // confirmar, no solo los totales. Detectamos equipo desconocido y
+            // cargas a 0 para que el usuario pueda corregir el JSON.
+            const equipmentNames = new Set(Object.values(MACHINE_CATALOG).map(machine => String(machine.equipment_csv).toLowerCase()));
+            const unknownEquipment = new Set();
+            let zeroLoad = 0;
+            const sessionDetails = cleanWeek.sessions.map(ses => ({
+                title: ses.title || ses.session_id,
+                exercises: (ses.exercises || []).map(ex => {
+                    const plan = ex.baseline?.set_plan || [];
+                    const first = plan[0] || {};
+                    const plannedSets = plan.length || Number(ex.baseline?.planned_sets) || ex.execution?.sets?.length || 0;
+                    const reps = first.reps ?? ex.baseline?.planned_reps ?? null;
+                    const load = first.load ?? ex.baseline?.planned_load ?? null;
+                    const equipment = String(ex.equipment_csv_name || ex.machine_name || '').trim();
+                    if (equipment && equipment.toLowerCase() !== 'general' && !equipmentNames.has(equipment.toLowerCase())) unknownEquipment.add(equipment);
+                    if (Number(load) === 0 && Number(reps) > 0) zeroLoad += 1;
+                    return { name: ex.name || 'Ejercicio', equipment: equipment || '—', sets: plannedSets, reps, load };
+                })
+            }));
+            if (unknownEquipment.size > 0) {
+                const list = [...unknownEquipment].slice(0, 3).join(', ');
+                warnings.push(`Equipo no reconocido en el catálogo: ${list}${unknownEquipment.size > 3 ? '…' : ''}. Revisa la máquina antes de importar.`);
+            }
+            if (zeroLoad > 0) warnings.push(`${zeroLoad} ejercicio(s) tienen carga 0; revisa si es peso corporal o un dato incompleto.`);
             const state = getState();
             setState({
                 ...state,
@@ -950,6 +978,7 @@ export const actions = {
                     exercises,
                     sets,
                     sessionTitles: cleanWeek.sessions.map(s => s.title || s.session_id),
+                    sessionDetails,
                     warnings
                 }
             });
@@ -1024,10 +1053,15 @@ restoreFromBackupJSON: async (mode) => {
             if (choice === 'incoming' && sessionIdx !== -1) {
                 week.sessions[sessionIdx] = conflict.incoming;
             } else if (choice === 'both') {
+                const baseTitle = String(conflict.incoming.title || conflict.incoming.session_id || 'Sesión')
+                    .replace(/\s*\(Importada\)$/, '')
+                    .slice(0, 89);
                 const copySession = {
                     ...conflict.incoming,
-                    session_id: `${conflict.incoming.session_id} (Importada)`,
-                    title: `${conflict.incoming.title} (Copia)`,
+                    // [T-19] Un ID con espacios/paréntesis no pasa ID_PATTERN y
+                    // se regeneraría en cada reimportación: la copia debe ser estable.
+                    session_id: utils.uuid(),
+                    title: `${baseTitle} (Importada)`,
                     modified_at: utils.isoNow()
                 };
                 week.sessions.push(copySession);
@@ -1129,9 +1163,11 @@ restoreFromBackupJSON: async (mode) => {
             ui.toast('⚠️ No hay datos para exportar');
             return;
         }
-        await utils.downloadCSV(csv, `${exerciseKey.replace(/\s+/g, '_')}_history.csv`);
+        const result = await utils.downloadCSV(csv, `${exerciseKey.replace(/\s+/g, '_')}_history.csv`);
         const { ui } = await import('./ui.js');
-        ui.toast('✓ CSV exportado');
+        ui.toast(result === 'clipboard'
+            ? '✓ CSV copiado al portapapeles'
+            : result === 'failed' ? '⚠️ No se pudo exportar el CSV' : '✓ CSV exportado');
     },
     exportExerciseJSON: async (exerciseKey) => {
         const data = analytics.exportToJSON(exerciseKey);
@@ -1174,9 +1210,11 @@ restoreFromBackupJSON: async (mode) => {
     downloadAll1RMsCSV: async () => {
         const csv = analytics.exportAll1RMsCSV();
         const today = new Date().toISOString().split('T')[0];
-        await utils.downloadCSV(csv, `all_1RMs_summary_${today}.csv`);
+        const result = await utils.downloadCSV(csv, `all_1RMs_summary_${today}.csv`);
         const { ui } = await import('./ui.js');
-        ui.toast('✓ CSV exportado');
+        ui.toast(result === 'clipboard'
+            ? '✓ CSV copiado al portapapeles'
+            : result === 'failed' ? '⚠️ No se pudo exportar el CSV' : '✓ CSV exportado');
         await actions.closeModal();
     }
 };

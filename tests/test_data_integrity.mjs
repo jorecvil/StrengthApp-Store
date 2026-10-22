@@ -58,7 +58,7 @@ const { actions } = await import(moduleUrl('actions.js'));
 const { logic } = await import(moduleUrl('logic.js'));
 const { mergeEngine } = await import(moduleUrl('merge.js'));
 const { getState, setState, setDb, getDb } = await import(moduleUrl('data.js'));
-const { STORE_KEY, BACKUP_PREFIX, DB_SCHEMA_VERSION } = await import(moduleUrl('config.js'));
+const { STORE_KEY, BACKUP_PREFIX, DB_SCHEMA_VERSION, ID_PATTERN } = await import(moduleUrl('config.js'));
 
 const backupKeys = () => Object.keys(storage).filter(k => k.startsWith(BACKUP_PREFIX));
 const mainWriteCount = () => writes.filter(k => k === STORE_KEY).length;
@@ -350,6 +350,62 @@ await test('P1-3 cerrar conflictos no pierde la fusión si el guardado falla', a
     utils.flushSave();
 });
 
+/* ------------------------------------------------------------------ P3-7 */
+await test('P3-7 la copia de conflicto usa un ID válido y sobrevive a reimportar', async () => {
+    storage.clear();
+    failWrites = false;
+    utils.flushSave();
+    setDb(emptyDb());
+
+    const incoming = {
+        session_id: 's_original',
+        title: 'Día original',
+        goal_summary: '',
+        session_completion: { status: 'pending', started_at: null, completed_at: null },
+        scheduled_date: null,
+        exercises: [],
+        modified_at: '2026-10-20T10:00:00Z'
+    };
+    const week = { week: { week_id: 'w_new', week_number: 2 }, sessions: [incoming] };
+    setState({
+        ...getState(),
+        modal: 'conflict',
+        conflictQueue: [{ weekId: 'w_new', sessionId: 's_original', incoming }],
+        currentConflictIndex: 0,
+        pendingMergeData: { w_new: week },
+        pendingMergeSeasons: {}
+    });
+
+    const { ui } = await import(moduleUrl('ui.js'));
+    const originalToast = ui.toast;
+    const originalGoHome = actions.goHome;
+    ui.toast = () => {};
+    actions.goHome = async () => {};
+    try {
+        await actions.resolveConflictChoice('both');
+    } finally {
+        ui.toast = originalToast;
+        actions.goHome = originalGoHome;
+    }
+
+    const savedWeek = getDb().weeks.w_new;
+    assert.ok(savedWeek);
+    assert.equal(savedWeek.sessions.length, 2);
+    const copy = savedWeek.sessions.find((session) => session.session_id !== 's_original');
+    assert.ok(copy, 'debe existir la copia');
+    assert.match(copy.session_id, ID_PATTERN, 'el session_id debe cumplir ID_PATTERN');
+    assert.match(copy.title, /\(Importada\)$/);
+
+    const clean = validate.json(JSON.stringify({
+        week: savedWeek.week,
+        sessions: savedWeek.sessions,
+        schema_version: 1
+    }));
+    assert.equal(clean.sessions.length, 2);
+    assert.equal(clean.sessions.some((session) => session.session_id === copy.session_id), true, 'el UUID debe conservarse al reimportar');
+    utils.flushSave();
+});
+
 /* ------------------------------------------------------------------ extra */
 await test('writeNow no debe romper el test anterior (storage operativo)', () => {
     failWrites = false;
@@ -357,4 +413,4 @@ await test('writeNow no debe romper el test anterior (storage operativo)', () =>
     assert.equal(mainWriteCount() >= 1, true);
 });
 
-console.log(`Integridad de datos: ${passed}/13 superados`);
+console.log(`Integridad de datos: ${passed}/14 superados`);

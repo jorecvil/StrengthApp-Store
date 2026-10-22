@@ -5,6 +5,10 @@
  * ============================================================================
  */
 
+// [T-15] Versión visible en el log de arranque. Mantener sincronizada con
+// package.json (test_version.mjs lo comprueba).
+export const APP_VERSION = '1.1.0';
+
 // Claves de localStorage
 export const STORE_KEY = 'strength_app_v6_data';
 export const THEME_KEY = 'strength_app_theme';

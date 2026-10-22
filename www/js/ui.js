@@ -182,6 +182,13 @@ export const ui = {
     confirm: async (opts = {}) => {
         const deps = await getUiDeps();
         ui._depsCache = deps;
+        // [T-20] Un confirm pendiente no puede quedar colgado si otro flujo
+        // abre un modal: se resuelve como cancelado antes de sustituirlo.
+        if (ui._confirmResolve) {
+            const previous = ui._confirmResolve;
+            ui._confirmResolve = null;
+            previous(false);
+        }
         return new Promise((resolve) => {
             ui._confirmResolve = resolve;
             const state = deps.getState();
@@ -213,6 +220,11 @@ export const ui = {
     openForm: async (opts = {}) => {
         const deps = await getUiDeps();
         ui._depsCache = deps;
+        if (ui._confirmResolve) {
+            const previous = ui._confirmResolve;
+            ui._confirmResolve = null;
+            previous(false);
+        }
         const state = deps.getState();
         deps.setState({
             ...state,
@@ -340,7 +352,7 @@ export const ui = {
             <div class="rest-timer ${t.running ? 'active' : ''}" id="rest_timer_bar" role="timer" aria-live="polite" ${t.running ? '' : 'hidden'}>
                 <span class="rest-timer-display" id="rest_timer_display">${restTimer.format(t.remaining)}</span>
                 <div class="flex gap-s">
-                    <button type="button" class="ghost small" data-action="restTimerToggle" id="rest_timer_toggle">${t.paused ? '▶' : '⏸'}</button>
+                    <button type="button" class="ghost small" data-action="restTimerToggle" id="rest_timer_toggle" aria-label="${t.paused ? 'Reanudar temporizador' : 'Pausar temporizador'}" aria-pressed="${t.paused}">${t.paused ? '▶' : '⏸'}</button>
                     <button type="button" class="ghost small" data-action="restTimerCancel" aria-label="Cancelar temporizador">✕</button>
                 </div>
                 <div class="rest-timer-presets">
@@ -426,7 +438,11 @@ export const ui = {
             ? `<span class="ai-badge available" title="Gemini Nano disponible en este dispositivo">✨ IA local</span>`
             : (state.aiStatus === 'downloadable'
                 ? `<button type="button" class="ai-badge downloadable" data-action="aiDownload" title="Descargar modelo de IA">✨ Descargar IA</button>`
-                : `<span class="ai-badge unavailable" title="La IA on-device no está disponible aquí; el flujo manual sigue funcionando">IA no disponible</span>`);
+                // [T-17] Mientras `ai.init()` resuelve no sabemos si hay IA:
+                // no debemos afirmar que no está disponible.
+                : (state.aiStatus === 'unknown'
+                    ? `<span class="ai-badge checking" role="status" aria-live="polite" title="Comprobando disponibilidad de la IA local">✨ Comprobando IA…</span>`
+                    : `<span class="ai-badge unavailable" title="La IA on-device no está disponible aquí; el flujo manual sigue funcionando">IA no disponible</span>`));
         ui.app.innerHTML = `
             <header>
                 <h1>Strength Tracker</h1>
@@ -547,15 +563,15 @@ export const ui = {
                 <button type="button" class="ghost" data-action="goHome">← Volver</button>
                 <h3>S ${utils.esc(w.week.week_number)}</h3>
                 <div class="flex gap-s">
-                    <button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button>
-                    <button class="secondary small" data-action="exportWeek">JSON</button>
+                    <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
+                    <button class="secondary small" data-action="exportWeek" aria-label="Exportar semana en JSON">JSON</button>
                 </div>
             </header>
             <div class="container">
                 ${ui.renderTimerBar()}
                 <div class="flex justify-between mb-m">
                     <span class="text-small text-muted">ID: ${utils.esc(String(w.week.week_id).slice(0,8))}...</span>
-                    <button class="danger small" data-action="deleteWeek" data-week-id="${utils.esc(w.week.week_id)}">Borrar</button>
+                    <button class="danger small" data-action="deleteWeek" data-week-id="${utils.esc(w.week.week_id)}" aria-label="Borrar semana">Borrar</button>
                 </div>
                 ${w.sessions.length === 0 ? '<div class="card text-center text-muted">Semana vacía</div>' : ''}
                 ${w.sessions.map(s => {
@@ -595,7 +611,7 @@ export const ui = {
             <header>
                 <button class="ghost" data-action="openWeek" data-week-id="${utils.esc(wId)}">← Semana</button>
                 <h3>Sesión ${utils.esc(sId)}</h3>
-                <button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button>
+                <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
             </header>
             <div class="container">
                 ${ui.renderTimerBar()}
@@ -750,7 +766,7 @@ export const ui = {
                             <div class="flex justify-center gap-s">
                                 ${!locked ? `<button class="icon-btn ghost" title="Duplicar serie" aria-label="Duplicar serie ${i + 1}"
                                     data-action="duplicateSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">⧉</button>` : ''}
-                                <button class="icon-btn check-btn ${isDone ? 'done' : ''}"
+                                <button class="icon-btn check-btn ${isDone ? 'done' : ''}" aria-label="${isDone ? 'Editar serie completada' : 'Completar serie'} ${i + 1}" aria-pressed="${isDone}"
                                     data-action="openSetModal" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
                                     ${isDone ? '✔' : '○'}
                                 </button>
@@ -832,7 +848,7 @@ export const ui = {
         const trendLine = performance.length > 1 ? performance.map((item, index) => `${x(index)},${y(item.trend)}`).join(' ') : '';
         const maxLoad = Math.max(...weekly.map(item => item.tonnage), 1);
         ui.app.innerHTML = `
-            <header><button type="button" class="ghost" data-action="goHome">← Inicio</button><h3>Análisis de Esfuerzo</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button></header>
+            <header><button type="button" class="ghost" data-action="goHome">← Inicio</button><h3>Análisis de Esfuerzo</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button></header>
             <main class="container analytics-view">
                 <section class="card"><div class="flex justify-between align-center"><strong>${activeSeason ? utils.esc(activeSeason.name) : 'Sin temporada activa'}</strong><div class="flex gap-s"><button type="button" class="secondary small" data-action="createSeason">${activeSeason ? 'Nueva' : 'Crear'} temporada</button>${activeSeason ? '<button type="button" class="ghost small" data-action="closeActiveSeason">Cerrar</button>' : ''}<button type="button" class="ghost small" data-action="manageSeasons">Gestionar</button></div></div>${activeSeason ? `<button type="button" class="ghost small mt-m" data-action="exportSeasonJSON" data-season-id="${utils.esc(activeSeason.season_id)}">Exportar resumen</button>` : ''}</section>
                 <label class="text-small text-muted">Periodo<select data-change-action="selectAnalyticsPeriod">${periods.map(([id, label, disabled]) => `<option value="${utils.esc(id)}" ${disabled ? 'disabled' : ''} ${id === period && !disabled ? 'selected' : ''}>${utils.esc(label)}${disabled ? ' (crea una temporada)' : ''}</option>`).join('')}</select></label>
@@ -873,7 +889,7 @@ export const ui = {
             <header>
                 <button type="button" class="ghost" data-action="goHome">← Volver</button>
                 <h3>Historial</h3>
-                <button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button>
+                <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
             </header>
             <div class="container">
                 <div class="flex justify-between align-center mb-m">
@@ -927,7 +943,7 @@ export const ui = {
             <header>
                 <button type="button" class="ghost" data-action="openHistory">← Historial</button>
                 <h3>Progreso</h3>
-                <button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button>
+                <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
             </header>
             <div class="container">
                 <div class="card">
@@ -1049,7 +1065,9 @@ export const ui = {
                             <div class="flex justify-between mb-s"><span class="text-small text-muted">Ejercicios</span><strong>${utils.esc(preview.exercises)}</strong></div>
                             <div class="flex justify-between"><span class="text-small text-muted">Series</span><strong>${utils.esc(preview.sets)}</strong></div>
                         </div>
-                        ${preview.sessionTitles?.length ? `<div class="card"><div class="text-small text-muted mb-s">Días:</div><ul class="metric-list">${preview.sessionTitles.map(t => `<li>${utils.esc(t)}</li>`).join('')}</ul></div>` : ''}
+                        ${preview.sessionDetails?.length
+                            ? `<div class="card"><div class="text-small text-muted mb-s">Ejercicios por día:</div>${preview.sessionDetails.map((ses, idx) => `<details ${idx === 0 ? 'open' : ''} class="mb-s"><summary class="text-small"><strong>${utils.esc(ses.title)}</strong> · ${ses.exercises.length} ejercicio(s)</summary><ul class="metric-list">${ses.exercises.map(ex => `<li>${utils.esc(ex.name)} · ${utils.esc(ex.equipment)} · ${utils.esc(ex.sets)}×${utils.esc(ex.reps ?? '—')} @ ${utils.esc(ex.load ?? '—')} kg</li>`).join('')}</ul></details>`).join('')}</div>`
+                            : (preview.sessionTitles?.length ? `<div class="card"><div class="text-small text-muted mb-s">Días:</div><ul class="metric-list">${preview.sessionTitles.map(t => `<li>${utils.esc(t)}</li>`).join('')}</ul></div>` : '')}
                         ${preview.warnings?.length ? `<div class="card" style="border-color: var(--warning, #f59e0b);"><strong>⚠️ Avisos</strong><ul class="metric-list">${preview.warnings.map(w => `<li>${utils.esc(w)}</li>`).join('')}</ul></div>` : ''}
                         <div class="flex gap-s mt-m">
                             <button type="button" class="primary w-full" data-action="confirmImportPreview">Importar</button>
@@ -1357,6 +1375,15 @@ export const ui = {
 
         const selectedRIR = state.selectedRIR;
         const selectedRIRIsOpenEnded = state.selectedRIRIsOpenEnded;
+        // [T-14] RIR 4 histórico y RIR 4+ (abierto) son estados distintos:
+        // el primero debe marcar un botón propio para no dejar el selector vacío.
+        const hasSetRir = set.rir !== null && set.rir !== undefined;
+        const isHistorical4 = hasSetRir
+            ? set.rir === 4 && !set.rir_is_open_ended
+            : selectedRIR === 4 && !selectedRIRIsOpenEnded;
+        const isOpen4 = hasSetRir
+            ? set.rir === 4 && Boolean(set.rir_is_open_ended)
+            : selectedRIR === 4 && selectedRIRIsOpenEnded;
 
         const modalHtml = `
             <div class="modal-overlay" data-action="closeSetModalOnOverlay">
@@ -1384,7 +1411,8 @@ export const ui = {
                             <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 1 ? 'selected' : '') : (selectedRIR === 1 ? 'selected' : '')}" data-action="selectRIR" data-rir="1">1</button>
                             <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 2 ? 'selected' : '') : (selectedRIR === 2 ? 'selected' : '')}" data-action="selectRIR" data-rir="2">2</button>
                             <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 3 ? 'selected' : '') : (selectedRIR === 3 ? 'selected' : '')}" data-action="selectRIR" data-rir="3">3</button>
-                            <button type="button" class="rir-btn ${(set.rir_is_open_ended || ((set.rir === null || set.rir === undefined) && selectedRIR === 4 && selectedRIRIsOpenEnded)) ? 'selected' : ''}" data-action="selectRIR" data-rir="4" data-rir-open-ended="true">4+</button>
+                            <button type="button" class="rir-btn ${isHistorical4 ? 'selected' : ''}" data-action="selectRIR" data-rir="4" data-rir-open-ended="false" aria-label="RIR 4 histórico">4</button>
+                            <button type="button" class="rir-btn ${isOpen4 ? 'selected' : ''}" data-action="selectRIR" data-rir="4" data-rir-open-ended="true" aria-label="RIR 4 o más">4+</button>
                         </div>
                         ${set.rir === 4 && !set.rir_is_open_ended ? '<p class="text-small text-muted">RIR 4 (histórico). Pulsa 4+ solo si deseas cambiar su significado.</p>' : ''}
                         <div class="flex justify-between text-small text-muted" style="margin-top: 8px;">

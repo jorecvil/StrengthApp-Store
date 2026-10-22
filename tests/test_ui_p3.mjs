@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+
+const storage = Object.create(null);
+globalThis.localStorage = {
+    getItem: (key) => Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null,
+    setItem: (key, value) => { storage[key] = String(value); },
+    removeItem: (key) => { delete storage[key]; }
+};
+
+const nodes = Object.create(null);
+const app = {
+    innerHTML: '',
+    addEventListener: () => {},
+    classList: { add: () => {}, remove: () => {} }
+};
+globalThis.document = {
+    body: { className: 'dark' },
+    getElementById: (id) => id === 'app' ? app : (nodes[id] || null),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {}
+};
+globalThis.window = { matchMedia: () => ({ matches: true }) };
+
+const moduleUrl = (file) => new URL(`../www/js/${file}`, import.meta.url).href;
+const { ui } = await import(moduleUrl('ui.js'));
+const { getState, setState, setDb } = await import(moduleUrl('data.js'));
+
+const test = async (name, fn) => {
+    try {
+        await fn();
+        console.log(`  ✓ ${name}`);
+    } catch (error) {
+        console.error(`  ✗ ${name}: ${error.message}`);
+        throw error;
+    }
+};
+
+const db = {
+    schema_version: 3,
+    seasons: {},
+    modified_at: '2026-10-22T10:00:00Z',
+    weeks: {
+        w1: {
+            week: { week_id: 'w1', week_number: 1, source: 'Manual' },
+            sessions: [{
+                session_id: 's1',
+                title: 'Día 1',
+                session_completion: { status: 'in_progress', started_at: null, completed_at: null },
+                exercises: [{
+                    exercise_id: 'e1',
+                    name: 'Press banca',
+                    machine_name: 'General',
+                    baseline: { set_plan: [{ reps: 8, load: 80 }] },
+                    override: null,
+                    execution: { sets: [{ reps: 8, load: 80, rir: 4, rir_is_open_ended: false, notes: '' }] },
+                    completion: { status: 'pending', completed_at: null },
+                    notes: '',
+                    modified_at: '2026-10-22T10:00:00Z'
+                }]
+            }]
+        }
+    }
+};
+
+console.log('--- UI P3: RIR histórico, IA, preview y accesibilidad ---');
+
+await test('RIR 4 histórico marca el botón 4 y no el 4+', async () => {
+    setDb(db);
+    setState({ ...getState(), setModal: { wId: 'w1', sId: 's1', exId: 'e1', setIndex: 0 }, selectedRIR: null, selectedRIRIsOpenEnded: false });
+    await ui.renderSetModal();
+    const html = app.innerHTML;
+    assert.match(html, /class="rir-btn selected"[^>]*data-rir="4" data-rir-open-ended="false"/, 'debe existir y estar seleccionado el 4 histórico');
+    assert.doesNotMatch(html, /class="rir-btn selected"[^>]*data-rir="4" data-rir-open-ended="true"/, '4+ no debe marcarse para un RIR 4 histórico');
+});
+
+await test('la IA desconocida se muestra como "Comprobando" mientras arranca', async () => {
+    setDb({ schema_version: 3, seasons: {}, weeks: {}, modified_at: null });
+    setState({ ...getState(), view: 'home', aiStatus: 'unknown', aiSupported: false, setModal: null, modal: null });
+    await ui.renderHome();
+    assert.match(app.innerHTML, /Comprobando IA/);
+    assert.doesNotMatch(app.innerHTML, /IA no disponible/);
+});
+
+await test('el preview lista los ejercicios de cada sesión', async () => {
+    setDb({ ...db });
+    setState({
+        ...getState(),
+        view: 'home',
+        modal: 'import_preview',
+        importPreview: {
+            weekNumber: 2,
+            source: 'Importado',
+            sessions: 1,
+            exercises: 1,
+            sets: 3,
+            sessionTitles: ['Día 1'],
+            sessionDetails: [{ title: 'Día 1', exercises: [{ name: 'Press banca', equipment: 'General', sets: 3, reps: 8, load: 80 }] }],
+            warnings: ['Equipo desconocido: "Máquina X"']
+        }
+    });
+    await ui.renderModal();
+    assert.match(app.innerHTML, /Press banca/);
+    assert.match(app.innerHTML, /Equipo desconocido/);
+});
+
+await test('la cabecera de semana etiqueta los botones solo-icono', async () => {
+    setDb({ ...db });
+    setState({ ...getState(), view: 'week', activeWeekId: 'w1', modal: null, importPreview: null, aiStatus: 'unavailable' });
+    await ui.renderWeek();
+    const html = app.innerHTML;
+    assert.match(html, /data-action="toggleTheme"[^>]*aria-label="Cambiar tema"|aria-label="Cambiar tema"[^>]*data-action="toggleTheme"/);
+    assert.match(html, /data-action="exportWeek"[^>]*aria-label="Exportar semana en JSON"|aria-label="Exportar semana en JSON"[^>]*data-action="exportWeek"/);
+    assert.match(html, /data-action="deleteWeek"[^>]*aria-label="Borrar semana"|aria-label="Borrar semana"[^>]*data-action="deleteWeek"/);
+});
+
+console.log('UI P3: OK');

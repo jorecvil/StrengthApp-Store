@@ -5,10 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0d2521">
     <title>Strength Tracker</title>
-    <script src="capacitor.js"></script>
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="dark">
+<body>
+    <script>
+        // [T-22] Aplicar el tema antes de pintar el contenido evita el flash
+        // oscuro en usuarios con tema claro. [T-16] Capacitor inyecta su
+        // bridge nativo; no hace falta cargar un capacitor.js inexistente.
+        (function () {
+            try {
+                var saved = localStorage.getItem('strength_app_theme');
+                var theme = saved || ((window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark');
+                document.body.className = theme;
+                document.documentElement.style.colorScheme = theme;
+            } catch (_e) {
+                document.body.className = 'dark';
+            }
+        })();
+    </script>
     <div id="app"></div>
     <div id="toast" role="status" aria-live="polite">Notificación</div>
     <script src="dist/app.js"></script>

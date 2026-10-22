@@ -8,6 +8,7 @@
 import { utils } from './utils.js';
 import { initAppListeners } from './capacitor-adapter.js';
 import { ui } from './ui.js';
+import { APP_VERSION } from './config.js';
 
 /**
  * [D.1] El dispatcher lanza las acciones sin `await`, así que cualquier
@@ -102,7 +103,7 @@ export const init = async () => {
         const status = await ai.init();
         if (status === 'available' || status === 'downloadable') ui.render();
     } catch (_e) { /* IA opcional: nunca bloquea el arranque */ }
-    console.log('%c Strength Tracker v6.7 (Integridad + Fusión Segura)', 'background: #10b981; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;');
+    console.log(`%c Strength Tracker v${APP_VERSION}`, 'background: #10b981; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;');
 };
 
 /**

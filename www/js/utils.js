@@ -363,26 +363,36 @@ export const utils = {
         }
     },
     downloadCSV: async (csv, filename) => {
+        // [T-18] BOM UTF-8 para que Excel respete acentos y tildes.
+        const payload = `\uFEFF${csv}`;
         if (window.Capacitor && Capacitor.isNativePlatform()) {
-            const { Filesystem, Share } = Capacitor.Plugins;
             try {
-                await Filesystem.writeFile({ path: filename, data: csv, directory: 'CACHE', encoding: 'utf8' });
+                const { Filesystem, Share } = Capacitor.Plugins;
+                await Filesystem.writeFile({ path: filename, data: payload, directory: 'CACHE', encoding: 'utf8' });
                 const uriResult = await Filesystem.getUri({ directory: 'CACHE', path: filename });
                 await Share.share({ title: 'Exportar CSV', files: [uriResult.uri] });
+                return 'native';
             } catch(e) {
                 console.warn('Error al exportar CSV nativo:', e);
+                try {
+                    await navigator.clipboard.writeText(payload);
+                    return 'clipboard';
+                } catch (clipboardError) {
+                    console.warn('Tampoco se pudo copiar el CSV al portapapeles:', clipboardError);
+                    return 'failed';
+                }
             }
-        } else {
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
         }
+        const blob = new Blob([payload], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        return 'download';
     },
     applyThemeColor: (theme) => {
         try {
@@ -396,12 +406,14 @@ export const utils = {
         if (saved) { theme = saved; }
         else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) { theme = 'light'; }
         document.body.className = theme;
+        if (document.documentElement) document.documentElement.style.colorScheme = theme;
         utils.applyThemeColor(theme);
     },
     toggleTheme: () => {
         const current = document.body.className;
         const next = current === 'dark' ? 'light' : 'dark';
         document.body.className = next;
+        if (document.documentElement) document.documentElement.style.colorScheme = next;
         localStorage.setItem('strength_app_theme', next);
         utils.applyThemeColor(next);
     }

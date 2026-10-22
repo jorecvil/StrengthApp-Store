@@ -143,4 +143,51 @@ await test('getBest1RM devuelve null cuando no hay datos', () => {
     assert.equal(analytics.getBest1RM('ejercicio_inexistente'), null);
 });
 
-console.log(`Regresiones heredadas: ${passed}/8 superados`);
+await test('downloadCSV añade BOM UTF-8 y cae al portapapeles si falla el share', async () => {
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    const originalCreateElement = document.createElement;
+    const originalAppend = document.body.appendChild;
+    const originalRemove = document.body.removeChild;
+    const originalCapacitor = globalThis.Capacitor;
+    const originalWindowCapacitor = window.Capacitor;
+    const originalWriteText = navigator.clipboard.writeText;
+    let blob = null;
+    const copied = [];
+    try {
+        URL.createObjectURL = (value) => { blob = value; return 'blob:test'; };
+        URL.revokeObjectURL = () => {};
+        document.createElement = () => ({ click: () => {} });
+        document.body.appendChild = () => {};
+        document.body.removeChild = () => {};
+        window.Capacitor = null;
+        globalThis.Capacitor = null;
+
+        const status = await utils.downloadCSV('a,b\n1,2', 'x.csv');
+        assert.equal(status, 'download');
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        assert.deepEqual([...bytes.slice(0, 3)], [0xEF, 0xBB, 0xBF], 'el CSV debe empezar por BOM UTF-8');
+
+        navigator.clipboard.writeText = async (value) => copied.push(value);
+        globalThis.Capacitor = {
+            isNativePlatform: () => true,
+            Plugins: { Filesystem: { writeFile: async () => { throw new Error('sin espacio'); } }, Share: {} }
+        };
+        window.Capacitor = globalThis.Capacitor;
+        const fallback = await utils.downloadCSV('a,b', 'x.csv');
+        assert.equal(fallback, 'clipboard');
+        assert.equal(copied[0].charCodeAt(0), 0xFEFF);
+    } finally {
+        URL.createObjectURL = originalCreate;
+        URL.revokeObjectURL = originalRevoke;
+        document.createElement = originalCreateElement;
+        document.body.appendChild = originalAppend;
+        document.body.removeChild = originalRemove;
+        globalThis.Capacitor = originalCapacitor;
+        window.Capacitor = originalWindowCapacitor;
+        if (originalWriteText === undefined) delete navigator.clipboard.writeText;
+        else navigator.clipboard.writeText = originalWriteText;
+    }
+});
+
+console.log(`Regresiones heredadas: ${passed}/9 superados`);
