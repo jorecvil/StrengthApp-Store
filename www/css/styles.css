@@ -4,53 +4,64 @@
    ============================================================================ */
 
 /* --- THEME DESIGN TOKENS --- */
+/* Paleta única COVAE Labs (fusión de styles.covae.css — hoja eliminada en Fase 4).
+   Tipografía: pila del sistema. Sin @import de Google Fonts: cero peticiones de red,
+   coherente con docs/privacy.md ("100% sin conexión"). */
 :root {
-    /* Superficies y Fondos (Modo Claro: Slate Limpio) */
-    --bg-body: #f8fafc;
+    --covae-green: #173d35;
+    --covae-green-dark: #112e29;
+    --covae-green-soft: #dceae5;
+    --covae-stone: #e8e3d8;
+    --covae-copper: #b7793e;
+    --covae-graphite: #191c1b;
+    --covae-off-white: #f8f8f5;
+
+    /* Superficies y Fondos (Modo Claro) */
+    --bg-body: #f2efe8;
     --bg-card: #ffffff;
-    --bg-card-hover: #f1f5f9;
-    --bg-input: #f1f5f9;
-    --bg-hover: rgba(15, 23, 42, 0.04);
-    
+    --bg-card-hover: #f8f8f5;
+    --bg-input: #f1f3ef;
+    --bg-hover: rgba(23, 61, 53, .06);
+
     /* Tipografía y Textos */
-    --text-main: #0f172a;
-    --text-muted: #64748b;
-    --text-sub: #94a3b8;
-    
+    --text-main: #191c1b;
+    --text-muted: #65706c;
+    --text-sub: #8c9892;
+
     /* Acciones e Identidad */
-    --primary: #0f172a;
+    --primary: #173d35;
     --primary-text: #ffffff;
-    --primary-hover: #1e293b;
-    
-    --secondary: #f1f5f9;
-    --secondary-text: #0f172a;
-    --secondary-border: #e2e8f0;
-    
-    --accent: #10b981;
-    --accent-hover: #059669;
-    --accent-light: #ecfdf5;
+    --primary-hover: #112e29;
+
+    --secondary: #f8f8f5;
+    --secondary-text: #191c1b;
+    --secondary-border: #d9ded9;
+
+    --accent: #b7793e;
+    --accent-hover: #9d6431;
+    --accent-light: rgba(183, 121, 62, .13);
     --accent-text: #ffffff;
-    
-    --danger: #ef4444;
-    --danger-bg: #fef2f2;
-    --danger-border: #fecaca;
-    
-    --warning: #f59e0b;
-    --warning-bg: #fffbeb;
-    
+
+    --danger: #b94d48;
+    --danger-bg: #fdf0ee;
+    --danger-border: #e7beba;
+
+    --warning: #bd7a2e;
+    --warning-bg: #fff7e9;
+
     /* Bordes y Sombras */
-    --border: #e2e8f0;
-    --border-light: #f1f5f9;
+    --border: #dfe2dc;
+    --border-light: #eef0eb;
     --radius-sm: 8px;
-    --radius: 14px;
-    --radius-lg: 18px;
+    --radius: 12px;
+    --radius-lg: 16px;
     --radius-full: 9999px;
-    
-    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --shadow: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
-    --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
-    --shadow-lg: 0 10px 25px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -2px rgba(15, 23, 42, 0.05);
-    
+
+    --shadow-sm: 0 1px 2px rgba(25, 28, 27, .06);
+    --shadow: 0 2px 8px rgba(25, 28, 27, .07), 0 1px 3px rgba(25, 28, 27, .04);
+    --shadow-md: 0 6px 18px rgba(25, 28, 27, .11);
+    --shadow-lg: 0 14px 30px rgba(25, 28, 27, .14);
+
     /* Tipografía Nativa Offline */
     --font-stack: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
@@ -68,43 +79,42 @@
 
 /* Modo Oscuro: Obsidiana Deportiva */
 body.dark {
-    --bg-body: #0b0f19;
-    --bg-card: #151c2c;
-    --bg-card-hover: #1c263b;
-    --bg-input: #1e283d;
-    --bg-hover: rgba(255, 255, 255, 0.05);
-    
-    --text-main: #f8fafc;
-    --text-muted: #94a3b8;
-    --text-sub: #64748b;
-    
-    --primary: #f8fafc;
-    --primary-text: #0b0f19;
-    --primary-hover: #e2e8f0;
-    
-    --secondary: #1e283d;
-    --secondary-text: #f8fafc;
-    --secondary-border: #2b3852;
-    
-    --accent: #34d399;
-    --accent-hover: #10b981;
-    --accent-light: rgba(52, 211, 153, 0.15);
-    --accent-text: #064e3b;
-    
-    --danger: #f87171;
-    --danger-bg: rgba(239, 68, 68, 0.12);
-    --danger-border: rgba(239, 68, 68, 0.25);
-    
-    --warning: #fbbf24;
-    --warning-bg: rgba(245, 158, 11, 0.12);
-    
-    --border: #232d42;
-    --border-light: #1e283d;
-    
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow: 0 3px 10px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2);
-    --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 14px 30px rgba(0, 0, 0, 0.55);
+    --bg-body: #0d2521;
+    --bg-card: #112e29;
+    --bg-card-hover: #173d35;
+    --bg-input: #173d35;
+    --bg-hover: rgba(248, 248, 245, .06);
+
+    --text-main: #f8f8f5;
+    --text-muted: #aab9b3;
+    --text-sub: #789088;
+
+    --primary: #24594e;
+    --primary-text: #ffffff;
+    --primary-hover: #2c685a;
+
+    --secondary: #173d35;
+    --secondary-text: #f8f8f5;
+    --secondary-border: #31534b;
+
+    --accent: #d7a56d;
+    --accent-hover: #e1b27e;
+    --accent-light: rgba(215, 165, 109, .16);
+
+    --danger: #e48780;
+    --danger-bg: rgba(185, 77, 72, .16);
+    --danger-border: rgba(228, 135, 128, .3);
+
+    --warning: #e0aa65;
+    --warning-bg: rgba(189, 122, 46, .16);
+
+    --border: #31534b;
+    --border-light: #24463f;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .24);
+    --shadow: 0 3px 10px rgba(0, 0, 0, .28);
+    --shadow-md: 0 6px 18px rgba(0, 0, 0, .36);
+    --shadow-lg: 0 14px 30px rgba(0, 0, 0, .45);
 }
 
 /* --- RESET GLOBAL & BASE --- */
@@ -236,7 +246,14 @@ button {
     justify-content: center;
     gap: 8px;
     text-decoration: none;
-    transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* [E.8] Propiedades concretas en vez de `all`: sólo se animan las que
+       cambian en las reglas de botón (hover/active) y así el navegador no
+       tiene que comprobar todas las propiedades en cada frame. */
+    transition: background-color 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+        border-color 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+        color 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+        box-shadow 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+        transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
     box-sizing: border-box;
 }
 
@@ -393,7 +410,7 @@ button.fab {
     min-height: 58px;
     padding: 0;
     border-radius: var(--radius-full);
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    background: linear-gradient(135deg, #b7793e 0%, #9d6431 100%);
     color: #ffffff;
     font-size: 1.75rem;
     font-weight: 400;
@@ -779,4 +796,202 @@ input:disabled, textarea:disabled {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+}
+
+/* --- FASE 2: FORMULARIOS, ERRORES Y TEMPORIZADOR --- */
+.form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+}
+.form-field.hidden { display: none; }
+.form-field input,
+.form-field textarea,
+.form-field select {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    color: inherit;
+    font: inherit;
+}
+.form-field input:focus,
+.form-field textarea:focus,
+.form-field select:focus {
+    border-color: var(--primary);
+    outline: none;
+}
+.form-field input[aria-invalid="true"],
+.form-field textarea[aria-invalid="true"] {
+    border-color: var(--danger);
+}
+.field-error {
+    color: var(--danger);
+    font-size: 0.78rem;
+}
+.list-search {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    color: inherit;
+    font: inherit;
+}
+.rest-timer {
+    position: fixed;
+    left: 50%;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    box-shadow: var(--shadow-lg);
+    z-index: 250;
+}
+.rest-timer.active {
+    border-color: var(--primary);
+}
+.rest-timer-display {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 1.1rem;
+    min-width: 3ch;
+}
+.rest-timer-presets { display: flex; gap: 6px; }
+
+/* --- FASE 3: IA ON-DEVICE --- */
+.ai-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: var(--radius-full);
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 1px solid var(--border);
+}
+.ai-badge.available { background: var(--accent-light); color: var(--accent); border-color: var(--accent); }
+.ai-badge.unavailable { background: var(--bg-input); color: var(--text-muted); }
+.ai-badge.downloadable { background: var(--warning-bg); color: var(--warning); border-color: var(--warning); cursor: pointer; }
+.ai-btn { color: var(--accent) !important; }
+
+/* ============================================================================
+   FASE 4 · ESTILOS COVAE (fusión de styles.covae.css — hoja eliminada)
+   Van AL FINAL: es el mismo orden de cascada que había cuando la hoja COVAE
+   se cargaba después de styles.css, así el aspecto no cambia.
+   ============================================================================ */
+
+header {
+    border-bottom-color: var(--border-light);
+}
+
+button:focus-visible,
+.nav-tile:focus-visible,
+.setting-tile:focus-visible {
+    outline: 2.5px solid var(--accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(183, 121, 62, .18);
+}
+
+button.primary {
+    background: var(--covae-green);
+    box-shadow: 0 3px 8px rgba(23, 61, 53, .24);
+}
+
+button.primary:hover {
+    background: var(--covae-green-dark);
+}
+
+button.secondary:hover,
+button.icon-btn:hover {
+    border-color: var(--covae-copper);
+}
+
+button.ghost:hover {
+    color: var(--covae-green);
+}
+
+button.danger:hover {
+    background: rgba(185, 77, 72, .18);
+}
+
+button.check-btn:hover {
+    border-color: var(--covae-copper);
+    color: var(--covae-copper);
+}
+
+button.check-btn.done {
+    background: var(--covae-green);
+    border-color: var(--covae-green);
+    box-shadow: 0 4px 12px rgba(23, 61, 53, .32);
+}
+
+button.rir-btn.selected {
+    background: var(--covae-copper);
+    border-color: var(--covae-copper);
+    box-shadow: 0 4px 10px rgba(183, 121, 62, .3);
+}
+
+button.fab {
+    background: linear-gradient(135deg, #b7793e 0%, #9d6431 100%);
+    box-shadow: 0 6px 20px rgba(183, 121, 62, .38);
+}
+
+button.fab:hover {
+    box-shadow: 0 8px 24px rgba(183, 121, 62, .46);
+}
+
+.card,
+.nav-tile,
+.setting-tile {
+    border-color: var(--border);
+}
+
+.card:hover,
+.nav-tile:hover,
+.setting-tile:hover {
+    border-color: rgba(183, 121, 62, .65);
+}
+
+.card.active,
+.nav-tile.active {
+    border-left-color: var(--covae-copper);
+}
+
+.card.conflict {
+    border-color: var(--warning);
+}
+
+input:focus,
+textarea:focus {
+    border-color: var(--covae-copper);
+    box-shadow: 0 0 0 3px rgba(183, 121, 62, .14);
+}
+
+.file-input-wrapper:focus-within {
+    border-color: var(--covae-copper);
+    background: var(--accent-light);
+}
+
+.badge,
+.rm-badge {
+    border-radius: var(--radius-full);
+    font-weight: 700;
+}
+
+.badge.completed,
+.badge.in_progress {
+    background: var(--covae-green-soft);
+    color: var(--covae-green);
+}
+
+.badge.warning {
+    background: var(--warning-bg);
+    color: var(--warning);
 }

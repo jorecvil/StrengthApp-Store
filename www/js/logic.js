@@ -7,7 +7,7 @@
 
 import { utils } from './utils.js';
 import { validate } from './validate.js';
-import { wakeLock } from './config.js';
+import { wakeLock, DB_SCHEMA_VERSION } from './config.js';
 import { backup } from './backup.js';
 
 let logicModule = null;
@@ -27,7 +27,7 @@ async function getLogicDeps() {
 
 export const logic = {
     createManualWeek: async () => {
-        const { getDb, setDb } = await getLogicDeps();
+        const { getDb } = await getLogicDeps();
         const db = getDb();
         const weekNum = Object.keys(db.weeks).length + 1;
         const weekId = utils.uuid();
@@ -54,7 +54,7 @@ export const logic = {
         const week = db.weeks[weekId];
         if (!week) return;
         const nextSessionNum = week.sessions.length + 1;
-        const sessionId = `Día ${nextSessionNum}`;
+        const sessionId = `dia_${nextSessionNum}_${utils.uuid().slice(-6)}`;
         const newSession = {
             session_id: sessionId,
             title: "Nueva Sesión Ad-Hoc",
@@ -91,7 +91,7 @@ export const logic = {
     getSession: async (wId, sId) => {
         const { getDb } = await getLogicDeps();
         const db = getDb();
-        return db.weeks[wId]?.sessions.find(s => s.session_id === sId);
+        return db.weeks[wId]?.sessions?.find(s => s.session_id === sId);
     },
     getExercise: async (wId, sId, exId) => {
         const session = await logic.getSession(wId, sId);
@@ -151,8 +151,14 @@ export const logic = {
             ex.execution.sets.push({ reps: null, load: null, rir: null, rir_is_open_ended: false, notes: "" });
         }
         const set = ex.execution.sets[setIndex];
-        if (data.reps !== undefined) set.reps = data.reps !== null && data.reps !== '' ? parseFloat(data.reps) : null;
-        if (data.load !== undefined) set.load = data.load !== null && data.load !== '' ? parseFloat(data.load) : null;
+        if (data.reps !== undefined) {
+            const repsVal = data.reps !== null && data.reps !== '' ? parseFloat(data.reps) : null;
+            set.reps = (repsVal !== null && !Number.isNaN(repsVal)) ? repsVal : null;
+        }
+        if (data.load !== undefined) {
+            const loadVal = data.load !== null && data.load !== '' ? parseFloat(data.load) : null;
+            set.load = (loadVal !== null && !Number.isNaN(loadVal)) ? loadVal : null;
+        }
         if (data.rir !== undefined) {
             const rir = data.rir === null || data.rir === '' ? null : Number(data.rir);
             if (rir !== null && (!Number.isInteger(rir) || rir < 0 || rir > 4)) throw new Error('RIR inválido');
@@ -203,7 +209,10 @@ export const logic = {
     addSet: async (wId, sId, exId) => {
         const ex = await logic.getExercise(wId, sId, exId);
         if (!ex) return;
-        ex.execution.sets.push({ reps: 0, load: 0, rir: null, rir_is_open_ended: false, notes: "", is_extra: true, completed_at: utils.isoNow() });
+        // [C.1] Serie nueva sin registrar: reps/load en null para que la fila
+        // se pinte como pendiente (○) y muestre los valores del plan. Con
+        // reps: 0 la fila aparecía ya completada (✔).
+        ex.execution.sets.push({ reps: null, load: null, rir: null, rir_is_open_ended: false, notes: "", is_extra: true, completed_at: null });
         ex.modified_at = utils.isoNow();
         const { getDb, setDb } = await getLogicDeps();
         const db = getDb();
@@ -247,14 +256,42 @@ export const logic = {
         const { ui } = await import('./ui.js');
         ui.render();
     },
-    addNewExerciseToSession: async (wId, sId) => {
-        const name = prompt("Nombre del nuevo ejercicio:");
-        if(!name || name.trim() === '') return;
+    addNewExerciseToSession: async (wId, sId, name) => {
+        if (name === undefined) {
+            const { ui } = await import('./ui.js');
+            await ui.openForm({
+                formId: 'add_exercise',
+                title: 'Añadir ejercicio',
+                submitLabel: 'Añadir',
+                fields: [
+                    { name: 'weekId', type: 'text', value: wId, hidden: true },
+                    { name: 'sessionId', type: 'text', value: sId, hidden: true },
+                    { name: 'name', label: 'Nombre del ejercicio', type: 'text', required: true, maxLength: 100, placeholder: 'Ej: Press de pecho' }
+                ]
+            });
+            return;
+        }
+        if (!name || String(name).trim() === '') throw new Error('Nombre obligatorio');
         const s = await logic.getSession(wId, sId);
-        if (!s) return;
+        if (!s) throw new Error('Sesión no encontrada');
+        const cleanName = validate.string(name, 100);
+        let exerciseId = utils.uuid();
+        let displayName = cleanName;
+        try {
+            const { ai } = await import('./ai.js');
+            if (ai.isAIAvailable()) {
+                const canonical = await ai.canonicalize(cleanName);
+                if (canonical.ok) {
+                    const { getCanonicalExercise } = await import('./exerciseCatalog.js');
+                    const catalogEntry = getCanonicalExercise(canonical.value);
+                    exerciseId = canonical.value;
+                    if (catalogEntry?.name) displayName = catalogEntry.name;
+                }
+            }
+        } catch (_e) { /* IA opcional: seguimos con id ad-hoc */ }
         const newEx = {
-            exercise_id: utils.uuid(),
-            name: validate.string(name, 100),
+            exercise_id: exerciseId,
+            name: displayName,
             machine_name: "Ad-hoc",
             equipment_csv_name: "",
             recommendations: "",
@@ -275,11 +312,88 @@ export const logic = {
         ui.render();
         ui.toast("✓ Ejercicio añadido");
     },
+    editSession: async (wId, sId, values) => {
+        const s = await logic.getSession(wId, sId);
+        if (!s) throw new Error('Sesión no encontrada');
+        s.title = validate.string(values.title, 100, 'title', 'Entreno');
+        s.goal_summary = validate.string(values.goal_summary, 500, 'goal_summary', '');
+        s.scheduled_date = validate.date(values.scheduled_date);
+        const duration = parseInt(values.estimated_duration_min, 10);
+        s.estimated_duration_min = (!isNaN(duration) && duration >= 1 && duration <= 600) ? duration : 45;
+        s.modified_at = utils.isoNow();
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        utils.save(db, backup.auto);
+        setDb(db);
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    editExercise: async (wId, sId, exId, values) => {
+        const ex = await logic.getExercise(wId, sId, exId);
+        if (!ex) throw new Error('Ejercicio no encontrado');
+        ex.name = validate.string(values.name, 100, 'name', ex.name);
+        ex.recommendations = validate.string(values.recommendations, 500, 'recommendations', '');
+        ex.modified_at = utils.isoNow();
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        utils.save(db, backup.auto);
+        setDb(db);
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    deleteExercise: async (wId, sId, exId) => {
+        const s = await logic.getSession(wId, sId);
+        if (!s) return;
+        const idx = s.exercises.findIndex(e => e.exercise_id === exId);
+        if (idx === -1) return;
+        s.exercises.splice(idx, 1);
+        s.modified_at = utils.isoNow();
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        utils.save(db, backup.auto);
+        setDb(db);
+    },
+    updateExerciseRecommendations: async (wId, sId, exId, text) => {
+        const ex = await logic.getExercise(wId, sId, exId);
+        if (!ex) return;
+        ex.recommendations = validate.string(text, 500);
+        ex.modified_at = utils.isoNow();
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        utils.save(db, backup.auto);
+        setDb(db);
+    },
+    duplicateSet: async (wId, sId, exId, setIndex) => {
+        const ex = await logic.getExercise(wId, sId, exId);
+        if (!ex) return;
+        const source = ex.execution.sets[setIndex];
+        if (!source) return;
+        const copy = {
+            set_index: ex.execution.sets.length,
+            reps: source.reps,
+            load: source.load,
+            rir: source.rir ?? null,
+            rir_is_open_ended: Boolean(source.rir_is_open_ended),
+            notes: source.notes || "",
+            completed_at: null,
+            is_extra: true
+        };
+        ex.execution.sets.splice(setIndex + 1, 0, copy);
+        ex.execution.sets.forEach((st, i) => { st.set_index = i; });
+        ex.modified_at = utils.isoNow();
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        utils.save(db, backup.auto);
+        setDb(db);
+        const { ui } = await import('./ui.js');
+        ui.toast('✓ Serie duplicada');
+        ui.render();
+    },
     generateReport: async (wId, sId) => {
         const w = await logic.getWeek(wId);
         const s = await logic.getSession(wId, sId);
         return {
-            schema_version: "2.0",
+            schema_version: DB_SCHEMA_VERSION,
             week_ref: w ? w.week : null,
             session_result: s,
             export_meta: { date: utils.isoNow() }
@@ -288,21 +402,26 @@ export const logic = {
     deleteWeek: async (id) => {
         const w = await logic.getWeek(id);
         if (!w) return;
+        const { ui } = await import('./ui.js');
         const hasCompleted = w.sessions.some(s => s.session_completion.status === 'completed');
-        if (hasCompleted) {
-            if (!confirm(`⚠️ La semana ${w.week.week_number} tiene sesiones completadas.\n\n¿Borrar?`)) return;
-        }
-        if(confirm(`¿Borrar semana ${w.week.week_number}?`)) {
-            const { getDb, setDb } = await getLogicDeps();
-            const db = getDb();
-            delete db.weeks[id];
-            utils.save(db, backup.auto);
-            setDb(db);
-            const { actions } = await import('./actions.js');
-            actions.goHome();
-            const { ui } = await import('./ui.js');
-            ui.toast('✓ Semana eliminada');
-        }
+        const message = hasCompleted
+            ? `⚠️ La semana ${w.week.week_number} tiene sesiones completadas.\n\n¿Borrar de todos modos?`
+            : `¿Borrar la semana ${w.week.week_number}?`;
+        const ok = await ui.confirm({
+            title: 'Borrar semana',
+            message,
+            confirmText: 'Borrar',
+            danger: true
+        });
+        if (!ok) return;
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        delete db.weeks[id];
+        utils.save(db, backup.auto);
+        setDb(db);
+        const { actions } = await import('./actions.js');
+        actions.goHome();
+        ui.toast('✓ Semana eliminada');
     },
     getNextExercise: async (wId, sId, currentExId) => {
         const s = await logic.getSession(wId, sId);

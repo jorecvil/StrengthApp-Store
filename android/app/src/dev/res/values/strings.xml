@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Evita confundir la instalación de pruebas con la app de producción. -->
+    <string name="app_name">StrengthApp Dev</string>
+    <string name="title_activity_main">StrengthApp Dev</string>
+    <string name="package_name">com.strength.app.dev</string>
+    <string name="custom_url_scheme">com.strength.app.dev</string>
+</resources>

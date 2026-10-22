@@ -6,19 +6,14 @@
  */
 
 import { utils } from './utils.js';
-import { getState, setState, setDb } from './data.js';
+import { getState, setState, setDb, getDb } from './data.js';
 import { ui } from './ui.js';
 import { backup } from './backup.js';
 
-// Margen de tiempo (ms) para considerar dos modified_at como "iguales"
 const TIMESTAMP_TOLERANCE_MS = 5000;
+const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
 
 export const mergeEngine = {
-    /**
-     * Devuelve true si hay un conflicto real entre local e incoming.
-     * Si ambos tienen modified_at válidos y la diferencia supera el margen,
-     * la versión más reciente gana (no hay conflicto).
-     */
     detectSessionConflict: (localS, incomingS) => {
         if (!localS || !incomingS) return false;
         const localSetsDone = (localS.exercises || []).reduce((acc, e) => acc + (e.execution?.sets?.filter(s => s.reps > 0).length || 0), 0);
@@ -28,22 +23,17 @@ export const mergeEngine = {
         if (incomingSetsDone === 0 && localSetsDone > 0) return false;
         if (localSetsDone === 0 && incomingSetsDone === 0) return false;
 
-        // Comparar timestamps si ambos los tienen: latest wins evita conflicto falso
         const localTs = localS.modified_at ? new Date(localS.modified_at).getTime() : NaN;
         const incomingTs = incomingS.modified_at ? new Date(incomingS.modified_at).getTime() : NaN;
         if (!isNaN(localTs) && !isNaN(incomingTs)) {
             const diff = Math.abs(localTs - incomingTs);
-            if (diff > TIMESTAMP_TOLERANCE_MS) return false; // latest wins, no conflict
+            if (diff > TIMESTAMP_TOLERANCE_MS) return false;
         }
 
         const localJSON = JSON.stringify(localS.exercises || []);
         const incomingJSON = JSON.stringify(incomingS.exercises || []);
         return localJSON !== incomingJSON;
     },
-    /**
-     * Devuelve la versión "ganadora" de una sessions según modified_at (latest wins).
-     * Si no se puede decidir, devuelve null (usa la lógica actual).
-     */
     pickLatest: (localS, incomingS) => {
         const localTs = localS?.modified_at ? new Date(localS.modified_at).getTime() : NaN;
         const incomingTs = incomingS?.modified_at ? new Date(incomingS.modified_at).getTime() : NaN;
@@ -53,22 +43,38 @@ export const mergeEngine = {
         return null;
     },
     startDataMerge: async (importedData, actions, toastFn) => {
-        // Backup pre-destrutivo antes de cualquier fusión
-        backup.auto();
+        toastFn('⏳ Fusionando datos...');
+        await yieldToMain();
 
-        const currentData = utils.load();
+        // [B.1] El debounce de 400 ms puede tener cambios sin persistir:
+        // vuelco antes de copiar el backup y trabajo sobre la referencia en
+        // memoria. utils.load() devolvía una copia de localStorage, y el
+        // setDb() posterior destruía los cambios pendientes.
+        utils.flushSave();
+        backup.auto();
+        await yieldToMain();
+
+        const currentData = getDb();
+        await yieldToMain();
+
         const conflicts = [];
         const mergedWeeks = { ...currentData.weeks };
         const mergedSeasons = { ...currentData.seasons };
 
-        Object.values(importedData.seasons || {}).forEach((incomingSeason) => {
+        const incomingSeasons = Object.values(importedData.seasons || {});
+        for (let si = 0; si < incomingSeasons.length; si++) {
+            const incomingSeason = incomingSeasons[si];
             const localSeason = mergedSeasons[incomingSeason.season_id];
             if (!localSeason || new Date(incomingSeason.modified_at).getTime() >= new Date(localSeason.modified_at).getTime()) {
                 mergedSeasons[incomingSeason.season_id] = incomingSeason;
             }
-        });
+            if (si % 5 === 0 && si > 0) await yieldToMain();
+        }
+        await yieldToMain();
 
-        Object.values(importedData.weeks || {}).forEach(incomingWeek => {
+        const incomingWeeks = Object.values(importedData.weeks || {});
+        for (let wi = 0; wi < incomingWeeks.length; wi++) {
+            const incomingWeek = incomingWeeks[wi];
             const weekId = incomingWeek.week.week_id;
             const existingWeek = mergedWeeks[weekId];
 
@@ -79,7 +85,7 @@ export const mergeEngine = {
                 const existingSessionMap = new Map();
                 mergedSessions.forEach((s, idx) => existingSessionMap.set(s.session_id, { session: s, index: idx }));
 
-                incomingWeek.sessions.forEach(incomingSession => {
+                for (const incomingSession of incomingWeek.sessions) {
                     const existing = existingSessionMap.get(incomingSession.session_id);
                     if (!existing) {
                         mergedSessions.push(incomingSession);
@@ -98,13 +104,11 @@ export const mergeEngine = {
                             const incomingSets = (incomingSession.exercises || []).reduce((acc, e) => acc + (e.execution?.sets?.filter(s => s.reps > 0).length || 0), 0);
                             const localSets = (existing.session.exercises || []).reduce((acc, e) => acc + (e.execution?.sets?.filter(s => s.reps > 0).length || 0), 0);
 
-                            // Nunca reemplazar una sesión registrada por una vacía.
                             if (localSets === 0 && incomingSets > 0) {
                                 mergedSessions[existing.index] = incomingSession;
                             } else if (incomingSets === 0 && localSets > 0) {
                                 mergedSessions[existing.index] = existing.session;
                             } else {
-                                // Latest wins por timestamp; si no se puede, usar lógica de series.
                                 const latest = mergeEngine.pickLatest(existing.session, incomingSession);
                                 if (latest) {
                                     mergedSessions[existing.index] = latest;
@@ -114,7 +118,7 @@ export const mergeEngine = {
                             }
                         }
                     }
-                });
+                }
 
                 mergedWeeks[weekId] = {
                     ...existingWeek,
@@ -122,7 +126,8 @@ export const mergeEngine = {
                     modified_at: utils.isoNow()
                 };
             }
-        });
+            if (wi % 3 === 0) await yieldToMain();
+        }
 
         if (conflicts.length > 0) {
             const state = getState();
@@ -138,7 +143,7 @@ export const mergeEngine = {
         } else {
             currentData.weeks = mergedWeeks;
             currentData.seasons = mergedSeasons;
-            utils.save(currentData, backup.auto);
+            utils.save(currentData, backup.auto, true);
             setDb(currentData);
             toastFn('✓ Datos fusionados sin conflictos');
             const state = getState();

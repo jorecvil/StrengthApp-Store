@@ -3,7 +3,7 @@ const js = require('@eslint/js');
 module.exports = [
   js.configs.recommended,
   {
-    files: ['www/js/**/*.js', 'tests/**/*.{js,mjs}', 'scripts/**/*.js'],
+    files: ['www/js/**/*.js', 'tests/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -37,14 +37,13 @@ module.exports = [
         Blob: 'readonly',
         FileReader: 'readonly',
         URLSearchParams: 'readonly',
-        prompt: 'readonly',
-        confirm: 'readonly',
-        alert: 'readonly',
         structuredClone: 'readonly',
         clearTimeout: 'readonly',
         setInterval: 'readonly',
         clearInterval: 'readonly',
         requestAnimationFrame: 'readonly',
+        performance: 'readonly',
+        Promise: 'readonly',
         Capacitor: 'readonly',
         require: 'readonly',
         process: 'readonly',
@@ -52,10 +51,10 @@ module.exports = [
       }
     },
     rules: {
-      'no-unused-vars': 'off',
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
       'eqeqeq': 'error',
       'no-console': 'off',
-      'no-alert': 'off',
+      'no-alert': 'error',
       'no-undef': 'error',
       'no-redeclare': 'off'
     }

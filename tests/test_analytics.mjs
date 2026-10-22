@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { pathToFileURL } from 'node:url';
 
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 globalThis.document = { body: { className: 'dark' }, getElementById: () => ({ innerHTML: '', classList: { add: () => {}, remove: () => {} } }) };

@@ -24,7 +24,18 @@ let state = {
     selectedRIRIsOpenEnded: false,
     analyticsPeriod: 'active_season',
     analyticsExerciseKey: null,
-    analyticsSeasonId: null
+    analyticsSeasonId: null,
+    renderCount: 0,
+    planesPage: 0,
+    planesQuery: '',
+    historyPage: 0,
+    historyQuery: '',
+    analyticsObsPage: 0,
+    recordsPage: 0,
+    aiSupported: false,
+    aiStatus: 'unknown',
+    aiBusy: false,
+    aiOutput: null
 };
 
 export const getDb = () => db;

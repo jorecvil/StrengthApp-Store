@@ -55,8 +55,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build fresh bundle
+        run: npm run build:check
+
       - name: Sync Capacitor
         run: npm run sync
+
+      - name: Verify packaged web assets
+        run: |
+          SRC="www/dist/app.js"
+          DST="android/app/src/main/assets/public/dist/app.js"
+          cmp "$SRC" "$DST"
+          if [ -d android/app/src/main/assets/public/js ]; then
+            echo "ERROR: www/js sources leaked into the APK"
+            exit 1
+          fi
+          if [ -f android/app/src/main/assets/public/dist/app.js.map ]; then
+            echo "ERROR: source map leaked into the APK"
+            exit 1
+          fi
+          echo "Packaged web assets OK"
 
       - name: Setup Java JDK
         uses: actions/setup-java@v4
@@ -67,11 +85,30 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Build Android AAB
+      - name: Android lint
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew bundleRelease --no-daemon -x lint
+          ./gradlew lintRelease --no-daemon
+
+      - name: Build Android AAB
+        run: |
+          cd android
+          ./gradlew bundleRelease --no-daemon -x lintVitalRelease
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: android/app/build/reports/lint-results-release.*
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Show compiled app version
+        run: |
+          cd android
+          ./gradlew -q :app:printVersion --no-daemon
 
       - name: Verify AAB output
         run: |

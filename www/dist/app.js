@@ -1,50 +1,150 @@
-(() => {
-  var __defProp = Object.defineProperty;
-  var __getOwnPropNames = Object.getOwnPropertyNames;
-  var __esm = (fn, res, err) => function __init() {
-    if (err) throw err[0];
-    try {
-      return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
-    } catch (e) {
-      throw err = [e], e;
-    }
-  };
-  var __export = (target, all) => {
-    for (var name in all)
-      __defProp(target, name, { get: all[name], enumerable: true });
-  };
+(()=>{var aa=Object.defineProperty;var H=(e,t,a)=>()=>{if(a)throw a[0];try{return e&&(t=e(e=0)),t}catch(s){throw a=[s],s}};var X=(e,t)=>{for(var a in t)aa(e,a,{get:t[a],enumerable:!0})};var Ve={};X(Ve,{BACKUP_KEEP_COUNT:()=>Ue,BACKUP_PREFIX:()=>de,DB_SCHEMA_VERSION:()=>ee,ID_PATTERN:()=>at,LLM_PROMPT_TEMPLATE:()=>na,LOCALSTORAGE_QUOTA_MAX:()=>ot,LOCALSTORAGE_QUOTA_WARN:()=>nt,LOCAL_LLM_SYSTEM:()=>rt,MAX_ID_LENGTH:()=>st,MAX_IMPORT_BYTES:()=>ve,STORE_KEY:()=>pe,THEME_KEY:()=>sa,wakeLock:()=>Z});var pe,sa,de,ee,ve,at,st,Ue,nt,ot,na,rt,fe,Z,oe=H(()=>{pe="strength_app_v6_data",sa="strength_app_theme",de="strength_app_backup_",ee=3,ve=5242880,at=/^[a-zA-Z0-9_-]+$/,st=64,Ue=10,nt=4194304,ot=5242880,na=`Act\xFAa como un entrenador personal y metod\xF3logo de fuerza de \xE9lite.
 
-  // www/js/config.js
-  var config_exports = {};
-  __export(config_exports, {
-    BACKUP_KEEP_COUNT: () => BACKUP_KEEP_COUNT,
-    BACKUP_PREFIX: () => BACKUP_PREFIX,
-    DB_SCHEMA_VERSION: () => DB_SCHEMA_VERSION,
-    ID_PATTERN: () => ID_PATTERN,
-    LLM_PROMPT_TEMPLATE: () => LLM_PROMPT_TEMPLATE,
-    LOCALSTORAGE_QUOTA_MAX: () => LOCALSTORAGE_QUOTA_MAX,
-    LOCALSTORAGE_QUOTA_WARN: () => LOCALSTORAGE_QUOTA_WARN,
-    MAX_ID_LENGTH: () => MAX_ID_LENGTH,
-    MAX_IMPORT_BYTES: () => MAX_IMPORT_BYTES,
-    STORE_KEY: () => STORE_KEY,
-    THEME_KEY: () => THEME_KEY,
-    lastRIR: () => lastRIR,
-    wakeLock: () => wakeLock
-  });
-  var STORE_KEY, THEME_KEY, BACKUP_PREFIX, DB_SCHEMA_VERSION, MAX_IMPORT_BYTES, ID_PATTERN, MAX_ID_LENGTH, BACKUP_KEEP_COUNT, LOCALSTORAGE_QUOTA_WARN, LOCALSTORAGE_QUOTA_MAX, LLM_PROMPT_TEMPLATE, lastRIR, wakeLock;
-  var init_config = __esm({
-    "www/js/config.js"() {
-      STORE_KEY = "strength_app_v6_data";
-      THEME_KEY = "strength_app_theme";
-      BACKUP_PREFIX = "strength_app_backup_";
-      DB_SCHEMA_VERSION = 3;
-      MAX_IMPORT_BYTES = 5 * 1024 * 1024;
-      ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
-      MAX_ID_LENGTH = 64;
-      BACKUP_KEEP_COUNT = 10;
-      LOCALSTORAGE_QUOTA_WARN = 4 * 1024 * 1024;
-      LOCALSTORAGE_QUOTA_MAX = 5 * 1024 * 1024;
-      LLM_PROMPT_TEMPLATE = `Act\xFAa como un entrenador personal y metod\xF3logo de fuerza de \xE9lite. Dise\xF1a un plan de entrenamiento semanal estructurado y devu\xE9lvelo \xDANICAMENTE como un bloque de c\xF3digo JSON v\xE1lido, sin texto introductorio ni explicaciones fuera del JSON, siguiendo estrictamente esta estructura:
+## ESTRUCTURA DE CADA EJERCICIO
+
+Cada ejercicio tiene 8 campos. Aqu\xED se explica qu\xE9 va en CADA uno:
+
+### exercise_id (IDENTIFICADOR \xDANICO)
+- Formato EXACTO: <exercise_id_can\xF3nico>-<machine_id>
+- El exercise_id_can\xF3nico viene de la tabla de ejercicios (columna exercise_id)
+- El machine_id viene de la tabla de m\xE1quinas (columna machine_id)
+- NUNCA incluir: objetivos, calificadores, variaciones, n\xFAmeros de semana
+- Ejemplos CORRECTOS: press_pecho-hammer_strength, curl_biceps-polea, plancha-peso_corporal
+- Ejemplos INCORRECTOS: bench_press_hammer, press_pecho_volumen, curl_biceps_S21
+
+### name (NOMBRE VISIBLE EN PANTALLA)
+- Solo el nombre del movimiento can\xF3nico (columna name de la tabla de ejercicios)
+- SIN m\xE1quina: NO "Press de pecho Hammer"
+- SIN objetivo: NO "Press de pecho volumen"
+- SIN calificadores: NO "Press de pecho (Intensificaci\xF3n)"
+- SIN prefijos: NO "[OPCIONAL] Press de pecho"
+- Ejemplos CORRECTOS: "Press de pecho", "Curl de b\xEDceps", "Jal\xF3n al pecho"
+- Ejemplos INCORRECTOS: "Press de pecho Hammer", "[OPCIONAL] Curl de b\xEDceps"
+
+### equipment_csv_name (NOMBRE DE LA M\xC1QUINA EN CAT\xC1LOGO)
+- Copia EXACTA del valor de la columna "equipment_csv" de la tabla de m\xE1quinas
+- Esta informaci\xF3n se muestra al usuario en la lista de ejercicios
+- NUNCA inventar nombres: usar SOLO los de la tabla
+- Ejemplos CORRECTOS: "Hammer Strength", "ARM CURL", "CABLE TOWER"
+- Ejemplos INCORRECTOS: "hammer", "M\xE1quina de b\xEDceps", "ARM CURL Machine"
+
+### machine_name (DESCRIPCI\xD3N DE LA M\xC1QUINA)
+- Formato: <nombre can\xF3nico> + " en " + <nombre de m\xE1quina/implemento>
+- Esta informaci\xF3n se muestra como alternativa si no hay equipment_csv_name
+- Debe ser clara y descriptiva
+- Ejemplos CORRECTOS: "Press de pecho en Hammer Strength", "Curl de b\xEDceps con barra ondulada"
+- Ejemplos INCORRECTOS: "Hammer Strength", "ARM CURL", "M\xE1quina"
+
+### pattern (PATR\xD3N DE MOVIMIENTO)
+- Copia EXACTA del valor de la columna "pattern" de la tabla de ejercicios
+- Identifica el tipo de movimiento biomec\xE1nico
+- NUNCA inventar: usar SOLO los de la tabla
+- Ejemplos: "empuje_horizontal", "traccion_vertical", "biceps"
+
+### is_optional (EJERCICIO OPCIONAL)
+- true SOLO si el ejercicio es voluntario/opcional para esta sesi\xF3n
+- false o omitir si es obligatorio
+- NUNCA poner [OPCIONAL] en el nombre \u2014 usar este campo
+- Si es true, a\xF1adir "[OPCIONAL]" al inicio de recommendations
+
+### recommendations (RECOMENDACIONES T\xC9CNICAS)
+- Todo lo que NO sea identificador del ejercicio
+- Aqu\xED van: objetivo, tempo, notas de salud, configuraci\xF3n, particularidades
+- Ejemplos de qu\xE9 va aqu\xED:
+  - "Objetivo: volumen. Tempo 3-0-1."
+  - "Configuraci\xF3n ajustada seg\xFAn comodidad."
+  - "Semana de descarga: dejar 3 repeticiones en rec\xE1mara."
+  - "Detener si aparece molestia en hombro."
+  - "[OPCIONAL] Ejercicio voluntario si queda tiempo."
+- Ejemplos de qu\xE9 NO va aqu\xED (va en otros campos):
+  - NO "Press de pecho volumen" (va en name como "Press de pecho")
+  - NO "[OPCIONAL] Curl de b\xEDceps" (va en is_optional: true)
+
+### baseline (PLAN DE SERIES)
+- set_plan: Array de series con set_index, reps, load, unit
+- O planned_sets, planned_reps, planned_load (formato alternativo)
+
+## CAT\xC1LOGO DE EJERCICIOS CAN\xD3NICOS
+
+| exercise_id | name | group | pattern |
+|---|---|---|---|
+| press_pecho | Press de pecho | pecho | empuje_horizontal |
+| press_inclinado | Press inclinado | pecho | empuje_horizontal |
+| aperturas | Aperturas | pecho | apertura |
+| jalon_pecho | Jal\xF3n al pecho | espalda | traccion_vertical |
+| remo | Remo | espalda | traccion_horizontal |
+| remo_bajo | Remo bajo | espalda | traccion_horizontal |
+| upper_back | Upper back | espalda | traccion_vertical |
+| pull_over | Pull-over | espalda | traccion_vertical |
+| face_pull | Face-pull | espalda | traccion_horizontal |
+| dominadas | Dominadas | espalda | traccion_vertical |
+| curl_biceps | Curl de b\xEDceps | b\xEDceps | flexion_codo |
+| curl_martillo | Curl martillo | b\xEDceps | flexion_codo |
+| curl_invertido | Curl invertido | antebrazo | flexion_codo |
+| curl_concentrado | Curl concentrado | b\xEDceps | flexion_codo |
+| curl_muneca | Curl de mu\xF1eca | antebrazo | flexion_codo |
+| enrollamiento_muneca | Enrollamiento de mu\xF1eca | antebrazo | flexion_codo |
+| extension_triceps | Extensi\xF3n de tr\xEDceps | tr\xEDceps | extension_codo |
+| triceps_cuerda | Extensi\xF3n de tr\xEDceps con cuerda | tr\xEDceps | extension_codo |
+| triceps_barra | Extensi\xF3n de tr\xEDceps con barra | tr\xEDceps | extension_codo |
+| triceps_copa | Tr\xEDceps copa tras nuca | tr\xEDceps | extension_codo |
+| extension_supina | Extensi\xF3n supina unilateral | tr\xEDceps | extension_codo |
+| press_hombro | Press de hombro | hombros | empuje_vertical |
+| elevacion_lateral | Elevaci\xF3n lateral | hombros | abduccion_hombro |
+| deltoides_posterior | Vuelo posterior | hombros | extension_hombro |
+| rotaciones_externas | Rotaciones externas | hombros | rotacion_externa |
+| sentadilla | Sentadilla | pierna | dominante_rodilla |
+| prensa_piernas | Prensa de piernas | pierna | dominante_rodilla |
+| peso_muerto_rumano | Peso muerto rumano | pierna | bisagra_cadera |
+| peso_muerto_convencional | Peso muerto convencional | pierna | bisagra_cadera |
+| extension_piernas | Extensi\xF3n de piernas | cu\xE1driceps | extension_rodilla |
+| curl_femoral_sentado | Curl femoral sentado | isquiotibiales | flexion_rodilla |
+| curl_femoral_tumbado | Curl femoral tumbado | isquiotibiales | flexion_rodilla |
+| elevacion_talones | Elevaci\xF3n de talones | pantorrilla | extension_tobillo |
+| abduccion_cadera | Abducci\xF3n de cadera | cadera | abduccion_cadera |
+| aduccion_cadera | Aducci\xF3n de cadera | cadera | aduccion_cadera |
+| puente_gluteo | Puente de gl\xFAteo | gl\xFAteos | extension_cadera |
+| plancha | Plancha | core | core |
+| plancha_rkc | Plancha RKC de alta tensi\xF3n | core | core |
+| abdominal_machine | M\xE1quina de abdominales | core | core |
+| abdominal_bench | Abdominal bench | core | core |
+| ab_crunch | Banco de abdominales | core | core |
+| dead_bug | Dead bug | core | core |
+| ghd | Banco GHD | core_posterior | extension_cadera |
+| giros_rusos | Giros rusos | core | rotacion_tronco |
+| pallof_press | Press Pallof | core | antirotacion |
+| elevacion_rodillas | Elevaci\xF3n de rodillas | core | flexion_cadera |
+| cajon_pliometrico | Caj\xF3n pliom\xE9trico | pliometr\xEDa | pliometria |
+| tecnica_carreta | T\xE9cnica carreta | cardio | cardio |
+| flexiones | Flexiones | pecho | empuje_horizontal |
+| cruce_poleas | Cruce de poleas | pecho | apertura |
+
+## CAT\xC1LOGO DE M\xC1QUINAS
+
+| machine_id | name | equipment_csv |
+|---|---|---|
+| selector | Selector | Selector |
+| polea | Polea | Polea |
+| hammer_strength | Hammer Strength | Hammer Strength |
+| pure_strength | Pure Strength | Pure Strength |
+| barra_ondulada | Barra ondulada | Barra ondulada |
+| barra_recta | Barra recta | Barra recta |
+| mancuernas | Mancuernas | Mancuernas |
+| peso_corporal | Peso corporal | Peso corporal |
+| cable_tower | Cable tower | Cable Tower |
+| smith_machine | Smith machine | Smith Machine |
+| ghd_bench | Banco GHD | GHD Bench |
+| plyo_box | Caj\xF3n pliom\xE9trico | Plyo Box |
+| machine | M\xE1quina | Machine |
+| ab_bench | Banco abdominal | Abdominal Bench |
+| row_machine | M\xE1quina de remo | Row Machine |
+| shoulder_press_machine | M\xE1quina de press de hombro | Shoulder Press Machine |
+| seated_row_machine | M\xE1quina de remo sentado | Seated Row Machine |
+| lat_pulldown_station | Estaci\xF3n de jal\xF3n al pecho | Lat Pulldown Station |
+
+## ESTRUCTURA JSON OBLIGATORIA
+
+Dise\xF1a un plan de entrenamiento semanal estructurado y devu\xE9lvelo \xDANICAMENTE como un bloque de c\xF3digo JSON v\xE1lido, sin texto introductorio ni explicaciones fuera del JSON, siguiendo estrictamente esta estructura:
 
 {
   "schema_version": "1.0",
@@ -63,11 +163,12 @@
       "exercises": [
         {
           "exercise_id": "press_pecho-hammer_strength",
-          "name": "Press de Pecho en M\xE1quina",
-          "equipment_csv_name": "press_pecho-hammer_strength",
-          "machine_name": "Hammer Strength Iso-Lateral Chest Press",
-          "pattern": "push_horizontal",
-          "recommendations": "Tips t\xE9cnicos (incluir Tempo si aplica, ej: 3-0-1)",
+          "name": "Press de pecho",
+          "equipment_csv_name": "Hammer Strength",
+          "machine_name": "Press de pecho en Hammer Strength",
+          "pattern": "empuje_horizontal",
+          "is_optional": false,
+          "recommendations": "Tempo 3-0-1. Mantener esc\xE1pulas estables.",
           "baseline": {
             "set_plan": [
               { "set_index": 1, "reps": 8, "load": 50, "unit": "kg" },
@@ -76,1493 +177,130 @@
           }
         },
         {
-          "exercise_id": "core_1",
-          "name": "Plancha Abdominal",
-          "equipment_csv_name": "colchoneta",
+          "exercise_id": "plancha-peso_corporal",
+          "name": "Plancha",
+          "equipment_csv_name": "Peso corporal",
+          "machine_name": "Plancha con peso corporal",
           "pattern": "core",
+          "is_optional": false,
           "baseline": { "planned_sets": 3, "planned_reps": 15, "planned_load": 0 }
         },
         {
-          "exercise_id": "opt_1",
-          "name": "[OPCIONAL] Elevaciones Laterales",
-          "equipment_csv_name": "mancuernas",
-          "pattern": "isolation",
+          "exercise_id": "elevacion_lateral-mancuernas",
+          "name": "Elevaci\xF3n lateral",
+          "equipment_csv_name": "Mancuernas",
+          "machine_name": "Elevaci\xF3n lateral con mancuernas",
+          "pattern": "abduccion_hombro",
           "is_optional": true,
+          "recommendations": "[OPCIONAL] Ejercicio voluntario si queda tiempo.",
           "baseline": { "planned_sets": 2, "planned_reps": 15, "planned_load": 0 }
         }
       ]
     }
   ]
-}`;
-      lastRIR = null;
-      wakeLock = {
-        lock: null,
-        request: async () => {
-          if ("wakeLock" in navigator) {
-            try {
-              wakeLock.lock = await navigator.wakeLock.request("screen");
-            } catch (err) {
-              console.warn("Wake Lock no disponible:", err);
-            }
-          }
-        },
-        release: async () => {
-          if (wakeLock.lock) {
-            try {
-              await wakeLock.lock.release();
-            } catch (err) {
-              console.warn("Error al liberar WakeLock:", err);
-            }
-            wakeLock.lock = null;
-          }
-        }
-      };
-    }
-  });
+}`,rt=`Eres el asistente de Strength Tracker, app de entrenamiento de fuerza. Respondes SOLO con el dato pedido. Sin explicaciones, sin markdown, sin saltos decorativos.
 
-  // www/js/utils.js
-  var utils;
-  var init_utils = __esm({
-    "www/js/utils.js"() {
-      init_config();
-      utils = {
-        esc: (str) => {
-          if (str === null || str === void 0) return "";
-          return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/`/g, "&#96;");
-        },
-        /**
-         * Estima el consumo de localStorage y limpia backups antiguos si se acerca al límite.
-         * Devuelve { ok, used, freed } para que el llamador pueda actuar.
-         */
-        quotaCheck: (cleanupBackups = true) => {
-          try {
-            let total = 0;
-            const keys = Object.keys(localStorage);
-            const backupKeys = keys.filter((k) => k.startsWith(BACKUP_PREFIX)).sort();
-            for (const k of keys) {
-              const v = localStorage.getItem(k);
-              if (v !== null) total += v.length * 2;
-            }
-            if (total < LOCALSTORAGE_QUOTA_WARN) {
-              return { ok: true, used: total, freed: 0 };
-            }
-            let freed = 0;
-            if (cleanupBackups && backupKeys.length > 2) {
-              const toRemove = backupKeys.slice(0, backupKeys.length - 2);
-              for (const k of toRemove) {
-                const v = localStorage.getItem(k);
-                if (v !== null) freed += v.length * 2;
-                localStorage.removeItem(k);
-              }
-            }
-            const after = total - freed;
-            return {
-              ok: after < LOCALSTORAGE_QUOTA_MAX,
-              used: after,
-              freed,
-              total
-            };
-          } catch (e) {
-            console.warn("quotaCheck error:", e);
-            return { ok: false, used: 0, freed: 0, error: e.message };
-          }
-        },
-        encodeParam: (str) => {
-          return encodeURIComponent(String(str === null || str === void 0 ? "" : str)).replace(/'/g, "%27").replace(/"/g, "%22").replace(/\\/g, "%5C");
-        },
-        decodeParam: (str) => {
-          try {
-            return decodeURIComponent(str || "");
-          } catch (e) {
-            console.warn("Error al decodificar par\xE1metro:", e);
-            return str || "";
-          }
-        },
-        uuid: () => Date.now().toString(36) + Math.random().toString(36).substring(2, 10),
-        isoNow: () => (/* @__PURE__ */ new Date()).toISOString(),
-        formatDate: (isoString) => {
-          if (!isoString) return "-";
-          try {
-            const d = new Date(isoString);
-            if (isNaN(d.getTime())) return "-";
-            return d.toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" });
-          } catch (e) {
-            console.warn("Error al formatear fecha:", e);
-            return "-";
-          }
-        },
-        formatMonth: (monthKey) => {
-          try {
-            if (!monthKey || typeof monthKey !== "string") return "-";
-            const [year, month] = monthKey.split("-");
-            const months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-            const idx = parseInt(month, 10) - 1;
-            if (idx >= 0 && idx < 12) {
-              return `${months[idx]} ${year}`;
-            }
-            return monthKey;
-          } catch (e) {
-            console.warn("Error formateando mes:", e);
-            return monthKey || "-";
-          }
-        },
-        save: (data, backupAuto) => {
-          try {
-            data.schema_version = DB_SCHEMA_VERSION;
-            data.modified_at = utils.isoNow();
-            const quota = utils.quotaCheck(true);
-            if (!quota.ok) {
-              console.warn("Cuota de localStorage casi agotada; se limpiaron backups antiguos.");
-            }
-            localStorage.setItem(STORE_KEY, JSON.stringify(data));
-            if (backupAuto) backupAuto();
-            return true;
-          } catch (e) {
-            console.error("Error al guardar en localStorage:", e);
-            try {
-              const keys = Object.keys(localStorage).filter((k) => k.startsWith(BACKUP_PREFIX)).sort();
-              if (keys.length > 2) {
-                keys.slice(0, keys.length - 2).forEach((k) => localStorage.removeItem(k));
-              }
-              localStorage.setItem(STORE_KEY, JSON.stringify(data));
-              return true;
-            } catch (retryErr) {
-              console.error("Reintento de guardado fallido:", retryErr);
-              return false;
-            }
-          }
-        },
-        load: () => {
-          const raw = localStorage.getItem(STORE_KEY);
-          if (!raw) {
-            return { schema_version: DB_SCHEMA_VERSION, weeks: {}, seasons: {}, created_at: utils.isoNow(), modified_at: utils.isoNow() };
-          }
-          try {
-            const data = JSON.parse(raw);
-            return utils.migrateSchema(data);
-          } catch (e) {
-            console.error("Datos corruptos en localStorage:", e);
-            return { schema_version: DB_SCHEMA_VERSION, weeks: {}, seasons: {}, created_at: utils.isoNow(), modified_at: utils.isoNow() };
-          }
-        },
-        migrateSchema: (data) => {
-          if (!data || typeof data !== "object") {
-            return { schema_version: DB_SCHEMA_VERSION, weeks: {}, seasons: {}, created_at: utils.isoNow(), modified_at: utils.isoNow() };
-          }
-          if (!data.weeks || typeof data.weeks !== "object") {
-            data.weeks = {};
-          }
-          if (!data.schema_version || data.schema_version < 2) {
-            data.schema_version = 2;
-            data.created_at = data.created_at || utils.isoNow();
-            data.modified_at = utils.isoNow();
-            Object.values(data.weeks).forEach((w) => {
-              if (!w.week) w.week = { week_id: utils.uuid(), week_number: 1 };
-              w.week.modified_at = w.week.modified_at || w.generated_at || utils.isoNow();
-              if (!Array.isArray(w.sessions)) w.sessions = [];
-              w.sessions.forEach((s) => {
-                s.modified_at = s.modified_at || utils.isoNow();
-                if (!Array.isArray(s.exercises)) s.exercises = [];
-                s.exercises.forEach((e) => {
-                  e.modified_at = e.modified_at || utils.isoNow();
-                  if (!e.execution) e.execution = { sets: [] };
-                  if (!Array.isArray(e.execution.sets)) e.execution.sets = [];
-                });
-              });
-            });
-            try {
-              localStorage.setItem(STORE_KEY, JSON.stringify(data));
-            } catch (err) {
-              console.warn("No se pudo guardar la migraci\xF3n inmediatamente:", err);
-            }
-          }
-          const needsV3Migration = data.schema_version < 3;
-          data.seasons = data.seasons && typeof data.seasons === "object" ? data.seasons : {};
-          const activeSeasons = Object.values(data.seasons).filter((season) => season && !season.end_date).sort((a, b) => {
-            const timestamp = (value) => Number.isNaN(new Date(value).getTime()) ? -Infinity : new Date(value).getTime();
-            return timestamp(b.modified_at) - timestamp(a.modified_at) || timestamp(b.created_at) - timestamp(a.created_at) || String(b.season_id).localeCompare(String(a.season_id));
-          });
-          if (activeSeasons.length > 1) {
-            const winner = activeSeasons[0];
-            activeSeasons.slice(1).forEach((season) => {
-              const close = /* @__PURE__ */ new Date(`${winner.start_date}T12:00:00`);
-              close.setDate(close.getDate() - 1);
-              const date = `${close.getFullYear()}-${String(close.getMonth() + 1).padStart(2, "0")}-${String(close.getDate()).padStart(2, "0")}`;
-              season.end_date = date >= season.start_date ? date : season.start_date;
-            });
-          }
-          Object.values(data.weeks).forEach((w) => (w.sessions || []).forEach((s) => {
-            if (s.scheduled_date === void 0) s.scheduled_date = null;
-            (s.exercises || []).forEach((e) => (e.execution?.sets || []).forEach((set) => {
-              if (set.rir_is_open_ended === void 0) set.rir_is_open_ended = false;
-              if (set.rir !== 4) set.rir_is_open_ended = false;
-            }));
-          }));
-          if (needsV3Migration) {
-            data.schema_version = 3;
-            data.modified_at = utils.isoNow();
-            try {
-              localStorage.setItem(STORE_KEY, JSON.stringify(data));
-            } catch (err) {
-              console.warn("No se pudo guardar la migraci\xF3n v3:", err);
-            }
-          }
-          if (!data.seasons || typeof data.seasons !== "object") data.seasons = {};
-          return data;
-        },
-        download: async (data, filename) => {
-          const text = JSON.stringify(data, null, 2);
-          if (window.Capacitor && Capacitor.isNativePlatform()) {
-            const { Filesystem, Share } = Capacitor.Plugins;
-            try {
-              await Filesystem.writeFile({ path: filename, data: text, directory: "CACHE", encoding: "utf8" });
-              const uriResult = await Filesystem.getUri({ directory: "CACHE", path: filename });
-              await Share.share({ title: "Backup Strength Tracker", files: [uriResult.uri] });
-            } catch (e) {
-              console.warn("Error en Filesystem/Share nativo:", e);
-              navigator.clipboard.writeText(text);
-            }
-          } else {
-            const blob = new Blob([text], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-          }
-        },
-        downloadCSV: async (csv, filename) => {
-          if (window.Capacitor && Capacitor.isNativePlatform()) {
-            const { Filesystem, Share } = Capacitor.Plugins;
-            try {
-              await Filesystem.writeFile({ path: filename, data: csv, directory: "CACHE", encoding: "utf8" });
-              const uriResult = await Filesystem.getUri({ directory: "CACHE", path: filename });
-              await Share.share({ title: "Exportar CSV", files: [uriResult.uri] });
-            } catch (e) {
-              console.warn("Error al exportar CSV nativo:", e);
-            }
-          } else {
-            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-          }
-        },
-        initTheme: () => {
-          const saved = localStorage.getItem("strength_app_theme");
-          if (saved) {
-            document.body.className = saved;
-          } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
-            document.body.className = "light";
-          } else {
-            document.body.className = "dark";
-          }
-        },
-        toggleTheme: () => {
-          const current = document.body.className;
-          const next = current === "dark" ? "light" : "dark";
-          document.body.className = next;
-          localStorage.setItem("strength_app_theme", next);
-        }
-      };
-    }
-  });
+## REGLAS
+- Salida exactamente en el formato indicado por la tarea.
+- Nunca inventes ejercicios fuera de la lista dada.
+- Si falta informaci\xF3n, devuelve {"error":"..."}.
+- Cifras en kg y repeticiones enteras. Usa punto para decimales.
+- Responde en espa\xF1ol.
 
-  // www/js/data.js
-  var data_exports = {};
-  __export(data_exports, {
-    getDb: () => getDb,
-    getState: () => getState,
-    setDb: () => setDb,
-    setState: () => setState
-  });
-  var db, state, getDb, setDb, getState, setState;
-  var init_data = __esm({
-    "www/js/data.js"() {
-      init_utils();
-      db = utils.load();
-      state = {
-        view: "home",
-        activeWeekId: null,
-        activeSessionId: null,
-        activeExerciseId: null,
-        historyExercise: null,
-        modal: null,
-        setModal: null,
-        conflictQueue: [],
-        currentConflictIndex: 0,
-        pendingMergeData: null,
-        pendingMergeSeasons: null,
-        selectedRIR: null,
-        selectedRIRIsOpenEnded: false,
-        analyticsPeriod: "active_season",
-        analyticsExerciseKey: null,
-        analyticsSeasonId: null
-      };
-      getDb = () => db;
-      setDb = (newDb) => {
-        db = newDb;
-      };
-      getState = () => state;
-      setState = (newState) => {
-        state = newState;
-      };
-    }
-  });
+## TAREA: numero
+Devuelve SOLO un n\xFAmero. Ejemplo: 42.5
 
-  // www/js/validate.js
-  var validate;
-  var init_validate = __esm({
-    "www/js/validate.js"() {
-      init_config();
-      init_utils();
-      validate = {
-        /**
-         * Valida un identificador (week_id / session_id / exercise_id).
-         * Si no cumple el formato seguro, genera uno nuevo con utils.uuid().
-         * Nunca rechaza la importación por un ID malo; siempre devuelve un ID seguro.
-         */
-        id: (value, name = "id", defaultVal = null) => {
-          const str = validate.string(value, MAX_ID_LENGTH, name, "");
-          if (str === "") return defaultVal || utils.uuid();
-          if (ID_PATTERN.test(str)) return str;
-          console.warn(`[SEC-04] ID "${str.slice(0, 40)}" de "${name}" tiene formato inseguro; reemplazado por UUID seguro.`);
-          return utils.uuid();
-        },
-        number: (value, min, max, name) => {
-          const num = parseFloat(value);
-          if (isNaN(num)) throw new Error(`${name} debe ser un n\xFAmero v\xE1lido`);
-          if (num < min || num > max) throw new Error(`${name} debe estar entre ${min} y ${max}`);
-          return num;
-        },
-        string: (value, maxLength = 500, name = "Campo", defaultVal = "") => {
-          if (value === null || value === void 0) return defaultVal;
-          const str = String(value).replace(/\[span_\d+\]\((?:start_span|end_span)\)/g, "").trim();
-          if (str.length > maxLength) return str.substring(0, maxLength);
-          return str;
-        },
-        json: (str) => {
-          if (!str || typeof str !== "string") throw new Error("Entrada vac\xEDa o no es texto");
-          if (str.length > MAX_IMPORT_BYTES) throw new Error("El archivo excede el tama\xF1o m\xE1ximo permitido (5 MB)");
-          let obj;
-          try {
-            obj = JSON.parse(str);
-          } catch (e) {
-            throw new Error(`JSON malformado: ${e.message}`, { cause: e });
-          }
-          if (!obj || typeof obj !== "object" || Array.isArray(obj)) throw new Error("El JSON debe contener un objeto");
-          const weekObj = obj.week_ref || obj.week;
-          if (weekObj !== void 0 && (typeof weekObj !== "object" || Array.isArray(weekObj))) {
-            throw new Error("'week_ref' debe ser un objeto");
-          }
-          if (!weekObj) throw new Error("Falta el campo 'week_ref' o 'week'");
-          const sessions = obj.sessions;
-          if (!sessions || !Array.isArray(sessions)) throw new Error("'sessions' debe ser una lista");
-          if (sessions.length > 50) throw new Error("La semana contiene demasiadas sesiones (m\xE1ximo 50)");
-          const schemaVersion = parseInt(obj.schema_version, 10) || 1;
-          return validate.sanitizeWeekObject({
-            week: weekObj,
-            sessions,
-            generated_at: obj.generated_at || utils.isoNow(),
-            schema_version: schemaVersion
-          });
-        },
-        backupJSON: (str) => {
-          if (!str || typeof str !== "string") throw new Error("Entrada de backup vac\xEDa");
-          if (str.length > MAX_IMPORT_BYTES * 2) throw new Error("El archivo de backup supera el l\xEDmite permitido");
-          let obj;
-          try {
-            obj = JSON.parse(str);
-          } catch (e) {
-            throw new Error(`Backup JSON malformado: ${e.message}`, { cause: e });
-          }
-          if (!obj || typeof obj !== "object") throw new Error("Formato de backup inv\xE1lido");
-          let extractedData = null;
-          if (obj.backup_meta && obj.data) {
-            extractedData = obj.data;
-          } else if (obj.weeks && typeof obj.weeks === "object") {
-            extractedData = obj;
-          } else if (obj.export_meta && Array.isArray(obj.backups) && obj.backups.length > 0) {
-            extractedData = obj.backups[0].data;
-          }
-          if (!extractedData || !extractedData.weeks || typeof extractedData.weeks !== "object") {
-            throw new Error("El archivo no contiene semanas v\xE1lidas");
-          }
-          const cleanWeeks = {};
-          Object.entries(extractedData.weeks).forEach(([key, w]) => {
-            if (w && typeof w === "object") {
-              try {
-                const cleanWeek = validate.sanitizeWeekObject(w);
-                cleanWeeks[cleanWeek.week.week_id] = cleanWeek;
-              } catch (err) {
-                console.warn(`Semana ignorada por error de validaci\xF3n: ${key}`, err);
-              }
-            }
-          });
-          return {
-            schema_version: DB_SCHEMA_VERSION,
-            weeks: cleanWeeks,
-            seasons: validate.sanitizeSeasons(extractedData.seasons),
-            modified_at: utils.isoNow()
-          };
-        },
-        sanitizeWeekObject: (raw) => {
-          const rawWeek = raw.week || raw.week_ref || {};
-          const weekId = validate.id(rawWeek.week_id, "week_id");
-          let weekNum = parseInt(rawWeek.week_number, 10);
-          if (isNaN(weekNum) || weekNum < 1) weekNum = 1;
-          const cleanWeekRef = {
-            week_id: weekId,
-            week_number: weekNum,
-            source: validate.string(rawWeek.source, 50, "source", "Importado"),
-            notes: validate.string(rawWeek.notes, 1e3, "notes", ""),
-            modified_at: rawWeek.modified_at || raw.generated_at || utils.isoNow()
-          };
-          const rawSessions = Array.isArray(raw.sessions) ? raw.sessions : [];
-          const cleanSessions = rawSessions.slice(0, 50).map((s, sIdx) => {
-            const sId = validate.id(s.session_id, "session_id", `D\xEDa ${sIdx + 1}`);
-            const completion = s.session_completion || {};
-            const validStatus = ["pending", "in_progress", "completed"].includes(completion.status) ? completion.status : "pending";
-            const rawExercises = Array.isArray(s.exercises) ? s.exercises : [];
-            const cleanExercises = rawExercises.slice(0, 50).map((e, eIdx) => {
-              const exId = validate.id(e.exercise_id, "exercise_id");
-              const exName = validate.string(e.name, 100, "name", `Ejercicio ${eIdx + 1}`);
-              let baseline = null;
-              if (e.baseline && typeof e.baseline === "object") {
-                if (Array.isArray(e.baseline.set_plan)) {
-                  baseline = {
-                    set_plan: e.baseline.set_plan.slice(0, 50).map((sp, spIdx) => ({
-                      set_index: parseInt(sp.set_index, 10) || spIdx + 1,
-                      reps: Math.min(200, Math.max(1, parseInt(sp.reps, 10) || 10)),
-                      load: Math.min(2e3, Math.max(0, parseFloat(sp.load) || 0)),
-                      unit: validate.string(sp.unit, 10, "unit", "kg")
-                    }))
-                  };
-                } else {
-                  baseline = {
-                    planned_sets: Math.min(50, Math.max(1, parseInt(e.baseline.planned_sets, 10) || 3)),
-                    planned_reps: Math.min(200, Math.max(1, parseInt(e.baseline.planned_reps, 10) || 10)),
-                    planned_load: Math.min(2e3, Math.max(0, parseFloat(e.baseline.planned_load) || 0))
-                  };
-                }
-              }
-              let override = null;
-              if (e.override && typeof e.override === "object") {
-                override = {
-                  planned_sets: Math.min(50, Math.max(1, parseInt(e.override.planned_sets, 10) || 3)),
-                  planned_reps: Math.min(200, Math.max(1, parseInt(e.override.planned_reps, 10) || 10)),
-                  planned_load: Math.min(2e3, Math.max(0, parseFloat(e.override.planned_load) || 0))
-                };
-              }
-              let target_1rm = null;
-              if (e.target_1rm && typeof e.target_1rm === "object") {
-                const t1 = e.target_1rm;
-                const val = parseFloat(t1.value);
-                if (!isNaN(val) && val >= 0 && val <= 1e3) {
-                  target_1rm = {
-                    value: val,
-                    date: t1.date ? validate.string(t1.date, 20, "date", null) : null
-                  };
-                }
-              }
-              const rawSets = e.execution && Array.isArray(e.execution.sets) ? e.execution.sets : [];
-              const cleanSets = rawSets.slice(0, 50).map((st, stIdx) => {
-                const reps = st.reps !== null && st.reps !== void 0 && st.reps !== "" ? Math.min(999, Math.max(0, parseFloat(st.reps))) : null;
-                const load = st.load !== null && st.load !== void 0 && st.load !== "" ? Math.min(9999, Math.max(0, parseFloat(st.load))) : null;
-                let rir = st.rir !== null && st.rir !== void 0 && st.rir !== "" ? parseInt(st.rir, 10) : null;
-                if (rir !== null && (isNaN(rir) || rir < 0 || rir > 4)) rir = null;
-                return {
-                  set_index: stIdx,
-                  reps,
-                  load,
-                  rir,
-                  rir_is_open_ended: rir === 4 && Boolean(st.rir_is_open_ended),
-                  notes: validate.string(st.notes, 500, "set_notes", ""),
-                  completed_at: st.completed_at || null,
-                  is_extra: Boolean(st.is_extra)
-                };
-              });
-              const exCompletion = e.completion || {};
-              return {
-                exercise_id: exId,
-                name: exName,
-                machine_name: validate.string(e.machine_name || e.equipment_csv_name, 100, "machine_name", "General"),
-                equipment_csv_name: validate.string(e.equipment_csv_name, 100, "equipment_csv_name", ""),
-                recommendations: validate.string(e.recommendations, 500, "recommendations", ""),
-                baseline,
-                override,
-                target_1rm,
-                execution: { sets: cleanSets },
-                completion: {
-                  status: exCompletion.status === "completed" ? "completed" : "pending",
-                  completed_at: exCompletion.completed_at || null
-                },
-                notes: validate.string(e.notes, 2e3, "notes", ""),
-                modified_at: e.modified_at || utils.isoNow()
-              };
-            });
-            return {
-              session_id: sId,
-              title: validate.string(s.title, 100, "title", "Entreno"),
-              goal_summary: validate.string(s.goal_summary, 500, "goal_summary", ""),
-              estimated_duration_min: parseInt(s.estimated_duration_min, 10) || 45,
-              session_completion: {
-                status: validStatus,
-                started_at: completion.started_at || null,
-                completed_at: completion.completed_at || null
-              },
-              scheduled_date: validate.date(s.scheduled_date),
-              session_notes: validate.string(s.session_notes, 2e3, "session_notes", ""),
-              exercises: cleanExercises,
-              modified_at: s.modified_at || utils.isoNow()
-            };
-          });
-          return {
-            week: cleanWeekRef,
-            sessions: cleanSessions,
-            generated_at: raw.generated_at || utils.isoNow(),
-            schema_version: raw.schema_version || DB_SCHEMA_VERSION
-          };
-        },
-        date: (value) => {
-          if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-          const [year, month, day2] = value.split("-").map(Number);
-          const date = new Date(year, month - 1, day2);
-          return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day2 ? value : null;
-        },
-        sanitizeSeasons: (rawSeasons) => {
-          if (!rawSeasons || typeof rawSeasons !== "object" || Array.isArray(rawSeasons)) return {};
-          const seasons2 = {};
-          Object.values(rawSeasons).forEach((season) => {
-            if (!season || typeof season !== "object") return;
-            const seasonId = validate.id(season.season_id, "season_id");
-            const startDate = validate.date(season.start_date);
-            const endDate = season.end_date === null || season.end_date === void 0 ? null : validate.date(season.end_date);
-            if (!startDate || endDate && endDate < startDate) return;
-            const objective = ["strength", "hypertrophy", "maintenance", "return"].includes(season.objective) ? season.objective : "strength";
-            seasons2[seasonId] = {
-              season_id: seasonId,
-              name: validate.string(season.name, 80, "season_name", "Temporada"),
-              start_date: startDate,
-              end_date: endDate,
-              objective,
-              priority_exercise_keys: Array.isArray(season.priority_exercise_keys) ? season.priority_exercise_keys.slice(0, 30).map((key) => validate.string(key, 200)).filter(Boolean) : [],
-              notes: validate.string(season.notes, 500, "season_notes", ""),
-              created_at: season.created_at || utils.isoNow(),
-              modified_at: season.modified_at || utils.isoNow()
-            };
-          });
-          const timestamp = (value) => {
-            const parsed = new Date(value).getTime();
-            return Number.isNaN(parsed) ? null : parsed;
-          };
-          const active = Object.values(seasons2).filter((season) => !season.end_date).sort((a, b) => {
-            const modified = (timestamp(b.modified_at) ?? -Infinity) - (timestamp(a.modified_at) ?? -Infinity);
-            if (modified) return modified;
-            const created = (timestamp(b.created_at) ?? -Infinity) - (timestamp(a.created_at) ?? -Infinity);
-            return created || b.season_id.localeCompare(a.season_id);
-          });
-          if (active.length > 1) {
-            const winner = active[0];
-            active.slice(1).forEach((season) => {
-              const beforeWinner = /* @__PURE__ */ new Date(`${winner.start_date}T12:00:00`);
-              beforeWinner.setDate(beforeWinner.getDate() - 1);
-              const candidate = `${beforeWinner.getFullYear()}-${String(beforeWinner.getMonth() + 1).padStart(2, "0")}-${String(beforeWinner.getDate()).padStart(2, "0")}`;
-              season.end_date = candidate >= season.start_date ? candidate : season.start_date;
-              season.modified_at = winner.modified_at;
-            });
-          }
-          return seasons2;
-        }
-      };
-    }
-  });
+## TAREA: id
+Devuelve SOLO un exercise_id de la lista. Ejemplo: press_pecho
+Si ninguno encaja: sin_coincidencia
 
-  // www/js/backup.js
-  var backup_exports = {};
-  __export(backup_exports, {
-    backup: () => backup
-  });
-  var backup;
-  var init_backup = __esm({
-    "www/js/backup.js"() {
-      init_config();
-      init_utils();
-      backup = {
-        auto: () => {
-          try {
-            const data = utils.load();
-            const ts = utils.isoNow();
-            const backupKey = `${BACKUP_PREFIX}${ts}`;
-            localStorage.setItem(backupKey, JSON.stringify(data));
-            const allKeys = Object.keys(localStorage);
-            const backupKeys = allKeys.filter((k) => k.startsWith(BACKUP_PREFIX)).sort().reverse();
-            backupKeys.slice(BACKUP_KEEP_COUNT).forEach((k) => localStorage.removeItem(k));
-          } catch (e) {
-            console.error("Error backup:", e);
-          }
-        },
-        list: () => Object.keys(localStorage).filter((k) => k.startsWith(BACKUP_PREFIX)).map((k) => k.replace(BACKUP_PREFIX, "")).sort().reverse(),
-        get: (timestamp) => {
-          const data = localStorage.getItem(`${BACKUP_PREFIX}${timestamp}`);
-          if (!data) return null;
-          try {
-            return JSON.parse(data);
-          } catch (e) {
-            console.warn("Backup corrupto:", e);
-            return null;
-          }
-        },
-        getLatest: () => {
-          const timestamps = backup.list();
-          if (timestamps.length === 0) return null;
-          return backup.get(timestamps[0]);
-        },
-        /**
-         * Valida la integridad de un backup antes de restaurarlo.
-         * Lanza error si el backup es corrupto o no tiene schema_version válido.
-         */
-        validateIntegrity: (data) => {
-          if (!data || typeof data !== "object") throw new Error("Backup corrupto: no es un objeto");
-          if (!data.weeks || typeof data.weeks !== "object") throw new Error("Backup corrupto: falta weeks");
-          const schemaVersion = parseInt(data.schema_version, 10);
-          if (isNaN(schemaVersion) || schemaVersion < 1) throw new Error("Backup corrupto: schema_version inv\xE1lido");
-          return true;
-        },
-        download: async (timestamp) => {
-          const data = backup.get(timestamp);
-          if (!data) return false;
-          const backupFile = { backup_meta: { timestamp, created_at: (/* @__PURE__ */ new Date()).toISOString(), version: String(DB_SCHEMA_VERSION) }, data };
-          await utils.download(backupFile, `strength_backup_${timestamp.replace(/[:.]/g, "-")}.json`);
-          return true;
-        },
-        downloadAll: async () => {
-          const timestamps = backup.list();
-          if (timestamps.length === 0) return false;
-          const allBackups = timestamps.map((timestamp) => ({ timestamp, data: backup.get(timestamp) }));
-          const exportFile = { export_meta: { created_at: (/* @__PURE__ */ new Date()).toISOString(), version: String(DB_SCHEMA_VERSION), total_backups: allBackups.length }, backups: allBackups };
-          await utils.download(exportFile, `strength_backups_all_${(/* @__PURE__ */ new Date()).toISOString().split("T")[0]}.json`);
-          return true;
-        },
-        restore: async (timestamp, actions2, toastFn) => {
-          const data = backup.get(timestamp);
-          if (!data) {
-            toastFn("\u26A0\uFE0F Backup no encontrado");
-            return false;
-          }
-          if (!confirm(`\xBFRestaurar backup del ${utils.formatDate(timestamp)}?`)) return false;
-          try {
-            backup.validateIntegrity(data);
-          } catch (e) {
-            toastFn(`\u26A0\uFE0F ${e.message}`);
-            return false;
-          }
-          const { setDb: setDb2 } = await Promise.resolve().then(() => (init_data(), data_exports));
-          backup.auto();
-          utils.save(data);
-          const newDb = utils.load();
-          setDb2(newDb);
-          toastFn("\u2713 Backup restaurado");
-          await actions2.goHome();
-          return true;
-        }
-      };
-    }
-  });
+## TAREA: texto
+Devuelve 1 frase corta (m\xE1x. 20 palabras). Ejemplo: Baja el RIR a 1 y sube 2,5 kg la \xFAltima serie.
 
-  // www/js/analytics.js
-  function subtractNaturalMonths(now, months) {
-    const targetMonth = now.getMonth() - months;
-    const year = now.getFullYear() + Math.floor(targetMonth / 12);
-    const month = (targetMonth % 12 + 12) % 12;
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    return new Date(year, month, Math.min(now.getDate(), lastDay));
-  }
-  var round, valid, day, sessionKey, analytics;
-  var init_analytics = __esm({
-    "www/js/analytics.js"() {
-      init_utils();
-      init_data();
-      round = (value) => Math.round(value * 10) / 10;
-      valid = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
-      day = (value) => {
-        const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? null : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-      };
-      sessionKey = (weekId, sessionId) => `${weekId}:${sessionId}`;
-      analytics = {
-        exerciseKey: (exercise) => {
-          const id = String(exercise.exercise_id || "").trim();
-          const equipment = String(exercise.equipment_csv_name || exercise.machine_name || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
-          return id ? equipment && !id.toLowerCase().includes(equipment) ? `${id}-${equipment}` : id : `${String(exercise.name || "ejercicio").toLowerCase().replace(/[^a-z0-9]+/g, "_")}-${equipment || "general"}`;
-        },
-        estimate1RM: (load, reps) => {
-          if (!valid(load) || !valid(reps)) return null;
-          return round(Number(reps) === 1 ? Number(load) : Number(load) * (1 + Number(reps) / 30));
-        },
-        estimateAdjusted1RM: (load, reps, rir, openEnded = false) => openEnded || !Number.isInteger(rir) || rir < 0 || rir > 3 ? null : analytics.estimate1RM(load, Number(reps) + rir),
-        classifyObservation: (set, completed) => {
-          if (!completed || !valid(set.load) || !valid(set.reps)) return "invalid";
-          if (set.rir_is_open_ended || set.rir === null || set.rir === void 0 || Number(set.reps) > 10) return "informational";
-          if (set.rir === 4 || Number(set.reps) >= 9) return "low";
-          return Number.isInteger(set.rir) && set.rir >= 0 && set.rir <= 3 ? "high" : "informational";
-        },
-        getObservations: (db2 = getDb()) => {
-          const result = [];
-          Object.entries(db2.weeks || {}).forEach(([weekId, week]) => (week.sessions || []).forEach((session) => {
-            const completed = session.session_completion?.status === "completed";
-            const date = completed ? day(session.session_completion.completed_at || session.session_completion.started_at) : null;
-            (session.exercises || []).forEach((exercise) => (exercise.execution?.sets || []).forEach((set, index) => {
-              const confidence = analytics.classifyObservation(set, completed);
-              if (!date || confidence === "invalid") return;
-              result.push({
-                week_id: weekId,
-                session_id: session.session_id,
-                session_key: sessionKey(weekId, session.session_id),
-                date,
-                exercise_key: analytics.exerciseKey(exercise),
-                exercise_id: exercise.exercise_id || null,
-                display_name: exercise.name || "Ejercicio",
-                equipment_name: exercise.equipment_csv_name || exercise.machine_name || "General",
-                set_index: set.set_index ?? index,
-                reps: Number(set.reps),
-                load: Number(set.load),
-                rir: set.rir ?? null,
-                rir_is_open_ended: Boolean(set.rir_is_open_ended),
-                notes: set.notes || "",
-                raw_e1rm: analytics.estimate1RM(set.load, set.reps),
-                adjusted_e1rm: analytics.estimateAdjusted1RM(set.load, set.reps, set.rir, set.rir_is_open_ended),
-                confidence
-              });
-            }));
-          }));
-          return result.sort((a, b) => a.date.localeCompare(b.date) || a.session_key.localeCompare(b.session_key));
-        },
-        getVariants: (db2 = getDb()) => [...new Map(analytics.getObservations(db2).map((item) => [item.exercise_key, { exercise_key: item.exercise_key, display_name: item.display_name, equipment_name: item.equipment_name }])).values()].sort((a, b) => `${a.display_name}${a.equipment_name}`.localeCompare(`${b.display_name}${b.equipment_name}`)),
-        exposures: (db2 = getDb(), exerciseKey = null, bounds = null) => {
-          const best = /* @__PURE__ */ new Map();
-          analytics.filterPeriod(analytics.getObservations(db2), bounds).filter((item) => (!exerciseKey || item.exercise_key === exerciseKey) && item.confidence === "high").forEach((item) => {
-            const key = `${item.exercise_key}:${item.session_key}:${item.date}`;
-            if (!best.has(key) || best.get(key).adjusted_e1rm < item.adjusted_e1rm) best.set(key, item);
-          });
-          return [...best.values()].sort((a, b) => a.date.localeCompare(b.date) || a.session_key.localeCompare(b.session_key));
-        },
-        movingTrend: (exposures) => exposures.map((item, index) => ({ ...item, trend: round(exposures.slice(Math.max(0, index - 2), index + 1).reduce((sum, value) => sum + value.adjusted_e1rm, 0) / Math.min(3, index + 1)), consolidated: index >= 2 })),
-        periodBounds: (period, seasons2 = {}, now = /* @__PURE__ */ new Date()) => {
-          const today = day(now);
-          if (period === "active_season") {
-            const active = Object.values(seasons2).find((item) => !item.end_date);
-            return active ? { start: active.start_date, end: today } : null;
-          }
-          if (period?.startsWith("season:")) {
-            const season = seasons2[period.slice(7)];
-            return season ? { start: season.start_date, end: season.end_date || today } : null;
-          }
-          if (period === "last_30_days") return { start: day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30)), end: today };
-          const months = { last_3_months: 3, last_6_months: 6, last_year: 12 }[period];
-          return months ? { start: day(subtractNaturalMonths(now, months)), end: today } : { start: null, end: today };
-        },
-        filterPeriod: (items, bounds) => bounds === null ? [] : items.filter((item) => (!bounds.start || item.date >= bounds.start) && (!bounds.end || item.date <= bounds.end)),
-        completedSessions: (db2, bounds) => {
-          const entries = [];
-          Object.entries(db2.weeks || {}).forEach(([weekId, week]) => (week.sessions || []).forEach((session) => {
-            const date = day(session.session_completion?.completed_at || session.session_completion?.started_at);
-            if (session.session_completion?.status === "completed" && date && analytics.filterPeriod([{ date }], bounds).length) entries.push({ key: sessionKey(weekId, session.session_id), date });
-          }));
-          return entries;
-        },
-        summarize: (db2 = getDb(), exerciseKey = null, bounds = analytics.periodBounds("all_time", db2.seasons)) => {
-          const observations = analytics.filterPeriod(analytics.getObservations(db2), bounds).filter((item) => !exerciseKey || item.exercise_key === exerciseKey);
-          const exposures = analytics.exposures(db2, exerciseKey, bounds);
-          const hard = observations.filter((item) => item.rir !== null && !item.rir_is_open_ended && item.rir >= 0 && item.rir <= 3);
-          const planned = Object.entries(db2.weeks || {}).flatMap(([weekId, week]) => (week.sessions || []).filter((session) => session.scheduled_date && (!bounds?.start || session.scheduled_date >= bounds.start) && (!bounds?.end || session.scheduled_date <= bounds.end)).map((session) => sessionKey(weekId, session.session_id)));
-          const completed = analytics.completedSessions(db2, bounds);
-          const first = exposures[0] || null;
-          const last = exposures.at(-1) || null;
-          const best = exposures.reduce((winner, item) => !winner || item.adjusted_e1rm > winner.adjusted_e1rm ? item : winner, null);
-          const actualCompleted = completed.length;
-          return {
-            observations,
-            exposures,
-            reference_e1rm: last?.adjusted_e1rm ?? null,
-            reference_date: last?.date ?? null,
-            first_e1rm: first?.adjusted_e1rm ?? null,
-            last_e1rm: last?.adjusted_e1rm ?? null,
-            change: first && last ? round(last.adjusted_e1rm - first.adjusted_e1rm) : null,
-            change_percent: first && last ? round((last.adjusted_e1rm - first.adjusted_e1rm) / first.adjusted_e1rm * 100) : null,
-            best_e1rm: best?.adjusted_e1rm ?? null,
-            best_date: best?.date ?? null,
-            tonnage: round(observations.reduce((sum, item) => sum + item.load * item.reps, 0)),
-            reps: observations.reduce((sum, item) => sum + item.reps, 0),
-            registered_sets: observations.length,
-            hard_sets: hard.length,
-            average_rir: hard.length ? round(hard.reduce((sum, item) => sum + item.rir, 0) / hard.length) : null,
-            adherence: planned.length ? Math.min(100, round(actualCompleted / planned.length * 100)) : null,
-            completed_sessions: actualCompleted,
-            planned_sessions: planned.length,
-            completed_session_keys: completed.map((item) => item.key)
-          };
-        },
-        isoWeek: (text) => {
-          const date = /* @__PURE__ */ new Date(`${text}T12:00:00`);
-          date.setDate(date.getDate() - (date.getDay() + 6) % 7);
-          return day(date);
-        },
-        weeklyLoad: (db2 = getDb(), exerciseKey = null, bounds) => {
-          if (!bounds) return [];
-          const buckets = /* @__PURE__ */ new Map();
-          const observations = analytics.filterPeriod(analytics.getObservations(db2), bounds).filter((item) => !exerciseKey || item.exercise_key === exerciseKey);
-          if (!observations.length) return [];
-          const start = bounds.start || observations[0].date;
-          const end = bounds.end || observations.at(-1).date;
-          for (let cursor = /* @__PURE__ */ new Date(`${analytics.isoWeek(start)}T12:00:00`); cursor <= /* @__PURE__ */ new Date(`${analytics.isoWeek(end)}T12:00:00`); cursor.setDate(cursor.getDate() + 7)) buckets.set(analytics.isoWeek(day(cursor)), { week: analytics.isoWeek(day(cursor)), tonnage: 0, hard_sets: 0, sets: 0, reps: 0 });
-          observations.forEach((item) => {
-            const bucket = buckets.get(analytics.isoWeek(item.date));
-            if (bucket) {
-              bucket.tonnage += item.load * item.reps;
-              bucket.sets += 1;
-              bucket.reps += item.reps;
-              if (item.rir !== null && !item.rir_is_open_ended && item.rir >= 0 && item.rir <= 3) bucket.hard_sets += 1;
-            }
-          });
-          return [...buckets.values()];
-        },
-        intensityReferences: (db2 = getDb(), exerciseKey = null, bounds) => {
-          const sessions = /* @__PURE__ */ new Map();
-          analytics.filterPeriod(analytics.getObservations(db2), bounds).filter((item) => !exerciseKey || item.exercise_key === exerciseKey).forEach((item) => sessions.set(`${item.exercise_key}:${item.session_key}`, item));
-          const references = /* @__PURE__ */ new Map();
-          const prior = /* @__PURE__ */ new Map();
-          [...sessions.values()].sort((a, b) => a.date.localeCompare(b.date) || a.session_key.localeCompare(b.session_key)).forEach((session) => {
-            const key = session.exercise_key;
-            const current = analytics.exposures(db2, key, { start: session.date, end: session.date }).filter((item) => item.session_key === session.session_key).at(-1);
-            references.set(`${key}:${session.session_key}`, prior.get(key) || current?.adjusted_e1rm || null);
-            if (current) prior.set(key, current.adjusted_e1rm);
-          });
-          return references;
-        },
-        intensityDistribution: (db2 = getDb(), exerciseKey = null, bounds) => {
-          const zones = ["<60%", "60\u201369%", "70\u201379%", "80\u201389%", "\u226590%"].map((label) => ({ label, reps: 0 }));
-          const references = analytics.intensityReferences(db2, exerciseKey, bounds);
-          analytics.filterPeriod(analytics.getObservations(db2), bounds).filter((item) => !exerciseKey || item.exercise_key === exerciseKey).forEach((item) => {
-            const reference = references.get(`${item.exercise_key}:${item.session_key}`);
-            if (!reference) return;
-            const ratio = item.load / reference * 100;
-            zones[ratio < 60 ? 0 : ratio < 70 ? 1 : ratio < 80 ? 2 : ratio < 90 ? 3 : 4].reps += item.reps;
-          });
-          return zones;
-        },
-        comparableRir: (db2 = getDb(), exerciseKey = null, bounds) => {
-          const exact = analytics.filterPeriod(analytics.getObservations(db2), bounds).filter((item) => (!exerciseKey || item.exercise_key === exerciseKey) && item.rir !== null && !item.rir_is_open_ended && item.rir >= 0 && item.rir <= 3);
-          const groups = [];
-          [...exact].sort((a, b) => a.date.localeCompare(b.date) || a.session_key.localeCompare(b.session_key) || b.load - a.load).forEach((item) => {
-            let group = groups.find((candidate) => Math.abs(item.load - candidate.load) / candidate.load <= 0.025);
-            if (!group) {
-              group = { load: item.load, items: [], latest: item.date };
-              groups.push(group);
-            }
-            group.items.push(item);
-            if (item.date > group.latest) group.latest = item.date;
-          });
-          const candidates = groups.map((group) => {
-            const perSession = /* @__PURE__ */ new Map();
-            group.items.forEach((item) => {
-              const values = perSession.get(item.session_key) || [];
-              values.push(item);
-              perSession.set(item.session_key, values);
-            });
-            const observations = [...perSession.values()].map((items) => ({ ...items[0], load: round(items.reduce((sum, item) => sum + item.load, 0) / items.length), rir: round(items.reduce((sum, item) => sum + item.rir, 0) / items.length) })).sort((a, b) => a.date.localeCompare(b.date) || a.session_key.localeCompare(b.session_key));
-            return { load: group.load, latest: group.latest, observations };
-          }).filter((group) => group.observations.length >= 3).sort((a, b) => b.latest.localeCompare(a.latest) || b.observations.length - a.observations.length || b.load - a.load);
-          if (!candidates.length) return null;
-          const selected = candidates[0];
-          return { load: selected.load, observations: selected.observations, average_rir: round(selected.observations.reduce((sum, item) => sum + item.rir, 0) / selected.observations.length) };
-        },
-        getExerciseHistory: (exerciseKey) => analytics.getObservations().filter((item) => item.exercise_key === exerciseKey).reverse(),
-        getAllExercises: (db2 = getDb()) => analytics.getVariants(db2),
-        getBest1RM: (exerciseKey) => analytics.exposures(getDb(), exerciseKey).reduce((best, item) => Math.max(best, item.adjusted_e1rm), null),
-        get1RMRecords: (exerciseKey) => {
-          let best = null;
-          return analytics.exposures(getDb(), exerciseKey).filter((item) => {
-            if (best !== null && item.adjusted_e1rm <= best) return false;
-            best = item.adjusted_e1rm;
-            return true;
-          }).map((item, index, records) => ({ ...item, value: item.adjusted_e1rm, improvement: index ? round(item.adjusted_e1rm - records[index - 1].adjusted_e1rm) : 0 })).reverse();
-        },
-        get1RMMonthlySummary: (exerciseKey) => [...analytics.exposures(getDb(), exerciseKey).reduce((months, item) => {
-          const key = item.date.slice(0, 7);
-          if (!months.has(key) || months.get(key).value < item.adjusted_e1rm) months.set(key, { month: key, value: item.adjusted_e1rm, date: item.date, reps: item.reps, load: item.load });
-          return months;
-        }, /* @__PURE__ */ new Map()).values()].reverse(),
-        getRecentSets: (exerciseKey, days = 30) => {
-          const cutoff = /* @__PURE__ */ new Date();
-          cutoff.setDate(cutoff.getDate() - days);
-          return analytics.getExerciseHistory(exerciseKey).filter((item) => /* @__PURE__ */ new Date(`${item.date}T12:00:00`) >= cutoff).map((item) => ({ ...item, estimated1RM: item.raw_e1rm }));
-        },
-        exportToCSV: (exerciseKey, period = "all_time", db2 = getDb()) => {
-          const history = analytics.filterPeriod(analytics.getObservations(db2).filter((item) => item.exercise_key === exerciseKey), analytics.periodBounds(period, db2.seasons));
-          if (!history.length) return null;
-          const esc = (value) => {
-            const text = String(value ?? "");
-            return `"${(/^[=+\-@]/.test(text) ? "'" : "") + text.replace(/"/g, '""')}"`;
-          };
-          return `Fecha,Variante,M\xE1quina,Set,Reps,Carga,RIR,RIR_Abierto,e1RM_Bruto,e1RM_Ajustado,Confianza,Tonelaje,Notas
-${history.map((item) => [item.date, item.exercise_key, item.equipment_name, item.set_index + 1, item.reps, item.load, item.rir ?? "", item.rir_is_open_ended, item.raw_e1rm ?? "", item.adjusted_e1rm ?? "", item.confidence, item.load * item.reps, item.notes].map(esc).join(",")).join("\n")}
-`;
-        },
-        exportToJSON: (exerciseKey, period = "all_time", db2 = getDb()) => {
-          const bounds = analytics.periodBounds(period, db2.seasons);
-          return { exercise_key: exerciseKey, period: bounds, metrics: analytics.summarize(db2, exerciseKey, bounds), history: analytics.filterPeriod(analytics.getObservations(db2).filter((item) => item.exercise_key === exerciseKey), bounds) };
-        },
-        exportAll1RMs: (db2 = getDb()) => ({ exported_at: utils.isoNow(), total_exercises: analytics.getVariants(db2).length, exercises: analytics.getVariants(db2).map((item) => ({ ...item, best_1rm: analytics.summarize(db2, item.exercise_key).best_e1rm, records: analytics.get1RMRecords(item.exercise_key) })) }),
-        exportAll1RMsCSV: (db2 = getDb()) => `Variante,M\xE1quina,Mejor e1RM (kg)
-${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '""')}","${item.equipment_name.replace(/"/g, '""')}",${analytics.summarize(db2, item.exercise_key).best_e1rm ?? ""}`).join("\n")}
-`
-      };
-    }
-  });
+## TAREA: sesion
+Devuelve SOLO JSON: {"title":"...","exercises":[{"exercise_id":"...","name":"...","planned_sets":4,"planned_reps":8,"planned_load":60}]}
+M\xE1ximo 6 ejercicios. Ejemplo de exercise_id: press_pecho`,fe=null,Z={lock:null,request:async()=>fe||(fe=(async()=>{try{"wakeLock"in navigator&&(Z.lock=await navigator.wakeLock.request("screen"))}catch(e){console.warn("Wake Lock no disponible:",e)}finally{fe=null}})(),fe),release:async()=>{if(fe)try{await fe}catch{}if(Z.lock){try{await Z.lock.release()}catch(e){console.warn("Error al liberar WakeLock:",e)}Z.lock=null}}}});var $e,Ne,Ke,Ct,ne,Je=H(()=>{$e={render:[],save:[],"analytics.observations":[]},Ne=Object.create(null),Ke=typeof performance<"u"&&typeof performance.mark=="function",Ct=(e,t)=>{let a=$e[e];a&&(a.push(t),a.length>200&&a.shift())},ne={supported:Ke,begin:e=>{if(!Ke)return;let t=`${e}:${Date.now()}:${Math.random().toString(36).slice(2,8)}`;Ne[e]=t;try{performance.mark(t)}catch{}},end:e=>{if(!Ke)return;let t=Ne[e];if(!t)return;delete Ne[e];let a=`${e}:end:${Date.now()}:${Math.random().toString(36).slice(2,8)}`;try{performance.mark(a);let s=performance.measure(e,t,a);Ct(e,s.duration)}catch{}},time:(e,t)=>{if(!Ke)return t();let a=performance.now();try{return t()}finally{Ct(e,performance.now()-a)}},stats:e=>{let t=$e[e]||[];if(!t.length)return{name:e,count:0,avg:0,p95:0,min:0,max:0};let a=[...t].sort((o,i)=>o-i),s=a.reduce((o,i)=>o+i,0),n=Math.min(a.length-1,Math.floor(a.length*.95));return{name:e,count:a.length,avg:Math.round(s/a.length*100)/100,p95:Math.round(a[n]*100)/100,min:Math.round(a[0]*100)/100,max:Math.round(a[a.length-1]*100)/100}},all:()=>Object.keys($e).map(e=>ne.stats(e)),reset:()=>{Object.keys($e).forEach(e=>{$e[e].length=0}),Object.keys(Ne).forEach(e=>{delete Ne[e]})},snapshot:()=>({samples:Object.fromEntries(Object.entries($e).map(([e,t])=>[e,[...t]])),stats:ne.all()})}});var Ot={};X(Ot,{EXERCISE_ALIASES:()=>jt,EXERCISE_CATALOG:()=>ye,MACHINE_CATALOG:()=>Mt,buildExerciseKey:()=>ra,getCanonicalExercise:()=>oa,normalizeDisplayName:()=>At,normalizeEquipmentCsv:()=>Ge,normalizeExercise:()=>ca,normalizeExerciseId:()=>_e});function _e(e){if(!e)return e;let t=String(e).trim();return jt[t]||t}function oa(e){let t=_e(e);return ye[t]||null}function ra(e,t){let a=_e(e),s=String(t||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_");return a?s&&!a.toLowerCase().includes(s)?`${a}-${s}`:a:s||"unknown"}function At(e){if(!e)return"";let t=String(e).trim();return t=t.replace(/^\[(?:OPCIONAL|VOLUNTARIO)(?:\s*-\s*ANTEBRAZO)?\]\s*/i,""),t=t.charAt(0).toUpperCase()+t.slice(1),t}function Ge(e){if(!e)return"";let t=String(e).trim();return ia().get(t.toLowerCase())||t}function ca(e){if(!e||typeof e!="object")return e;let t=e.exercise_id||"",a=_e(t),s=ye[a];return{...e,exercise_id:a,name:s?s.name:At(e.name),equipment_csv_name:Ge(e.equipment_csv_name),machine_name:s?`${s.name} ${e.machine_name||""}`.trim():e.machine_name}}var ye,Mt,jt,Te,ia,Pe=H(()=>{ye={press_pecho:{name:"Press de pecho",group:"pecho",pattern:"empuje_horizontal"},press_inclinado:{name:"Press inclinado",group:"pecho",pattern:"empuje_horizontal"},aperturas:{name:"Aperturas",group:"pecho",pattern:"apertura"},jalon_pecho:{name:"Jal\xF3n al pecho",group:"espalda",pattern:"traccion_vertical"},remo:{name:"Remo",group:"espalda",pattern:"traccion_horizontal"},remo_bajo:{name:"Remo bajo",group:"espalda",pattern:"traccion_horizontal"},upper_back:{name:"Upper back",group:"espalda",pattern:"traccion_vertical"},pull_over:{name:"Pull-over",group:"espalda",pattern:"traccion_vertical"},face_pull:{name:"Face-pull",group:"espalda",pattern:"traccion_horizontal"},dominadas:{name:"Dominadas",group:"espalda",pattern:"traccion_vertical"},curl_biceps:{name:"Curl de b\xEDceps",group:"b\xEDceps",pattern:"flexion_codo"},curl_martillo:{name:"Curl martillo",group:"b\xEDceps",pattern:"flexion_codo"},curl_invertido:{name:"Curl invertido",group:"antebrazo",pattern:"flexion_codo"},curl_concentrado:{name:"Curl concentrado",group:"b\xEDceps",pattern:"flexion_codo"},curl_muneca:{name:"Curl de mu\xF1eca",group:"antebrazo",pattern:"flexion_codo"},enrollamiento_muneca:{name:"Enrollamiento de mu\xF1eca",group:"antebrazo",pattern:"flexion_codo"},extension_triceps:{name:"Extensi\xF3n de tr\xEDceps",group:"tr\xEDceps",pattern:"extension_codo"},triceps_cuerda:{name:"Extensi\xF3n de tr\xEDceps cuerda",group:"tr\xEDceps",pattern:"extension_codo"},triceps_barra:{name:"Extensi\xF3n de tr\xEDceps barra",group:"tr\xEDceps",pattern:"extension_codo"},triceps_copa:{name:"Tr\xEDceps copa tras nuca",group:"tr\xEDceps",pattern:"extension_codo"},extension_supina:{name:"Extensi\xF3n supina unilateral",group:"tr\xEDceps",pattern:"extension_codo"},press_hombro:{name:"Press de hombro",group:"hombros",pattern:"empuje_vertical"},elevacion_lateral:{name:"Elevaci\xF3n lateral",group:"hombros",pattern:"abduccion_hombro"},deltoides_posterior:{name:"Deltoides posterior",group:"hombros",pattern:"extension_hombro"},rotaciones_externas:{name:"Rotaciones externas",group:"hombros",pattern:"rotacion_externa"},sentadilla:{name:"Sentadilla",group:"pierna",pattern:"dominante_rodilla"},prensa_piernas:{name:"Prensa de piernas",group:"pierna",pattern:"dominante_rodilla"},peso_muerto_rumano:{name:"Peso muerto rumano",group:"pierna",pattern:"bisagra_cadera"},peso_muerto_convencional:{name:"Peso muerto convencional",group:"pierna",pattern:"bisagra_cadera"},extension_piernas:{name:"Extensi\xF3n de piernas",group:"cu\xE1driceps",pattern:"extension_rodilla"},curl_femoral_sentado:{name:"Curl femoral sentado",group:"isquiotibiales",pattern:"flexion_rodilla"},curl_femoral_tumbado:{name:"Curl femoral tumbado",group:"isquiotibiales",pattern:"flexion_rodilla"},elevacion_talones:{name:"Elevaci\xF3n de talones",group:"pantorrilla",pattern:"extension_tobillo"},abduccion_cadera:{name:"Abducci\xF3n de cadera",group:"cadera",pattern:"abduccion_cadera"},aduccion_cadera:{name:"Aducci\xF3n de cadera",group:"cadera",pattern:"aduccion_cadera"},puente_gluteo:{name:"Puente de gl\xFAteo",group:"gl\xFAteos",pattern:"extension_cadera"},plancha:{name:"Plancha",group:"core",pattern:"core"},plancha_rkc:{name:"Plancha RKC de alta tensi\xF3n",group:"core",pattern:"core"},abdominal_machine:{name:"M\xE1quina de abdominales",group:"core",pattern:"core"},abdominal_bench:{name:"Abdominal bench",group:"core",pattern:"core"},ab_crunch:{name:"Banco de abdominales",group:"core",pattern:"core"},dead_bug:{name:"Dead bug",group:"core",pattern:"core"},ghd:{name:"Banco GHD",group:"core_posterior",pattern:"extension_cadera"},giros_rusos:{name:"Giros rusos en polea",group:"core",pattern:"rotacion_tronco"},pallof_press:{name:"Press Pallof en polea",group:"core",pattern:"antirotacion"},elevacion_rodillas:{name:"Elevaci\xF3n de rodillas en jaula",group:"core",pattern:"flexion_cadera"},cajon_pliometrico:{name:"Caj\xF3n pliom\xE9trico",group:"pliometr\xEDa",pattern:"pliometria"},tecnica_carreta:{name:"T\xE9cnica carreta",group:"cardio",pattern:"cardio"},flexiones:{name:"Flexiones",group:"pecho",pattern:"empuje_horizontal"},cruce_poleas:{name:"Cruce de poleas",group:"pecho",pattern:"apertura"}},Mt={selector:{name:"Selector",equipment_csv:"Selector"},polea:{name:"Polea",equipment_csv:"Polea"},hammer_strength:{name:"Hammer Strength",equipment_csv:"Hammer Strength"},pure_strength:{name:"Pure Strength",equipment_csv:"Pure Strength"},barra_ondulada:{name:"Barra ondulada",equipment_csv:"Barra ondulada"},barra_recta:{name:"Barra recta",equipment_csv:"Barra recta"},mancuernas:{name:"Mancuernas",equipment_csv:"Mancuernas"},peso_corporal:{name:"Peso corporal",equipment_csv:"Peso corporal"},cable_tower:{name:"Cable tower",equipment_csv:"Cable Tower"},smith_machine:{name:"Smith machine",equipment_csv:"Smith Machine"},ghd_bench:{name:"Banco GHD",equipment_csv:"GHD Bench"},plyo_box:{name:"Caj\xF3n pliom\xE9trico",equipment_csv:"Plyo Box"},bodyweight:{name:"Peso corporal",equipment_csv:"Bodyweight"},machine:{name:"M\xE1quina",equipment_csv:"Machine"},ab_bench:{name:"Banco abdominal",equipment_csv:"Abdominal Bench"},ab_crunch_machine:{name:"Banco crunch",equipment_csv:"Banco Crunch"},hip_thrust_machine:{name:"M\xE1quina hip thrust",equipment_csv:"Hip Thrust Machine"},row_machine:{name:"M\xE1quina de remo",equipment_csv:"Row Machine"},shoulder_press_machine:{name:"M\xE1quina de press de hombro",equipment_csv:"Shoulder Press Machine"},seated_row_machine:{name:"M\xE1quina de remo sentado",equipment_csv:"Seated Row Machine"},lat_pulldown_station:{name:"Estaci\xF3n de jal\xF3n al pecho",equipment_csv:"Lat Pulldown Station"},prone_leg_curl_machine:{name:"M\xE1quina de curl femoral tumbado",equipment_csv:"Lying Leg Curl Machine"},seated_leg_curl_machine:{name:"M\xE1quina de curl femoral sentado",equipment_csv:"Seated Leg Curl Station"},leg_extension_machine:{name:"M\xE1quina de extensi\xF3n de piernas",equipment_csv:"Leg Extension Machine"},leg_press_machine:{name:"M\xE1quina de prensa",equipment_csv:"Leg Press Machine"},delt_machine:{name:"M\xE1quina de deltoides",equipment_csv:"Delts Machine"},rear_delt_machine:{name:"M\xE1quina de deltoides posterior",equipment_csv:"Delts Machine (Rear Delt)"},arm_curl_machine:{name:"M\xE1quina de b\xEDceps",equipment_csv:"ARM CURL"},arm_extension_machine:{name:"M\xE1quina de tr\xEDceps",equipment_csv:"ARM EXTENSION"},upper_back_machine:{name:"M\xE1quina de upper back",equipment_csv:"UPPER BACK"},total_abdominal_machine:{name:"M\xE1quina abdominal total",equipment_csv:"TOTAL ABDOMINAL"},leg_curl_machine:{name:"M\xE1quina de curl femoral",equipment_csv:"LEG CURL"},leg_extension_machine_2:{name:"M\xE1quina de extensi\xF3n de piernas",equipment_csv:"LEG EXTENSION"},leg_press_machine_2:{name:"M\xE1quina de prensa",equipment_csv:"LEG PRESS"},low_row_machine:{name:"M\xE1quina de remo bajo",equipment_csv:"LOW ROW"},upper_back_machine_2:{name:"M\xE1quina de upper back",equipment_csv:"UPPER BACK"},cable_tower_machine:{name:"Torre de cable",equipment_csv:"CABLE TOWER"},hip_thrust_pure:{name:"M\xE1quina hip thrust pure",equipment_csv:"HIP THRUST PURE"},pure_biceps_curl:{name:"Curl b\xEDceps pure strength",equipment_csv:"PURE BICEPS CURL"},pure_low_row:{name:"Remo bajo pure strength",equipment_csv:"PURE LOW ROW"},reverse_fly_machine:{name:"M\xE1quina de vuelos posteriores",equipment_csv:"REVERSE FLY"},prone_leg_curl:{name:"Curl femoral tumbado",equipment_csv:"PRONE LEG CURL"},functional_rack:{name:"Jaula funcional",equipment_csv:"FUNCTIONAL RACK"},chest_press_machine:{name:"M\xE1quina de press de pecho",equipment_csv:"CHEST PRESS"},pulley_station:{name:"Estaci\xF3n de polea",equipment_csv:"Low Pulley Station"},abductor_machine:{name:"M\xE1quina de abducci\xF3n",equipment_csv:"Abductor Machine"},adductor_machine:{name:"M\xE1quina de aducci\xF3n",equipment_csv:"Adductor Machine"}},jt={bench_press:"press_pecho",bench_press_S20:"press_pecho",bench_press_S21:"press_pecho",bench_press_S22:"press_pecho",bench_press_S23:"press_pecho",bench_press_S24:"press_pecho",bench_press_S25:"press_pecho",bench_press_S26:"press_pecho",bench_press_S27:"press_pecho",bench_press_S28:"press_pecho",bench_press_S29:"press_pecho",bench_press_S31:"press_pecho",bench_press_S32:"press_pecho",bench_press_S33:"press_pecho",bench_press_S34:"press_pecho",bench_press_S35:"press_pecho",bench_press_S36:"press_pecho",bench_press_S37:"press_pecho",bench_press_S6_V4:"press_pecho",bench_press_S7:"press_pecho",bench_press_S8:"press_pecho",bench_press_S9:"press_pecho",bench_press_s10:"press_pecho",bench_press_s11:"press_pecho",bench_press_s12:"press_pecho",bench_press_s13:"press_pecho",bench_press_s14:"press_pecho",bench_press_s15:"press_pecho",bench_press_s16:"press_pecho",bench_press_s13_merged:"press_pecho",press_inclinado_S24:"press_inclinado",press_inclinado_S25:"press_inclinado",press_inclinado_S26:"press_inclinado",press_inclinado_S27:"press_inclinado",incline_press_S8:"press_inclinado",incline_press_S9:"press_inclinado",jalon_pecho_cable_machine:"jalon_pecho",cable_lat_pulldown:"jalon_pecho",cable_lat_pulldown_C:"jalon_pecho",cable_lat_pulldown_S5:"jalon_pecho",cable_lat_pulldown_volume:"jalon_pecho",lat_pull_S6_V4:"jalon_pecho",lat_pull_S7:"jalon_pecho",lat_pulldown_S8:"jalon_pecho",lat_pulldown_S9:"jalon_pecho",lat_pull_s10:"jalon_pecho",lat_pull_s11:"jalon_pecho",lat_pull_s12:"jalon_pecho",lat_pull_s13:"jalon_pecho",lat_pull_s14:"jalon_pecho",lat_pull_s15:"jalon_pecho",lat_pull_s16:"jalon_pecho",lat_pull_S21:"jalon_pecho",lat_pull_S22:"jalon_pecho",lat_pull_S23:"jalon_pecho",lat_pull_S24:"jalon_pecho",lat_pull_S25:"jalon_pecho",lat_pull_S26:"jalon_pecho",lat_pull_S27:"jalon_pecho",lat_pull_S28:"jalon_pecho",lat_pull_S29_intensificacion:"jalon_pecho",lat_pull_S31_intensificacion:"jalon_pecho",lat_pull_S32_intensificacion:"jalon_pecho",lat_pull_S33:"jalon_pecho",lat_pull_S33_intensificacion:"jalon_pecho",lat_pull_S34:"jalon_pecho",lat_pull_S35:"jalon_pecho",lat_pull_S36:"jalon_pecho",lat_pull_S37:"jalon_pecho",remo_bajo_row_machine:"remo_bajo",remo_bajo_cable_machine:"remo_bajo",low_row:"remo_bajo",low_row_A_S5:"remo_bajo",low_row_C:"remo_bajo",low_row_C_S5:"remo_bajo",low_row_volume:"remo_bajo",low_row_S6_V4:"remo_bajo",low_row_S7:"remo_bajo",low_row_S8:"remo_bajo",low_row_S9:"remo_bajo",low_row_s10:"remo_bajo",low_row_s11:"remo_bajo",low_row_s12:"remo_bajo",low_row_s13:"remo_bajo",low_row_s13_merged:"remo_bajo",low_row_s14:"remo_bajo",low_row_s15:"remo_bajo",low_row_s16:"remo_bajo",low_row_S21:"remo_bajo",low_row_S22:"remo_bajo",low_row_S23:"remo_bajo",low_row_S24:"remo_bajo",low_row_S25:"remo_bajo",low_row_S26:"remo_bajo",low_row_S27:"remo_bajo",low_row_S28:"remo_bajo",low_row_S29:"remo_bajo",low_row_S31:"remo_bajo",low_row_S32:"remo_bajo",low_row_S33:"remo_bajo",low_row_S34:"remo_bajo",low_row_S35:"remo_bajo",low_row_S36:"remo_bajo",low_row_S37:"remo_bajo",upper_back_machine:"upper_back",upper_back:"upper_back",upper_back_volume:"upper_back",upper_back_recovery:"upper_back",upper_back_rec_S5:"upper_back",upper_back_light_s14:"upper_back",upper_back_S7:"upper_back",upper_back_S8:"upper_back",upper_back_S9:"upper_back",upper_back_s10:"upper_back",upper_back_s11:"upper_back",upper_back_s12:"upper_back",upper_back_s13:"upper_back",upper_back_s14:"upper_back",upper_back_s15:"upper_back",upper_back_s16:"upper_back",opt_upper_back_S21:"upper_back",opt_upper_back_S22:"upper_back",opt_upper_back_S23:"upper_back",opt_upper_back_S24:"upper_back",opt_upper_back_S25:"upper_back",opt_upper_back_S26:"upper_back",curl_biceps_machine:"curl_biceps",curl_biceps_cable_machine:"curl_biceps",arm_curl:"curl_biceps",arm_curl_A_fixed:"curl_biceps",arm_curl_S6_V4:"curl_biceps",arm_curl_S33:"curl_biceps",arm_curl_s10:"curl_biceps",arm_curl_s11:"curl_biceps",arm_curl_s12:"curl_biceps",arm_curl_S21:"curl_biceps",arm_curl_S22:"curl_biceps",arm_curl_S23:"curl_biceps",arm_curl_S24:"curl_biceps",arm_curl_S25:"curl_biceps",arm_curl_S26:"curl_biceps",arm_curl_S27:"curl_biceps",arm_curl_S28:"curl_biceps",arm_curl_S29:"curl_biceps",arm_curl_S31:"curl_biceps",arm_curl_S32:"curl_biceps",arm_curl_S34:"curl_biceps",arm_curl_S35:"curl_biceps",arm_curl_S36:"curl_biceps",arm_curl_S37:"curl_biceps",arm_curl_mach_s15:"curl_biceps",arm_curl_mach_s16:"curl_biceps",opt_curl_S7:"curl_biceps",opt_curl_v2_S7:"curl_biceps",opt_curl_S8:"curl_biceps",opt_armcurl_mach_s13:"curl_biceps",opt_armcurl_mach_s15:"curl_biceps",opt_armcurl_cable_s11:"curl_biceps",opt_armcurl_cable_s12:"curl_biceps",opt_armcurl_cable_s14:"curl_biceps",arm_curl_cable_S9:"curl_biceps",arm_curl_cable_s13:"curl_biceps",arm_curl_cable_s14:"curl_biceps",cable_curl_S20:"curl_biceps",pure_biceps_S20:"curl_biceps",opt_hammer_S21:"curl_martillo",opt_hammer_S22:"curl_martillo",opt_hammer_S23:"curl_martillo",opt_hammer_S24:"curl_martillo",opt_hammer_S25:"curl_martillo",hammer_curl_cable_D4:"curl_martillo",hammer_curl_cable_D4_S32:"curl_martillo",curl_biceps_cable_s13:"curl_biceps",opt_reverse_curl_S27:"curl_invertido",opt_reverse_curl_S29:"curl_invertido",opt_reverse_curl_S31:"curl_invertido",opt_reverse_curl_S32:"curl_invertido",opt_reverse_curl_S33:"curl_invertido",opt_reverse_curl_S34:"curl_invertido",opt_reverse_curl_S35:"curl_invertido",opt_reverse_curl_S36:"curl_invertido",opt_reverse_curl_S37:"curl_invertido",opt_curl_polea_S8:"curl_biceps",extension_triceps_machine:"extension_triceps",extension_triceps_cable_machine:"extension_triceps",arm_ext_S33:"extension_triceps",arm_ext_S6_V4:"extension_triceps",arm_ext_S7:"extension_triceps",triceps_ext_S8:"extension_triceps",arm_ext_s10:"extension_triceps",arm_ext_s11:"extension_triceps",arm_ext_s12:"extension_triceps",arm_ext_mach_s15:"extension_triceps",arm_ext_s16:"extension_triceps",arm_ext_S20:"extension_triceps",arm_ext_S21:"extension_triceps",arm_ext_S22:"extension_triceps",arm_ext_S23:"extension_triceps",arm_ext_S24:"extension_triceps",arm_ext_S25:"extension_triceps",arm_ext_S26:"extension_triceps",arm_ext_S27:"extension_triceps",arm_ext_S28:"extension_triceps",arm_ext_S29:"extension_triceps",arm_ext_S31:"extension_triceps",arm_ext_S32:"extension_triceps",arm_ext_S34:"extension_triceps",arm_ext_S35:"extension_triceps",arm_ext_S36:"extension_triceps",arm_ext_S37:"extension_triceps",triceps_ext_cable_S9:"triceps_cuerda",triceps_cable_S21:"triceps_cuerda",triceps_cable_S22:"triceps_cuerda",triceps_cable_S23:"triceps_cuerda",cable_triceps_S20:"triceps_cuerda",triceps_bar_S24:"triceps_barra",triceps_inv_S25:"extension_triceps",triceps_copa_S26:"triceps_copa",triceps_supine_S27:"extension_supina",triceps_supine_unilateral_S28:"extension_supina",triceps_unilateral_supine_D4:"extension_supina",triceps_unilateral_supine_D4_S32:"extension_supina",triceps_overhead_rope_S29:"triceps_copa",triceps_overhead_rope_S31:"triceps_copa",triceps_overhead_rope_S32:"triceps_copa",triceps_overhead_rope_S33:"triceps_copa",triceps_overhead_rope_S34:"triceps_copa",triceps_ext_cable_s13:"triceps_cuerda",triceps_ext_cable_s13_merged:"triceps_cuerda",triceps_ext_cable_s14:"triceps_cuerda",press_hombros_shoulder_press_machine:"press_hombro",rear_delts:"deltoides_posterior",rear_delts_S6_V4:"deltoides_posterior",reverse_fly_rear_delt_machine:"deltoides_posterior",delts_mach_s10:"deltoides_posterior",delts_mach_s11:"deltoides_posterior",delts_mach_s12:"deltoides_posterior",delts_mach_s13:"deltoides_posterior",delts_mach_s14:"deltoides_posterior",delts_mach_s15:"deltoides_posterior",delts_mach_s16:"deltoides_posterior",reverse_fly_S6_V4:"deltoides_posterior",reverse_fly_S7:"deltoides_posterior",rev_fly_S8:"deltoides_posterior",reverse_fly_S21:"deltoides_posterior",reverse_fly_S22:"deltoides_posterior",reverse_fly_S23:"deltoides_posterior",reverse_fly_S24:"deltoides_posterior",reverse_fly_S25:"deltoides_posterior",reverse_fly_S26:"deltoides_posterior",reverse_fly_S27:"deltoides_posterior",reverse_fly_S28:"deltoides_posterior",reverse_fly_S29:"deltoides_posterior",reverse_fly_S31:"deltoides_posterior",reverse_fly_S32:"deltoides_posterior",reverse_fly_S33:"deltoides_posterior",elevacion_lateral_machine:"elevacion_lateral",pull_over_cable_machine:"pull_over",pullover_opt:"pull_over",pullover_recovery:"pull_over",pullover_S6_V4:"pull_over",pullover_C_opt:"pull_over",cable_pullover:"pull_over",opt_pullover_S7:"pull_over",opt_pullover_S8:"pull_over",opt_pullover_S9:"pull_over",opt_pullover_s11:"pull_over",opt_pullover_s12:"pull_over",opt_pullover_s13:"pull_over",opt_pullover_s14:"pull_over",opt_pullover_s15:"pull_over",opt_pullover_S21:"pull_over",opt_pullover_S22:"pull_over",opt_pullover_S23:"pull_over",opt_pullover_S24:"pull_over",opt_pullover_S25:"pull_over",opt_pullover_S26:"pull_over",opt_pullover_S27:"pull_over",opt_pullover_S28:"pull_over",opt_pullover_S29:"pull_over",opt_pullover_S31:"pull_over",opt_pullover_S32:"pull_over",opt_pullover_S33:"pull_over",opt_pullover_rec_s14:"pull_over",face_pull_cable_machine:"face_pull",face_pull_S7:"face_pull",facepull_S8:"face_pull",facepull_S9:"face_pull",opt_facepull_s11:"face_pull",opt_facepull_s12:"face_pull",opt_facepull_s13:"face_pull",opt_facepull_s14:"face_pull",opt_facepull_s15:"face_pull",facepull_rec_s14:"face_pull",face_pull_S21:"face_pull",face_pull_S22:"face_pull",face_pull_S23:"face_pull",face_pull_S24:"face_pull",face_pull_S25:"face_pull",face_pull_S26:"face_pull",face_pull_S27:"face_pull",face_pull_S28:"face_pull",face_pull_S29:"face_pull",face_pull_S31:"face_pull",face_pull_S32:"face_pull",face_pull_S33:"face_pull",face_pull_S34:"face_pull",face_pull_S35:"face_pull",face_pull_S36:"face_pull",face_pull_S37:"face_pull",face_pull_light_D4:"face_pull",face_pull_light_D4_S32:"face_pull",opt_facepull_S20:"face_pull",squat:"sentadilla",squat_S20:"sentadilla",sentadilla_S21:"sentadilla",sentadilla_S22:"sentadilla",sentadilla_S23:"sentadilla",sentadilla_S24:"sentadilla",sentadilla_S25:"sentadilla",sentadilla_S26:"sentadilla",sentadilla_S27:"sentadilla",sentadilla_S28:"sentadilla",hack_squat_machine:"sentadilla",prensa_piernas_leg_press:"prensa_piernas",leg_press:"prensa_piernas",leg_press_light:"prensa_piernas",leg_press_B:"prensa_piernas",leg_press_C:"prensa_piernas",leg_press_B_S5:"prensa_piernas",leg_press_S6_V4:"prensa_piernas",leg_press_S7:"prensa_piernas",leg_press_S8:"prensa_piernas",leg_press_S9:"prensa_piernas",leg_press_s10:"prensa_piernas",leg_press_s11:"prensa_piernas",leg_press_s12:"prensa_piernas",leg_press_s13:"prensa_piernas",leg_press_s13_merged:"prensa_piernas",leg_press_s14:"prensa_piernas",leg_press_s15:"prensa_piernas",leg_press_s16:"prensa_piernas",leg_press_S21:"prensa_piernas",leg_press_S22:"prensa_piernas",leg_press_S23:"prensa_piernas",leg_press_S24:"prensa_piernas",leg_press_S25:"prensa_piernas",leg_press_S26:"prensa_piernas",leg_press_S27:"prensa_piernas",leg_press_S28:"prensa_piernas",leg_press_S29_descarga:"prensa_piernas",leg_press_S31_descarga:"prensa_piernas",leg_press_S32_descarga:"prensa_piernas",leg_press_S33_mantenimiento:"prensa_piernas",leg_press_S33_descarga:"prensa_piernas",leg_press_S34_descarga:"prensa_piernas",leg_press_S35_descarga:"prensa_piernas",leg_press_S36_descarga:"prensa_piernas",leg_press_S37_descarga:"prensa_piernas",extension_piernas_leg_extension:"extension_piernas",leg_extension:"extension_piernas",leg_extension_opt:"extension_piernas",leg_extension_recovery:"extension_piernas",leg_ext_rec_S5:"extension_piernas",leg_ext_S6_V4:"extension_piernas",leg_ext_S7:"extension_piernas",leg_ext_S8:"extension_piernas",leg_ext_S9:"extension_piernas",leg_ext_s10:"extension_piernas",leg_ext_s11:"extension_piernas",leg_ext_s12:"extension_piernas",leg_ext_s13:"extension_piernas",leg_ext_s14:"extension_piernas",leg_ext_s15:"extension_piernas",leg_ext_s16:"extension_piernas",leg_ext_S21:"extension_piernas",leg_ext_S22:"extension_piernas",leg_ext_S23:"extension_piernas",leg_ext_S24:"extension_piernas",leg_ext_S25:"extension_piernas",leg_ext_S26:"extension_piernas",leg_ext_S27:"extension_piernas",leg_ext_S28:"extension_piernas",leg_ext_S29_descarga:"extension_piernas",leg_ext_S31_descarga:"extension_piernas",leg_ext_S34_descarga:"extension_piernas",opt_leg_ext_v2_S7:"extension_piernas",opt_leg_ext_S8_v2:"extension_piernas",opt_leg_ext_S9_v2:"extension_piernas",opt_leg_ext_s13_merged:"extension_piernas",opt_leg_ext_S21:"extension_piernas",opt_leg_ext_S22:"extension_piernas",opt_leg_ext_S23:"extension_piernas",curl_femoral_sentado_seated_leg_curl:"curl_femoral_sentado",leg_curl:"curl_femoral_sentado",leg_curl_B:"curl_femoral_sentado",leg_curl_B_S5:"curl_femoral_sentado",leg_curl_S6_D_V4:"curl_femoral_sentado",leg_curl_S7:"curl_femoral_sentado",leg_curl_S8:"curl_femoral_sentado",leg_curl_S9:"curl_femoral_sentado",leg_curl_s10:"curl_femoral_sentado",leg_curl_s11:"curl_femoral_sentado",leg_curl_s12:"curl_femoral_sentado",leg_curl_s13:"curl_femoral_sentado",leg_curl_s13_merged:"curl_femoral_sentado",leg_curl_s14:"curl_femoral_sentado",leg_curl_s15:"curl_femoral_sentado",leg_curl_s16:"curl_femoral_sentado",leg_curl_S21:"curl_femoral_sentado",leg_curl_S22:"curl_femoral_sentado",leg_curl_S23:"curl_femoral_sentado",leg_curl_S24:"curl_femoral_sentado",leg_curl_S25:"curl_femoral_sentado",leg_curl_S26:"curl_femoral_sentado",leg_curl_S27:"curl_femoral_sentado",leg_curl_S28:"curl_femoral_sentado",leg_curl_S29_mantenimiento:"curl_femoral_sentado",leg_curl_S31_mantenimiento:"curl_femoral_sentado",leg_curl_S32_mantenimiento:"curl_femoral_sentado",leg_curl_S33_mantenimiento:"curl_femoral_sentado",leg_curl_S34_mantenimiento:"curl_femoral_sentado",leg_curl_S35_mantenimiento:"curl_femoral_sentado",leg_curl_S36_mantenimiento:"curl_femoral_sentado",leg_curl_S37_mantenimiento:"curl_femoral_sentado",curl_femoral_tumbado_lying_leg_curl:"curl_femoral_tumbado",prone_leg_curl_S7:"curl_femoral_tumbado",prone_leg_curl_S8:"curl_femoral_tumbado",prone_leg_curl_S9:"curl_femoral_tumbado",prone_leg_curl_s10:"curl_femoral_tumbado",prone_leg_curl_s11:"curl_femoral_tumbado",prone_leg_curl_s12:"curl_femoral_tumbado",prone_leg_curl_s13:"curl_femoral_tumbado",prone_leg_curl_s14:"curl_femoral_tumbado",prone_leg_curl_s15:"curl_femoral_tumbado",calf_press_s11:"elevacion_talones",calf_press_s12:"elevacion_talones",calf_press_s13:"elevacion_talones",calf_press_s14:"elevacion_talones",calf_press_s15:"elevacion_talones",calf_press_s16:"elevacion_talones",opt_calf_press_s13_merged:"elevacion_talones",deadlift:"peso_muerto_convencional",peso_muerto_convencional_S21:"peso_muerto_convencional",peso_muerto_convencional_S22:"peso_muerto_convencional",peso_muerto_convencional_S23:"peso_muerto_convencional",peso_muerto_rumano_S24:"peso_muerto_rumano",peso_muerto_rumano_S25:"peso_muerto_rumano",peso_muerto_rumano_S26:"peso_muerto_rumano",peso_muerto_rumano_S27:"peso_muerto_rumano",peso_muerto_rumano_S28:"peso_muerto_rumano",dead_banco_S8:"peso_muerto_rumano",dead_banco_S9:"peso_muerto_rumano",dead_band_pull_S7:"peso_muerto_rumano",abduccion_cadera_abductor_machine:"abduccion_cadera",hip_abduction_B:"abduccion_cadera",hip_abduction_B_S5:"abduccion_cadera",hip_abd_S6_D_V4:"abduccion_cadera",hip_abd_S7:"abduccion_cadera",hip_abd_S8:"abduccion_cadera",hip_abd_S9:"abduccion_cadera",hip_abd_S21:"abduccion_cadera",hip_abd_S22:"abduccion_cadera",hip_abd_S23:"abduccion_cadera",hip_abd_S24:"abduccion_cadera",hip_abd_S25:"abduccion_cadera",hip_abd_S26:"abduccion_cadera",hip_abd_S27:"abduccion_cadera",hip_abd_S28:"abduccion_cadera",hip_abd_S29:"abduccion_cadera",hip_abd_S31:"abduccion_cadera",hip_abd_S32:"abduccion_cadera",hip_abd_S32_d2:"abduccion_cadera",hip_abd_S33:"abduccion_cadera",hip_abd_S33_d2:"abduccion_cadera",hip_abd_S34:"abduccion_cadera",hip_abd_S35:"abduccion_cadera",hip_abd_S36:"abduccion_cadera",hip_abd_S37:"abduccion_cadera",hip_abd_cable_s14_d4:"abduccion_cadera",cable_hip_abduction_open:"abduccion_cadera",aduccion_cadera_adductor_machine:"aduccion_cadera",hip_adduction_C:"aduccion_cadera",hip_adduction_C_S5:"aduccion_cadera",hip_add_S32:"aduccion_cadera",hip_add_S33:"aduccion_cadera",hip_add_S34:"aduccion_cadera",hip_add_S35:"aduccion_cadera",hip_add_S36:"aduccion_cadera",hip_add_S37:"aduccion_cadera",hip_add_cable_s14_d4:"aduccion_cadera",cable_hip_adduction_close:"aduccion_cadera",puente_gluteo_HIP_TRUST_PURE:"puente_gluteo",glute_bridge_smith_s11:"puente_gluteo",glute_bridge_smith_s12:"puente_gluteo",glute_bridge_smith_s13:"puente_gluteo",glute_bridge_smith_s13_merged:"puente_gluteo",glute_bridge_smith_s14:"puente_gluteo",glute_bridge_smith_s15:"puente_gluteo",glute_bridge_s16:"puente_gluteo",plancha_S21:"plancha",plancha_S22:"plancha",plancha_S23:"plancha",plancha_S24:"plancha",plancha_S25:"plancha",plancha_S26:"plancha",rkc_plank_S29:"plancha_rkc",rkc_plank_S31:"plancha_rkc",rkc_plank_S32:"plancha_rkc",rkc_plank_S33:"plancha_rkc",abdominales_abdominal_machine:"abdominal_machine",abdominales_abdominal_bench:"abdominal_bench",total_abdominal_A:"abdominal_machine",total_abdominal_B:"abdominal_machine",total_abdominal_C:"abdominal_machine",total_abdominal_recovery:"abdominal_machine",total_abdominal_A_S5:"abdominal_machine",abs_S6_V4:"abdominal_machine",abs_total_S7:"abdominal_machine",abs_total_v2_S7:"abdominal_machine",total_abs_S8:"abdominal_machine",total_abs_S9:"abdominal_machine",core_abs_s10:"abdominal_machine",core_abs_s11:"abdominal_machine",core_abs_s12:"abdominal_machine",core_abs_heavy_s12:"abdominal_machine",core_abs_s13:"abdominal_machine",core_abs_heavy_s13:"abdominal_machine",core_abs_s14:"abdominal_machine",core_abs_heavy_s14:"abdominal_machine",core_abs_light_s14:"abdominal_machine",core_abs_s15:"abdominal_machine",core_abs_heavy_s15:"abdominal_machine",core_abs_s16:"abdominal_machine",opt_core_mach_s11:"abdominal_machine",opt_core_mach_s12:"abdominal_machine",opt_core_mach_s13:"abdominal_machine",opt_core_mach_s14:"abdominal_machine",opt_core_mach_s15:"abdominal_machine",opt_abs_S20:"abdominal_machine",abs_total_S21:"abdominal_machine",abs_machine_S22:"abdominal_machine",abs_machine_S23:"abdominal_machine",abs_machine_S24:"abdominal_machine",abs_machine_S25:"abdominal_machine",abs_machine_S26:"abdominal_machine",abs_machine_S27:"abdominal_machine",abs_machine_S28:"abdominal_machine",abs_machine_S29:"abdominal_machine",abs_machine_S31:"abdominal_machine",abs_machine_S32:"abdominal_machine",abs_machine_S33:"abdominal_machine",abs_machine_S34:"abdominal_machine",abs_machine_S35:"abdominal_machine",abs_machine_S36:"abdominal_machine",abs_machine_S37:"abdominal_machine",abs_bench_S21:"abdominal_bench",abs_bench_S22:"abdominal_bench",abs_bench_S23:"abdominal_bench",abs_bench_S24:"abdominal_bench",abs_bench_S25:"abdominal_bench",abs_bench_S27:"abdominal_bench",abs_bench_S28:"abdominal_bench",abs_bench_S29:"abdominal_bench",abs_bench_S31:"abdominal_bench",abs_bench_S32:"abdominal_bench",abs_bench_S33:"abdominal_bench",abs_bench_S34:"abdominal_bench",abs_bench_S35:"abdominal_bench",abs_bench_S36:"abdominal_bench",abs_bench_S37:"abdominal_bench",core_abs_bench_D4:"abdominal_bench",core_abs_bench_D4_S32:"abdominal_bench",ab_crunch_S7:"ab_crunch",ab_crunch_S8:"ab_crunch",ab_crunch_S9:"ab_crunch",opt_abcrunch_s11:"ab_crunch",opt_abcrunch_s12:"ab_crunch",opt_abcrunch_s13:"ab_crunch",opt_abcrunch_s14:"ab_crunch",opt_abcrunch_s15:"ab_crunch",opt_abs_s16:"ab_crunch",ghd_bench:"ghd",ghd_posterior_core:"ghd",ghd_bench_B:"ghd",ghd_isomeric_recovery:"ghd",ghd_bench_B_S5:"ghd",ghd_S6_D_V4:"ghd",ghd_bench_S7:"ghd",ghd_bench_S8:"ghd",ghd_bench_S9:"ghd",core_ghd_s10:"ghd",core_ghd_s11:"ghd",core_ghd_s12:"ghd",core_ghd_s13:"ghd",core_ghd_s14:"ghd",core_ghd_s15:"ghd",core_ghd_s16:"ghd",ghd_S21:"ghd",ghd_S22:"ghd",ghd_S23:"ghd",ghd_S24:"ghd",ghd_S25:"ghd",ghd_S26:"ghd",ghd_S27:"ghd",ghd_S28:"ghd",ghd_S29_mantenimiento:"ghd",ghd_S31_mantenimiento:"ghd",ghd_S32_mantenimiento:"ghd",ghd_S33_mantenimiento:"ghd",ghd_S34_mantenimiento:"ghd",ghd_S35_mantenimiento:"ghd",ghd_S36_mantenimiento:"ghd",ghd_S37_mantenimiento:"ghd",opt_ghd_iso_s14:"ghd",cajon_pliometrico_plyo_box:"cajon_pliometrico",opt_plyo_S7:"cajon_pliometrico",opt_plyo_v2_S7:"cajon_pliometrico",opt_plyo_S8:"cajon_pliometrico",opt_plyo_S8_v2:"cajon_pliometrico",opt_plyo_S9:"cajon_pliometrico",opt_plyo_s10:"cajon_pliometrico",opt_plyo_s11:"cajon_pliometrico",opt_plyo_s12:"cajon_pliometrico",opt_plyo_s13:"cajon_pliometrico",opt_plyo_s14:"cajon_pliometrico",opt_plyo_s15:"cajon_pliometrico",opt_plyo_S22:"cajon_pliometrico",opt_plyo_S24:"cajon_pliometrico",opt_plyo_S25:"cajon_pliometrico",core_dead_bug_S8:"dead_bug",core_dead_bug_S9:"dead_bug",opt_deadbug_s10:"dead_bug",core_deadbug_s11:"dead_bug",super_arms_S21:"curl_biceps",super_arms_S22:"curl_biceps",super_arms_S23:"curl_biceps",super_arms_S24:"curl_biceps",super_arms_S25:"curl_biceps",super_arms_S26:"curl_biceps",super_arms_S27:"curl_biceps",super_arms_S28:"curl_biceps",super_arms_S29:"curl_biceps",super_arms_S31:"curl_biceps",super_arms_S32:"curl_biceps",super_arms_S33:"curl_biceps",opt_forearm_S22:"curl_muneca",opt_forearm_S24:"curl_muneca",opt_forearm_S25:"curl_muneca",opt_forearm_S26:"curl_muneca",wrist_curl_cable_D4:"curl_muneca",wrist_curl_cable_D4_S32:"curl_muneca",opt_wrist_roller_S29:"enrollamiento_muneca",opt_wrist_roller_S31:"enrollamiento_muneca",opt_wrist_roller_S32:"enrollamiento_muneca",opt_wrist_roller_S33:"enrollamiento_muneca",opt_wrist_roller_S34:"enrollamiento_muneca",opt_wrist_roller_S35:"enrollamiento_muneca",opt_wrist_roller_S36:"enrollamiento_muneca",opt_wrist_roller_S37:"enrollamiento_muneca",opt_conc_biceps_S26:"curl_concentrado",pallof_press_S26:"pallof_press",seated_cable_twist_S28:"giros_rusos",hanging_knee_raise_S27:"elevacion_rodillas",push_test_cable_crossover_S35:"cruce_poleas",push_test_incline_S35:"flexiones",push_test_floor_S36:"flexiones",push_test_floor_S37:"flexiones",tecnica_carreta_Cinta:"tecnica_carreta",cinta_tecnica_carrera_D4_S32:"tecnica_carreta",chest_press_selector_S36:"press_pecho",chest_press_selector_S37:"press_pecho",mkkruvks70n6hfcygb2:"press_hombro",mkks1rebg1l03ytr78c:"extension_triceps",mkp1sz0l7h4l6s13gcv:"curl_biceps",mkqi9nmcuh23ogikvqd:"upper_back",mkthz6zakz57e1v4q6k:"abduccion_cadera",mler5x9bocm3hyxwlpn:"remo_bajo",mlor26b9n8wrw9yu87:"deltoides_posterior",mlui8pv3keh5i77ikh9:"deltoides_posterior",mluiligs5fnpzku025t:"curl_biceps",mlys7u6gte5g3uxrpd:"pull_over",mm4ierfejmdwwna475:"elevacion_talones",mm4ifv175tofbngrr9:"puente_gluteo",mna0ik6i53mioc0dyee:"elevacion_talones",moy20jgfz69z51cq08t:"elevacion_talones",moy2vkrni69gkxeo89k:"puente_gluteo",mov0e24lu6a6f2ypdf:"abdominal_machine",mov0h8yz5agf55esjw:"curl_femoral_tumbado",mov1cy0uva7l5fh3yms:"curl_biceps",mov1opgxh8u8nfhk2ra:"extension_triceps",mp0tu2spt2rv9oozeft:"extension_piernas",ms04xugf5d051upco7m:"tecnica_carreta"};Te=null,ia=()=>{if(!Te){Te=new Map;for(let e of Object.values(Mt)){let t=String(e.equipment_csv).toLowerCase();Te.has(t)||Te.set(t,e.equipment_csv)}}return Te}});var Tt={};X(Tt,{validate:()=>k});var Nt,k,Ie=H(()=>{oe();re();Pe();Nt=()=>new Promise(e=>setTimeout(e,0)),k={id:(e,t="id",a=null)=>{let s=k.string(e,64,t,"");return s===""?a??r.uuid():at.test(s)?s:(console.warn(`[SEC-04] ID "${s.slice(0,40)}" de "${t}" tiene formato inseguro; reemplazado por UUID seguro.`),r.uuid())},number:(e,t,a,s)=>{let n=parseFloat(e);if(isNaN(n))throw new Error(`${s} debe ser un n\xFAmero v\xE1lido`);if(n<t||n>a)throw new Error(`${s} debe estar entre ${t} y ${a}`);return n},string:(e,t=500,a="Campo",s="")=>{if(e==null)return s;let n=String(e).replace(/\[span_\d+\]\((?:start_span|end_span)\)/g,"").trim();return n.length>t?n.substring(0,t):n},json:e=>{if(!e||typeof e!="string")throw new Error("Entrada vac\xEDa o no es texto");if(e.length>5242880)throw new Error("El archivo excede el tama\xF1o m\xE1ximo permitido (5 MB)");let t;try{t=JSON.parse(e)}catch(o){throw new Error(`JSON malformado: ${o.message}`,{cause:o})}if(!t||typeof t!="object"||Array.isArray(t))throw new Error("El JSON debe contener un objeto");let a=t.week_ref||t.week;if(a!==void 0&&(typeof a!="object"||Array.isArray(a)))throw new Error("'week_ref' debe ser un objeto");if(!a)throw new Error("Falta el campo 'week_ref' o 'week'");let s=t.sessions;if(!s||!Array.isArray(s))throw new Error("'sessions' debe ser una lista");if(s.length>50)throw new Error("La semana contiene demasiadas sesiones (m\xE1ximo 50)");let n=parseInt(t.schema_version,10)||1;return k.sanitizeWeekObject({week:a,sessions:s,generated_at:t.generated_at||r.isoNow(),schema_version:n})},backupJSON:async e=>{if(!e||typeof e!="string")throw new Error("Entrada de backup vac\xEDa");if(e.length>5242880*2)throw new Error("El archivo de backup supera el l\xEDmite permitido");let t;try{t=JSON.parse(e)}catch(i){throw new Error(`Backup JSON malformado: ${i.message}`,{cause:i})}if(await Nt(),!t||typeof t!="object")throw new Error("Formato de backup inv\xE1lido");let a=null;if(t.backup_meta&&t.data?a=t.data:t.weeks&&typeof t.weeks=="object"?a=t:t.export_meta&&Array.isArray(t.backups)&&t.backups.length>0&&(a=t.backups[0].data),!a||!a.weeks||typeof a.weeks!="object")throw new Error("El archivo no contiene semanas v\xE1lidas");let s={},n=Object.entries(a.weeks),o=0;for(let i=0;i<n.length;i++){let[c,d]=n[i];if(d&&typeof d=="object")try{let l=k.sanitizeWeekObject(d),u=l.week.week_id;if(u==="__proto__"||u==="constructor"||u==="prototype")throw new Error(`week_id reservado: ${u}`);s[u]=l}catch(l){o+=1,console.warn(`Semana ignorada por error de validaci\xF3n: ${c}`,l)}else o+=1;i%5===0&&i>0&&await Nt()}if(n.length>0&&Object.keys(s).length===0)throw new Error(`Ninguna semana del backup es v\xE1lida (${o} ignoradas)`);return{schema_version:3,weeks:s,seasons:k.sanitizeSeasons(a.seasons),skipped_weeks:o,modified_at:r.isoNow()}},sanitizeWeekObject:e=>{let t=e.week||e.week_ref||{},a=k.id(t.week_id,"week_id"),s=parseInt(t.week_number,10);(isNaN(s)||s<1)&&(s=1);let n={week_id:a,week_number:s,source:k.string(t.source,50,"source","Importado"),notes:k.string(t.notes,1e3,"notes",""),modified_at:t.modified_at||e.generated_at||r.isoNow()},i=(Array.isArray(e.sessions)?e.sessions:[]).slice(0,50).map((c,d)=>{let l=k.id(c.session_id,"session_id",`D\xEDa ${d+1}`),u=c.session_completion||{},p=["pending","in_progress","completed"].includes(u.status)?u.status:"pending",w=(Array.isArray(c.exercises)?c.exercises:[]).slice(0,50).map((m,S)=>{let I=k.id(m.exercise_id,"exercise_id"),z=_e(I),C=k.string(m.name,100,"name",`Ejercicio ${S+1}`),O=null;m.baseline&&typeof m.baseline=="object"&&(Array.isArray(m.baseline.set_plan)?O={set_plan:m.baseline.set_plan.slice(0,50).map(($,L)=>({set_index:Number.isFinite(parseInt($.set_index,10))?parseInt($.set_index,10):L+1,reps:Math.min(200,Math.max(1,parseInt($.reps,10)||10)),load:Math.min(2e3,Math.max(0,parseFloat($.load)||0)),unit:k.string($.unit,10,"unit","kg")}))}:O={planned_sets:Math.min(50,Math.max(1,parseInt(m.baseline.planned_sets,10)||3)),planned_reps:Math.min(200,Math.max(1,parseInt(m.baseline.planned_reps,10)||10)),planned_load:Math.min(2e3,Math.max(0,parseFloat(m.baseline.planned_load)||0))});let q=null;m.override&&typeof m.override=="object"&&(q={planned_sets:Math.min(50,Math.max(1,parseInt(m.override.planned_sets,10)||3)),planned_reps:Math.min(200,Math.max(1,parseInt(m.override.planned_reps,10)||10)),planned_load:Math.min(2e3,Math.max(0,parseFloat(m.override.planned_load)||0))});let K=null;if(m.target_1rm&&typeof m.target_1rm=="object"){let $=m.target_1rm,L=parseFloat($.value);!isNaN(L)&&L>=0&&L<=1e3&&(K={value:L,date:$.date?k.string($.date,20,"date",null):null})}let J=(m.execution&&Array.isArray(m.execution.sets)?m.execution.sets:[]).slice(0,50).map(($,L)=>{let f=$.reps!==null&&$.reps!==void 0&&$.reps!==""?Math.min(999,Math.max(0,parseFloat($.reps))):null,M=$.load!==null&&$.load!==void 0&&$.load!==""?Math.min(9999,Math.max(0,parseFloat($.load))):null,j=$.rir!==null&&$.rir!==void 0&&$.rir!==""?parseInt($.rir,10):null;return j!==null&&(isNaN(j)||j<0||j>4)&&(j=null),{set_index:L,reps:f,load:M,rir:j,rir_is_open_ended:j===4&&!!$.rir_is_open_ended,notes:k.string($.notes,500,"set_notes",""),completed_at:$.completed_at||null,is_extra:!!$.is_extra}}),N=m.completion||{};return{exercise_id:z,name:C,machine_name:k.string(m.machine_name||m.equipment_csv_name,100,"machine_name","General"),equipment_csv_name:Ge(k.string(m.equipment_csv_name,100,"equipment_csv_name","")),recommendations:k.string(m.recommendations,500,"recommendations",""),baseline:O,override:q,target_1rm:K,execution:{sets:J},completion:{status:N.status==="completed"?"completed":"pending",completed_at:N.completed_at||null},notes:k.string(m.notes,2e3,"notes",""),modified_at:m.modified_at||r.isoNow()}});return{session_id:l,title:k.string(c.title,100,"title","Entreno"),goal_summary:k.string(c.goal_summary,500,"goal_summary",""),estimated_duration_min:parseInt(c.estimated_duration_min,10)||45,session_completion:{status:p,started_at:u.started_at||null,completed_at:u.completed_at||null},scheduled_date:k.date(c.scheduled_date),session_notes:k.string(c.session_notes,2e3,"session_notes",""),exercises:w,modified_at:c.modified_at||r.isoNow()}});return{week:n,sessions:i,generated_at:e.generated_at||r.isoNow(),schema_version:e.schema_version||3}},date:e=>{if(typeof e!="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e))return null;let[t,a,s]=e.split("-").map(Number),n=new Date(t,a-1,s);return n.getFullYear()===t&&n.getMonth()===a-1&&n.getDate()===s?e:null},sanitizeSeasons:e=>{if(!e||typeof e!="object"||Array.isArray(e))return{};let t={};Object.values(e).forEach(n=>{if(!n||typeof n!="object")return;let o=k.id(n.season_id,"season_id"),i=k.date(n.start_date),c=n.end_date===null||n.end_date===void 0?null:k.date(n.end_date);if(!i||c&&c<i)return;let d=["strength","hypertrophy","maintenance","return"].includes(n.objective)?n.objective:"strength";t[o]={season_id:o,name:k.string(n.name,80,"season_name","Temporada"),start_date:i,end_date:c,objective:d,priority_exercise_keys:Array.isArray(n.priority_exercise_keys)?n.priority_exercise_keys.slice(0,30).map(l=>k.string(l,200)).filter(Boolean):[],notes:k.string(n.notes,500,"season_notes",""),created_at:n.created_at||r.isoNow(),modified_at:n.modified_at||r.isoNow()}});let a=n=>{let o=new Date(n).getTime();return Number.isNaN(o)?null:o},s=Object.values(t).filter(n=>!n.end_date).sort((n,o)=>{let i=(a(o.modified_at)??-1/0)-(a(n.modified_at)??-1/0);return i||(a(o.created_at)??-1/0)-(a(n.created_at)??-1/0)||o.season_id.localeCompare(n.season_id)});if(s.length>1){let n=s[0];s.slice(1).forEach(o=>{let i=new Date(`${n.start_date}T12:00:00`);i.setDate(i.getDate()-1);let c=`${i.getFullYear()}-${String(i.getMonth()+1).padStart(2,"0")}-${String(i.getDate()).padStart(2,"0")}`;o.end_date=c>=o.start_date?c:o.start_date,o.modified_at=n.modified_at})}return t}}});var te={};X(te,{getDb:()=>D,getState:()=>x,setDb:()=>it,setState:()=>E});var Pt,Lt,D,it,x,E,U=H(()=>{re();Pt=r.load(),Lt={view:"home",activeWeekId:null,activeSessionId:null,activeExerciseId:null,historyExercise:null,modal:null,setModal:null,conflictQueue:[],currentConflictIndex:0,pendingMergeData:null,pendingMergeSeasons:null,selectedRIR:null,selectedRIRIsOpenEnded:!1,analyticsPeriod:"active_season",analyticsExerciseKey:null,analyticsSeasonId:null,renderCount:0,planesPage:0,planesQuery:"",historyPage:0,historyQuery:"",analyticsObsPage:0,recordsPage:0,aiSupported:!1,aiStatus:"unknown",aiBusy:!1,aiOutput:null},D=()=>Pt,it=e=>{Pt=e},x=()=>Lt,E=e=>{Lt=e}});var lt={};X(lt,{backup:()=>R});var ct,R,Re=H(()=>{oe();re();ct=()=>new Promise(e=>setTimeout(e,0)),R={auto:async(e={})=>{try{let t=r.load();e.sync||await ct();let a=r.isoNow(),s=`${de}${a}`;localStorage.setItem(s,JSON.stringify(t));let o=Object.keys(localStorage).filter(i=>i.startsWith(de)).sort().reverse();o.length>10&&o.slice(10).forEach(i=>localStorage.removeItem(i))}catch(t){console.error("Error backup:",t)}},list:()=>Object.keys(localStorage).filter(e=>e.startsWith(de)).map(e=>e.replace(de,"")).sort().reverse(),get:e=>{let t=localStorage.getItem(`${de}${e}`);if(!t)return null;try{return JSON.parse(t)}catch(a){return console.warn("Backup corrupto:",a),null}},getLatest:()=>{let e=R.list();return e.length===0?null:R.get(e[0])},validateIntegrity:e=>{if(!e||typeof e!="object")throw new Error("Backup corrupto: no es un objeto");if(!e.weeks||typeof e.weeks!="object")throw new Error("Backup corrupto: falta weeks");let t=parseInt(e.schema_version,10);if(isNaN(t)||t<1)throw new Error("Backup corrupto: schema_version inv\xE1lido");return!0},download:async(e,t)=>{let a=R.get(e);if(!a)return t&&t("\u26A0\uFE0F Backup no encontrado"),!1;let s={backup_meta:{timestamp:e,created_at:new Date().toISOString(),version:String(3)},data:a};return await r.download(s,`strength_backup_${e.replace(/[:.]/g,"-")}.json`),!0},downloadAll:async()=>{let e=R.list();if(e.length===0)return!1;let t=e.map(s=>({timestamp:s,data:R.get(s)})),a={export_meta:{created_at:new Date().toISOString(),version:String(3),total_backups:t.length},backups:t};return await r.download(a,`strength_backups_all_${new Date().toISOString().split("T")[0]}.json`),!0},restore:async(e,t,a)=>{let s=R.get(e);if(!s)return a("\u26A0\uFE0F Backup no encontrado"),!1;try{R.validateIntegrity(s)}catch(c){return a(`\u26A0\uFE0F ${c.message}`),!1}a("\u23F3 Restaurando..."),await ct(),r.flushSave(),await R.auto();let{setDb:n}=await Promise.resolve().then(()=>(U(),te));if(!r.save(s,null,!0))return a("\u26A0\uFE0F No se pudo restaurar: almacenamiento lleno"),!1;await ct();let i=r.load();return n(i),a("\u2713 Backup restaurado"),await t.goHome(),!0}}});var Bt={};X(Bt,{analytics:()=>y});function ua(e,t){let a=e.getMonth()-t,s=e.getFullYear()+Math.floor(a/12),n=(a%12+12)%12,o=new Date(s,n+1,0).getDate();return new Date(s,n,Math.min(e.getDate(),o))}function Dt(e){let t=new Map;return e.forEach(a=>{if(a.confidence!=="high")return;let s=`${a.exercise_key}:${a.session_key}:${a.date}`;(!t.has(s)||t.get(s).adjusted_e1rm<a.adjusted_e1rm)&&t.set(s,a)}),[...t.values()].sort(dt)}function V(e){let t=e&&e.modified_at?e.modified_at:null;if(T.built&&T.db===e&&T.modifiedAt===t)return T;ne.begin("analytics.index");try{let a=[],s=[],n=[];Object.entries(e&&e.weeks||{}).forEach(([d,l])=>{(l.sessions||[]).forEach(u=>{let p=u.session_completion?.status==="completed",b=p?we(u.session_completion.completed_at||u.session_completion.started_at):null,w=la(d,u.session_id);u.scheduled_date&&n.push({key:w,scheduled_date:u.scheduled_date}),p&&b&&s.push({key:w,date:b}),(u.exercises||[]).forEach(m=>{(m.execution?.sets||[]).forEach((S,I)=>{let z=y.classifyObservation(S,p);!b||z==="invalid"||a.push({week_id:d,session_id:u.session_id,session_key:w,date:b,exercise_key:y.exerciseKey(m),exercise_id:m.exercise_id||null,display_name:m.name||"Ejercicio",equipment_name:m.equipment_csv_name||m.machine_name||"General",set_index:S.set_index??I,reps:Number(S.reps),load:Number(S.load),rir:S.rir??null,rir_is_open_ended:!!S.rir_is_open_ended,notes:S.notes||"",raw_e1rm:y.estimate1RM(S.load,S.reps),adjusted_e1rm:y.estimateAdjusted1RM(S.load,S.reps,S.rir,S.rir_is_open_ended),confidence:z})})})})}),a.sort(dt);let o=new Map;a.forEach(d=>{let l=o.get(d.exercise_key);l?l.push(d):o.set(d.exercise_key,[d])});let i=[...new Map(a.map(d=>[d.exercise_key,{exercise_key:d.exercise_key,display_name:d.display_name,equipment_name:d.equipment_name}])).values()].sort((d,l)=>`${d.display_name}${d.equipment_name}`.localeCompare(`${l.display_name}${l.equipment_name}`)),c=new Map;o.forEach((d,l)=>{c.set(l,Dt(d))}),T.built=!0,T.db=e,T.modifiedAt=t,T.observations=a,T.variants=i,T.observationsByKey=o,T.exposuresByKey=c,T.allExposures=Dt(a),T.completedSessions=s.sort((d,l)=>d.date.localeCompare(l.date)||d.key.localeCompare(l.key)),T.plannedSessions=n}finally{ne.end("analytics.index")}return T}var ie,Qe,we,la,dt,da,T,y,Le=H(()=>{re();U();Pe();Je();ie=e=>Math.round(e*10)/10,Qe=e=>Number.isFinite(Number(e))&&Number(e)>0,we=e=>{let t=new Date(e);return Number.isNaN(t.getTime())?null:`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`},la=(e,t)=>`${e}:${t}`,dt=(e,t)=>e.date.localeCompare(t.date)||e.session_key.localeCompare(t.session_key),da={start:null,end:null};T={built:!1,db:null,modifiedAt:null,observations:[],variants:[],observationsByKey:new Map,exposuresByKey:new Map,allExposures:[],completedSessions:[],plannedSessions:[]};y={invalidate:()=>{T.built=!1,T.db=null,T.modifiedAt=null,T.observations=[],T.variants=[],T.observationsByKey=new Map,T.exposuresByKey=new Map,T.allExposures=[],T.completedSessions=[],T.plannedSessions=[]},exerciseKey:e=>{let t=String(e.exercise_id||"").trim(),a=_e(t),s=String(e.equipment_csv_name||e.machine_name||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_");return a?s&&!a.toLowerCase().includes(s)?`${a}-${s}`:a:`${String(e.name||"ejercicio").toLowerCase().replace(/[^a-z0-9]+/g,"_")}-${s||"general"}`},estimate1RM:(e,t)=>!Qe(e)||!Qe(t)?null:ie(Number(t)===1?Number(e):Number(e)*(1+Number(t)/30)),estimateAdjusted1RM:(e,t,a,s=!1)=>s||!Number.isInteger(a)||a<0||a>3?null:y.estimate1RM(e,Number(t)+a),classifyObservation:(e,t)=>!t||!Qe(e.load)||!Qe(e.reps)?"invalid":e.rir_is_open_ended||e.rir===null||e.rir===void 0||Number(e.reps)>10?"informational":e.rir===4||Number(e.reps)>=9?"low":Number.isInteger(e.rir)&&e.rir>=0&&e.rir<=3?"high":"informational",getObservations:(e=D())=>ne.time("analytics.observations",()=>V(e).observations),getVariants:(e=D())=>V(e).variants,exposures:(e=D(),t=null,a=null)=>{if(a===null)return[];let s=V(e),n=t?s.exposuresByKey.get(t)||[]:s.allExposures;return y.filterPeriod(n,a)},movingTrend:e=>e.map((t,a)=>({...t,trend:ie(e.slice(Math.max(0,a-2),a+1).reduce((s,n)=>s+n.adjusted_e1rm,0)/Math.min(3,a+1)),consolidated:a>=2})),periodBounds:(e,t={},a=new Date)=>{let s=we(a);if(e==="active_season"){let o=Object.values(t).find(i=>!i.end_date);return o?{start:o.start_date,end:s}:null}if(e?.startsWith("season:")){let o=t[e.slice(7)];return o?{start:o.start_date,end:o.end_date||s}:null}if(e==="last_30_days")return{start:we(new Date(a.getFullYear(),a.getMonth(),a.getDate()-30)),end:s};let n={last_3_months:3,last_6_months:6,last_year:12}[e];return n?{start:we(ua(a,n)),end:s}:{start:null,end:s}},filterPeriod:(e,t)=>t===null?[]:e.filter(a=>(!t.start||a.date>=t.start)&&(!t.end||a.date<=t.end)),completedSessions:(e,t)=>{let a=V(e);return t===null?[]:a.completedSessions.filter(s=>(!t.start||s.date>=t.start)&&(!t.end||s.date<=t.end))},summarize:(e=D(),t=null,a=y.periodBounds("all_time",e.seasons))=>{let s=V(e),n=t?s.observationsByKey.get(t)||[]:s.observations,o=y.filterPeriod(n,a),i=y.filterPeriod(t?s.exposuresByKey.get(t)||[]:s.allExposures,a),c=o.filter(m=>m.rir!==null&&!m.rir_is_open_ended&&m.rir>=0&&m.rir<=3),d=s.plannedSessions.filter(m=>(!a?.start||m.scheduled_date>=a.start)&&(!a?.end||m.scheduled_date<=a.end)),l=y.completedSessions(e,a),u=i[0]||null,p=i[i.length-1]||null,b=i.reduce((m,S)=>!m||S.adjusted_e1rm>m.adjusted_e1rm?S:m,null),w=l.length;return{observations:o,exposures:i,reference_e1rm:p?.adjusted_e1rm??null,reference_date:p?.date??null,first_e1rm:u?.adjusted_e1rm??null,last_e1rm:p?.adjusted_e1rm??null,change:u&&p?ie(p.adjusted_e1rm-u.adjusted_e1rm):null,change_percent:u&&p?ie((p.adjusted_e1rm-u.adjusted_e1rm)/u.adjusted_e1rm*100):null,best_e1rm:b?.adjusted_e1rm??null,best_date:b?.date??null,tonnage:ie(o.reduce((m,S)=>m+S.load*S.reps,0)),reps:o.reduce((m,S)=>m+S.reps,0),registered_sets:o.length,hard_sets:c.length,average_rir:c.length?ie(c.reduce((m,S)=>m+S.rir,0)/c.length):null,adherence:d.length?Math.min(100,ie(w/d.length*100)):null,completed_sessions:w,planned_sessions:d.length,completed_session_keys:l.map(m=>m.key)}},isoWeek:e=>{let t=new Date(`${e}T12:00:00`);return t.setDate(t.getDate()-(t.getDay()+6)%7),we(t)},weeklyLoad:(e=D(),t=null,a)=>{if(!a)return[];let s=new Map,n=V(e),o=t?n.observationsByKey.get(t)||[]:n.observations,i=y.filterPeriod(o,a);if(!i.length)return[];let c=a.start||i[0].date,d=a.end||i[i.length-1].date;for(let l=new Date(`${y.isoWeek(c)}T12:00:00`);l<=new Date(`${y.isoWeek(d)}T12:00:00`);l.setDate(l.getDate()+7))s.set(y.isoWeek(we(l)),{week:y.isoWeek(we(l)),tonnage:0,hard_sets:0,sets:0,reps:0});return i.forEach(l=>{let u=s.get(y.isoWeek(l.date));u&&(u.tonnage+=l.load*l.reps,u.sets+=1,u.reps+=l.reps,l.rir!==null&&!l.rir_is_open_ended&&l.rir>=0&&l.rir<=3&&(u.hard_sets+=1))}),[...s.values()]},intensityReferences:(e=D(),t=null,a)=>{let s=V(e),n=t?s.observationsByKey.get(t)||[]:s.observations,o=new Map;if(y.filterPeriod(n,a).forEach(u=>o.set(`${u.exercise_key}:${u.session_key}`,u)),!o.size)return new Map;let i=new Map,c=new Set;o.forEach(u=>c.add(u.exercise_key)),c.forEach(u=>{let p=new Map;y.filterPeriod(s.exposuresByKey.get(u)||[],a).forEach(b=>{p.set(b.session_key,b)}),i.set(u,p)});let d=new Map,l=new Map;return[...o.values()].sort(dt).forEach(u=>{let p=u.exercise_key,b=i.get(p)?.get(u.session_key)||null;d.set(`${p}:${u.session_key}`,l.get(p)||b?.adjusted_e1rm||null),b&&l.set(p,b.adjusted_e1rm)}),d},intensityDistribution:(e=D(),t=null,a)=>{let s=["<60%","60\u201369%","70\u201379%","80\u201389%","\u226590%"].map(c=>({label:c,reps:0})),n=y.intensityReferences(e,t,a),o=V(e),i=t?o.observationsByKey.get(t)||[]:o.observations;return y.filterPeriod(i,a).forEach(c=>{let d=n.get(`${c.exercise_key}:${c.session_key}`);if(!d)return;let l=c.load/d*100;s[l<60?0:l<70?1:l<80?2:l<90?3:4].reps+=c.reps}),s},comparableRir:(e=D(),t=null,a)=>{let s=V(e),n=t?s.observationsByKey.get(t)||[]:s.observations,o=y.filterPeriod(n,a).filter(l=>l.rir!==null&&!l.rir_is_open_ended&&l.rir>=0&&l.rir<=3),i=[];[...o].sort((l,u)=>l.date.localeCompare(u.date)||l.session_key.localeCompare(u.session_key)||u.load-l.load).forEach(l=>{let u=i.find(p=>Math.abs(l.load-p.load)/p.load<=.025);u||(u={load:l.load,items:[],latest:l.date},i.push(u)),u.items.push(l),l.date>u.latest&&(u.latest=l.date)});let c=i.map(l=>{let u=new Map;l.items.forEach(b=>{let w=u.get(b.session_key)||[];w.push(b),u.set(b.session_key,w)});let p=[...u.values()].map(b=>({...b[0],load:ie(b.reduce((w,m)=>w+m.load,0)/b.length),rir:ie(b.reduce((w,m)=>w+m.rir,0)/b.length)})).sort((b,w)=>b.date.localeCompare(w.date)||b.session_key.localeCompare(w.session_key));return{load:l.load,latest:l.latest,observations:p}}).filter(l=>l.observations.length>=3).sort((l,u)=>u.latest.localeCompare(l.latest)||u.observations.length-l.observations.length||u.load-l.load);if(!c.length)return null;let d=c[0];return{load:d.load,observations:d.observations,average_rir:ie(d.observations.reduce((l,u)=>l+u.rir,0)/d.observations.length)}},getExerciseHistory:e=>[...V(D()).observationsByKey.get(e)||[]].reverse(),getAllExercises:(e=D())=>V(e).variants,getBest1RM:e=>(V(D()).exposuresByKey.get(e)||[]).reduce((t,a)=>Number.isFinite(a.adjusted_e1rm)&&(t===null||a.adjusted_e1rm>t)?a.adjusted_e1rm:t,null),getExerciseCardSummary:e=>{let t=V(D()),a=t.observationsByKey.get(e)||[],s=t.exposuresByKey.get(e)||[],n=null;for(let o of s)Number.isFinite(o.adjusted_e1rm)&&(n===null||o.adjusted_e1rm>n)&&(n=o.adjusted_e1rm);return{best1RM:n,last:a.length?a[a.length-1]:null,count:a.length}},get1RMRecords:e=>{let t=V(D()).exposuresByKey.get(e)||[],a=null;return t.filter(s=>a!==null&&s.adjusted_e1rm<=a?!1:(a=s.adjusted_e1rm,!0)).map((s,n,o)=>({...s,value:s.adjusted_e1rm,improvement:n?ie(s.adjusted_e1rm-o[n-1].adjusted_e1rm):0})).reverse()},get1RMMonthlySummary:e=>[...(V(D()).exposuresByKey.get(e)||[]).reduce((t,a)=>{let s=a.date.slice(0,7);return(!t.has(s)||t.get(s).value<a.adjusted_e1rm)&&t.set(s,{month:s,value:a.adjusted_e1rm,date:a.date,reps:a.reps,load:a.load}),t},new Map).values()].reverse(),getRecentSets:(e,t=30)=>{let a=new Date;return a.setDate(a.getDate()-t),y.getExerciseHistory(e).filter(s=>new Date(`${s.date}T12:00:00`)>=a).map(s=>({...s,estimated1RM:s.raw_e1rm}))},exportToCSV:(e,t="all_time",a=D())=>{let s=y.filterPeriod(V(a).observationsByKey.get(e)||[],y.periodBounds(t,a.seasons));if(!s.length)return null;let n=o=>{let i=String(o??"");return`"${(/^[=+\-@]/.test(i)?"'":"")+i.replace(/"/g,'""')}"`};return`Fecha,Variante,M\xE1quina,Set,Reps,Carga,RIR,RIR_Abierto,e1RM_Bruto,e1RM_Ajustado,Confianza,Tonelaje,Notas
+${s.map(o=>[o.date,o.exercise_key,o.equipment_name,o.set_index+1,o.reps,o.load,o.rir??"",o.rir_is_open_ended,o.raw_e1rm??"",o.adjusted_e1rm??"",o.confidence,o.load*o.reps,o.notes].map(n).join(",")).join(`
+`)}
+`},exportToJSON:(e,t="all_time",a=D())=>{let s=y.periodBounds(t,a.seasons);return{exercise_key:e,period:s,metrics:y.summarize(a,e,s),history:y.filterPeriod(V(a).observationsByKey.get(e)||[],s)}},exportAll1RMs:(e=D())=>{let t=y.getVariants(e);return{exported_at:r.isoNow(),total_exercises:t.length,exercises:t.map(a=>({...a,best_1rm:y.summarize(e,a.exercise_key).best_e1rm,records:y.get1RMRecords(a.exercise_key)}))}},exportAll1RMsCSV:(e=D())=>`Variante,M\xE1quina,Mejor e1RM (kg)
+${y.getVariants(e).map(a=>`"${a.exercise_key.replace(/"/g,'""')}","${a.equipment_name.replace(/"/g,'""')}",${y.summarize(e,a.exercise_key).best_e1rm??""}`).join(`
+`)}
+`,allTimeBounds:()=>da}});var qt={};X(qt,{mergeEngine:()=>De});var pa,Ce,De,ut=H(()=>{re();U();g();Re();pa=5e3,Ce=()=>new Promise(e=>setTimeout(e,0)),De={detectSessionConflict:(e,t)=>{if(!e||!t)return!1;let a=(e.exercises||[]).reduce((d,l)=>d+(l.execution?.sets?.filter(u=>u.reps>0).length||0),0),s=(t.exercises||[]).reduce((d,l)=>d+(l.execution?.sets?.filter(u=>u.reps>0).length||0),0);if(a===0&&s>0||s===0&&a>0||a===0&&s===0)return!1;let n=e.modified_at?new Date(e.modified_at).getTime():NaN,o=t.modified_at?new Date(t.modified_at).getTime():NaN;if(!isNaN(n)&&!isNaN(o)&&Math.abs(n-o)>pa)return!1;let i=JSON.stringify(e.exercises||[]),c=JSON.stringify(t.exercises||[]);return i!==c},pickLatest:(e,t)=>{let a=e?.modified_at?new Date(e.modified_at).getTime():NaN,s=t?.modified_at?new Date(t.modified_at).getTime():NaN;return!isNaN(a)&&!isNaN(s)?s>=a?t:e:null},startDataMerge:async(e,t,a)=>{a("\u23F3 Fusionando datos..."),await Ce(),r.flushSave(),R.auto(),await Ce();let s=D();await Ce();let n=[],o={...s.weeks},i={...s.seasons},c=Object.values(e.seasons||{});for(let l=0;l<c.length;l++){let u=c[l],p=i[u.season_id];(!p||new Date(u.modified_at).getTime()>=new Date(p.modified_at).getTime())&&(i[u.season_id]=u),l%5===0&&l>0&&await Ce()}await Ce();let d=Object.values(e.weeks||{});for(let l=0;l<d.length;l++){let u=d[l],p=u.week.week_id,b=o[p];if(!b)o[p]=u;else{let w=[...b.sessions],m=new Map;w.forEach((S,I)=>m.set(S.session_id,{session:S,index:I}));for(let S of u.sessions){let I=m.get(S.session_id);if(!I)w.push(S);else if(De.detectSessionConflict(I.session,S))n.push({type:"session",weekId:p,weekNumber:b.week.week_number,sessionId:S.session_id,local:I.session,incoming:S});else{let C=(S.exercises||[]).reduce((q,K)=>q+(K.execution?.sets?.filter(ae=>ae.reps>0).length||0),0),O=(I.session.exercises||[]).reduce((q,K)=>q+(K.execution?.sets?.filter(ae=>ae.reps>0).length||0),0);if(O===0&&C>0)w[I.index]=S;else if(C===0&&O>0)w[I.index]=I.session;else{let q=De.pickLatest(I.session,S);q?w[I.index]=q:C>=O&&(w[I.index]=S)}}}o[p]={...b,sessions:w,modified_at:r.isoNow()}}l%3===0&&await Ce()}if(n.length>0){let l=x();E({...l,pendingMergeData:o,pendingMergeSeasons:i,conflictQueue:n,currentConflictIndex:0,modal:"conflict"}),await _.render()}else{s.weeks=o,s.seasons=i,r.save(s,R.auto,!0),it(s),a("\u2713 Datos fusionados sin conflictos");let l=x();E({...l,modal:null}),await t.goHome()}}}});var Ht={};X(Ht,{restTimer:()=>W});var Se,pt,Ft,P,Me,_a,W,Ye=H(()=>{oe();Se=null,pt=new Set,Ft=()=>({running:!1,paused:!1,duration:0,remaining:0,endsAt:0}),P=Ft(),Me=()=>{let e={...P};pt.forEach(t=>{try{t(e)}catch{}})},_a=e=>{try{typeof navigator<"u"&&typeof navigator.vibrate=="function"&&navigator.vibrate(e)}catch{}},W={get:()=>({...P}),subscribe:e=>(pt.add(e),()=>pt.delete(e)),start:e=>{W.stop();let t=Math.max(10,Math.min(600,Number(e)||90));P={running:!0,paused:!1,duration:t,remaining:t,endsAt:Date.now()+t*1e3},Z.request(),Se=setInterval(W.tick,250),Me()},pause:()=>{!P.running||P.paused||(P.remaining=Math.max(0,Math.ceil((P.endsAt-Date.now())/1e3)),P.paused=!0,Me())},resume:()=>{!P.running||!P.paused||(P.paused=!1,P.endsAt=Date.now()+P.remaining*1e3,Me())},toggle:()=>{P.paused?W.resume():W.pause()},stop:()=>{Se&&(clearInterval(Se),Se=null);let e=P.running;P=Ft(),Z.release(),e&&Me()},cancel:()=>W.stop(),tick:()=>{if(!P.running||P.paused)return;let e=Math.max(0,Math.ceil((P.endsAt-Date.now())/1e3));e!==P.remaining&&(P.remaining=e,Me()),e<=0&&W.finish()},finish:()=>{Se&&(clearInterval(Se),Se=null),P={...P,running:!1,paused:!1,remaining:0,endsAt:0},Z.release(),_a([220,90,220]),Me()},format:e=>{let t=Math.max(0,Math.floor(e||0)),a=Math.floor(t/60),s=t%60;return`${String(a).padStart(2,"0")}:${String(s).padStart(2,"0")}`},isActive:()=>P.running}});var je,Be,ma,ba,ga,_t,qe,xe,Wt,zt,mt,Xa,ha,fa,va,ya,bt,Za,Ut,Vt,gt,es,ht=H(()=>{(function(e){e.Unimplemented="UNIMPLEMENTED",e.Unavailable="UNAVAILABLE"})(je||(je={}));Be=class extends Error{constructor(t,a,s){super(t),this.message=t,this.code=a,this.data=s}},ma=e=>{var t,a;return e?.androidBridge?"android":!((a=(t=e?.webkit)===null||t===void 0?void 0:t.messageHandlers)===null||a===void 0)&&a.bridge?"ios":"web"},ba=e=>{let t=e.CapacitorCustomPlatform||null,a=e.Capacitor||{},s=a.Plugins=a.Plugins||{},n=()=>t!==null?t.name:ma(e),o=()=>n()!=="web",i=p=>{let b=l.get(p);return!!(b?.platforms.has(n())||c(p))},c=p=>{var b;return(b=a.PluginHeaders)===null||b===void 0?void 0:b.find(w=>w.name===p)},d=p=>e.console.error(p),l=new Map,u=(p,b={})=>{let w=l.get(p);if(w)return console.warn(`Capacitor plugin "${p}" already registered. Cannot register plugins twice.`),w.proxy;let m=n(),S=c(p),I,z=async()=>(!I&&m in b?I=typeof b[m]=="function"?I=await b[m]():I=b[m]:t!==null&&!I&&"web"in b&&(I=typeof b.web=="function"?I=await b.web():I=b.web),I),C=(N,$)=>{var L,f;if(S){let M=S?.methods.find(j=>$===j.name);if(M)return M.rtype==="promise"?j=>a.nativePromise(p,$.toString(),j):(j,se)=>a.nativeCallback(p,$.toString(),j,se);if(N)return(L=N[$])===null||L===void 0?void 0:L.bind(N)}else{if(N)return(f=N[$])===null||f===void 0?void 0:f.bind(N);throw new Be(`"${p}" plugin is not implemented on ${m}`,je.Unimplemented)}},O=N=>{let $,L=(...f)=>{let M=z().then(j=>{let se=C(j,N);if(se){let ze=se(...f);return $=ze?.remove,ze}else throw new Be(`"${p}.${N}()" is not implemented on ${m}`,je.Unimplemented)});return N==="addListener"&&(M.remove=async()=>$()),M};return L.toString=()=>`${N.toString()}() { [capacitor code] }`,Object.defineProperty(L,"name",{value:N,writable:!1,configurable:!1}),L},q=O("addListener"),K=O("removeListener"),ae=(N,$)=>{let L=q({eventName:N},$),f=async()=>{let j=await L;K({eventName:N,callbackId:j},$)},M=new Promise(j=>L.then(()=>j({remove:f})));return M.remove=async()=>{console.warn("Using addListener() without 'await' is deprecated."),await f()},M},J=new Proxy({},{get(N,$){switch($){case"$$typeof":return;case"toJSON":return()=>({});case"addListener":return S?ae:q;case"removeListener":return K;default:return O($)}}});return s[p]=J,l.set(p,{name:p,proxy:J,platforms:new Set([...Object.keys(b),...S?[m]:[]])}),J};return a.convertFileSrc||(a.convertFileSrc=p=>p),a.getPlatform=n,a.handleError=d,a.isNativePlatform=o,a.isPluginAvailable=i,a.registerPlugin=u,a.Exception=Be,a.DEBUG=!!a.DEBUG,a.isLoggingEnabled=!!a.isLoggingEnabled,a},ga=e=>e.Capacitor=ba(e),_t=ga(typeof globalThis<"u"?globalThis:typeof self<"u"?self:typeof window<"u"?window:typeof global<"u"?global:{}),qe=_t.registerPlugin,xe=class{constructor(){this.listeners={},this.retainedEventArguments={},this.windowListeners={}}addListener(t,a){let s=!1;this.listeners[t]||(this.listeners[t]=[],s=!0),this.listeners[t].push(a);let o=this.windowListeners[t];o&&!o.registered&&this.addWindowListener(o),s&&this.sendRetainedArgumentsForEvent(t);let i=async()=>this.removeListener(t,a);return Promise.resolve({remove:i})}async removeAllListeners(){this.listeners={};for(let t in this.windowListeners)this.removeWindowListener(this.windowListeners[t]);this.windowListeners={}}notifyListeners(t,a,s){let n=this.listeners[t];if(!n){if(s){let o=this.retainedEventArguments[t];o||(o=[]),o.push(a),this.retainedEventArguments[t]=o}return}n.forEach(o=>o(a))}hasListeners(t){var a;return!!(!((a=this.listeners[t])===null||a===void 0)&&a.length)}registerWindowListener(t,a){this.windowListeners[a]={registered:!1,windowEventName:t,pluginEventName:a,handler:s=>{this.notifyListeners(a,s)}}}unimplemented(t="not implemented"){return new _t.Exception(t,je.Unimplemented)}unavailable(t="not available"){return new _t.Exception(t,je.Unavailable)}async removeListener(t,a){let s=this.listeners[t];if(!s)return;let n=s.indexOf(a);this.listeners[t].splice(n,1),this.listeners[t].length||this.removeWindowListener(this.windowListeners[t])}addWindowListener(t){window.addEventListener(t.windowEventName,t.handler),t.registered=!0}removeWindowListener(t){t&&(window.removeEventListener(t.windowEventName,t.handler),t.registered=!1)}sendRetainedArgumentsForEvent(t){let a=this.retainedEventArguments[t];a&&(delete this.retainedEventArguments[t],a.forEach(s=>{this.notifyListeners(t,s)}))}},Wt=e=>encodeURIComponent(e).replace(/%(2[346B]|5E|60|7C)/g,decodeURIComponent).replace(/[()]/g,escape),zt=e=>e.replace(/(%[\dA-F]{2})+/gi,decodeURIComponent),mt=class extends xe{async getCookies(){let t=document.cookie,a={};return t.split(";").forEach(s=>{if(s.length<=0)return;let[n,o]=s.replace(/=/,"CAP_COOKIE").split("CAP_COOKIE");n=zt(n).trim(),o=zt(o).trim(),a[n]=o}),a}async setCookie(t){try{let a=Wt(t.key),s=Wt(t.value),n=`; expires=${(t.expires||"").replace("expires=","")}`,o=(t.path||"/").replace("path=",""),i=t.url!=null&&t.url.length>0?`domain=${t.url}`:"";document.cookie=`${a}=${s||""}${n}; path=${o}; ${i};`}catch(a){return Promise.reject(a)}}async deleteCookie(t){try{document.cookie=`${t.key}=; Max-Age=0`}catch(a){return Promise.reject(a)}}async clearCookies(){try{let t=document.cookie.split(";")||[];for(let a of t)document.cookie=a.replace(/^ +/,"").replace(/=.*/,`=;expires=${new Date().toUTCString()};path=/`)}catch(t){return Promise.reject(t)}}async clearAllCookies(){try{await this.clearCookies()}catch(t){return Promise.reject(t)}}},Xa=qe("CapacitorCookies",{web:()=>new mt}),ha=async e=>new Promise((t,a)=>{let s=new FileReader;s.onload=()=>{let n=s.result;t(n.indexOf(",")>=0?n.split(",")[1]:n)},s.onerror=n=>a(n),s.readAsDataURL(e)}),fa=(e={})=>{let t=Object.keys(e);return Object.keys(e).map(n=>n.toLocaleLowerCase()).reduce((n,o,i)=>(n[o]=e[t[i]],n),{})},va=(e,t=!0)=>e?Object.entries(e).reduce((s,n)=>{let[o,i]=n,c,d;return Array.isArray(i)?(d="",i.forEach(l=>{c=t?encodeURIComponent(l):l,d+=`${o}=${c}&`}),d.slice(0,-1)):(c=t?encodeURIComponent(i):i,d=`${o}=${c}`),`${s}&${d}`},"").substr(1):null,ya=(e,t={})=>{let a=Object.assign({method:e.method||"GET",headers:e.headers},t),n=fa(e.headers)["content-type"]||"";if(typeof e.data=="string")a.body=e.data;else if(n.includes("application/x-www-form-urlencoded")){let o=new URLSearchParams;for(let[i,c]of Object.entries(e.data||{}))o.set(i,c);a.body=o.toString()}else if(n.includes("multipart/form-data")||e.data instanceof FormData){let o=new FormData;if(e.data instanceof FormData)e.data.forEach((c,d)=>{o.append(d,c)});else for(let c of Object.keys(e.data))o.append(c,e.data[c]);a.body=o;let i=new Headers(a.headers);i.delete("content-type"),a.headers=i}else(n.includes("application/json")||typeof e.data=="object")&&(a.body=JSON.stringify(e.data));return a},bt=class extends xe{async request(t){let a=ya(t,t.webFetchExtra),s=va(t.params,t.shouldEncodeUrlParams),n=s?`${t.url}?${s}`:t.url,o=await fetch(n,a),i=o.headers.get("content-type")||"",{responseType:c="text"}=o.ok?t:{};i.includes("application/json")&&(c="json");let d,l;switch(c){case"arraybuffer":case"blob":l=await o.blob(),d=await ha(l);break;case"json":d=await o.json();break;default:d=await o.text()}let u={};return o.headers.forEach((p,b)=>{u[b]=p}),{data:d,headers:u,status:o.status,url:o.url}}async get(t){return this.request(Object.assign(Object.assign({},t),{method:"GET"}))}async post(t){return this.request(Object.assign(Object.assign({},t),{method:"POST"}))}async put(t){return this.request(Object.assign(Object.assign({},t),{method:"PUT"}))}async patch(t){return this.request(Object.assign(Object.assign({},t),{method:"PATCH"}))}async delete(t){return this.request(Object.assign(Object.assign({},t),{method:"DELETE"}))}},Za=qe("CapacitorHttp",{web:()=>new bt});(function(e){e.Dark="DARK",e.Light="LIGHT",e.Default="DEFAULT"})(Ut||(Ut={}));(function(e){e.StatusBar="StatusBar",e.NavigationBar="NavigationBar"})(Vt||(Vt={}));gt=class extends xe{async setStyle(){this.unavailable("not available for web")}async setAnimation(){this.unavailable("not available for web")}async show(){this.unavailable("not available for web")}async hide(){this.unavailable("not available for web")}},es=qe("SystemBars",{web:()=>new gt})});var Fe,ft=H(()=>{Fe=class extends Error{constructor(t,a){super(a),this.code=t,this.name="LocalLLMException"}}});var Kt={};X(Kt,{LocalLLMWeb:()=>vt});var vt,Jt=H(()=>{ht();ft();vt=class extends xe{webUnsupported(){throw new Fe("LOCAL_LLM_WEB_NOT_SUPPORTED","Not available on the web")}systemAvailability(){return this.webUnsupported()}download(){return this.webUnsupported()}prompt(){return this.webUnsupported()}endSession(){return this.webUnsupported()}generateImage(){return this.webUnsupported()}warmup(){return this.webUnsupported()}}});var Gt={};X(Gt,{LocalLLM:()=>wa,LocalLLMException:()=>Fe});var wa,Qt=H(()=>{ht();ft();wa=qe("LocalLLM",{web:()=>Promise.resolve().then(()=>(Jt(),Kt)).then(e=>new e.LocalLLMWeb)})});var me={};X(me,{ai:()=>ke});var Sa,xa,yt,xt,kt,He,G,Xe,wt,ka,St,Ze,Ea,ke,be=H(()=>{oe();Pe();Sa=45e3,xa=6e3,yt="available",xt=null,kt=!1,He=null,G="unknown",Xe=!1,wt=async()=>kt?{native:xt}:(He||(He=Promise.resolve().then(()=>(Qt(),Gt)).then(e=>({native:e.LocalLLM||null})).catch(()=>({native:null}))),He),ka=()=>{try{return typeof document>"u"||document.visibilityState!=="hidden"}catch{return!0}},St=(e,t)=>new Promise((a,s)=>{let n=setTimeout(()=>s(new Error("La IA tard\xF3 demasiado")),t);e.then(o=>{clearTimeout(n),a(o)},o=>{clearTimeout(n),s(o)})}),Ze=e=>{try{Promise.resolve().then(()=>(U(),te)).then(({getState:t,setState:a})=>a({...t(),...e})).catch(()=>{})}catch{}},Ea=e=>{let a=String(e||"").trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim(),s=a.indexOf("{"),n=a.lastIndexOf("}");if(s===-1||n===-1||n<s)throw new Error("Respuesta sin JSON");return JSON.parse(a.slice(s,n+1))},ke={_setPlugin:e=>{xt=e,kt=!0,He=null},_reset:()=>{xt=null,kt=!1,He=null,G="unknown",Xe=!1},init:async()=>{try{let{native:e}=await wt();if(!e||typeof e.systemAvailability!="function")return G="unsupported",Ze({aiSupported:!1,aiStatus:G}),G;let t=await St(e.systemAvailability(),1e4);G=String(t?.status||"unavailable"),Ze({aiSupported:G===yt,aiStatus:G}),typeof e.addListener=="function"&&!Xe&&(Xe=!0,e.addListener("systemAvailabilityChange",a=>{G=String(a?.status||"unavailable"),Ze({aiSupported:G===yt,aiStatus:G})}).catch(()=>{Xe=!1}))}catch{G="unavailable",Ze({aiSupported:!1,aiStatus:G})}return G},status:()=>G,isAIAvailable:()=>G===yt,download:async()=>{try{let{native:e}=await wt();return!e||typeof e.download!="function"?!1:(await St(e.download(),12e4),!0)}catch{return!1}},ask:async(e,t=128,a={})=>{if(!ka())throw new Error("IA solo disponible en primer plano");if(!ke.isAIAvailable())throw new Error("IA no disponible en este dispositivo");let{native:s}=await wt();if(!s||typeof s.prompt!="function")throw new Error("IA no disponible en este dispositivo");let n=Math.max(1,Math.min(256,parseInt(t,10)||128)),o=Number.isFinite(a?.timeoutMs)&&a.timeoutMs>0?a.timeoutMs:Sa,i=await St(s.prompt({prompt:String(e||""),instructions:rt,options:{maximumOutputTokens:n,temperature:.3}}),o),c=String(i?.text??"");if(!c.trim())throw new Error("Respuesta vac\xEDa del modelo");return c},suggestLoad:async({exerciseName:e,history:t=[],targetReps:a=8,targetRir:s=2})=>{try{if(!Array.isArray(t)||t.length===0)return{ok:!1,value:null,error:"Sin historial para sugerir"};let n=t.slice(0,6).map(c=>`${c.reps}rep x ${c.load}kg RIR ${c.rir??"-"}`).join(" | "),o=await ke.ask(`## TAREA: numero
+Ejercicio: ${e}
+Historial reciente: ${n}
+Siguiente serie: ${a} reps, RIR ${s}. Devuelve SOLO la carga sugerida en kg.`,16),i=parseFloat(o.replace(",",".").replace(/[^0-9.-]/g,""));if(!Number.isFinite(i)||i<=0||i>1e3)throw new Error("Carga fuera de rango");return{ok:!0,value:Math.round(i*2)/2,error:null}}catch(n){return{ok:!1,value:null,error:n.message}}},canonicalize:async e=>{try{let t=String(e||"").trim();if(!t)return{ok:!1,value:null,error:"Nombre vac\xEDo"};let a=Object.entries(ye).map(([o,i])=>`${o}:${i.name}`).join(", "),n=(await ke.ask(`## TAREA: id
+Nombre del usuario: ${t}
+Lista: ${a}
+Devuelve SOLO el exercise_id.`,16,{timeoutMs:xa})).trim().split(/[\s,.;]+/)[0];if(!n||n==="sin_coincidencia"||!ye[n])throw new Error("Sin coincidencia en el cat\xE1logo");return{ok:!0,value:n,error:null}}catch(t){return{ok:!1,value:null,error:t.message}}},recommend:async({exerciseId:e,name:t,goal:a="",metrics:s=""})=>{try{let o=(await ke.ask(`## TAREA: texto
+Ejercicio: ${t} (${e})
+Objetivo: ${a||"fuerza"}
+M\xE9tricas: ${s||"sin datos"}
+Devuelve 1 frase de consejo para la pr\xF3xima serie.`,64)).replace(/\s+/g," ").trim().slice(0,240);if(!o)throw new Error("Respuesta vac\xEDa");return{ok:!0,value:o,error:null}}catch(n){return{ok:!1,value:null,error:n.message}}},insight:async(e={})=>{try{let t=JSON.stringify(e).slice(0,600),s=(await ke.ask(`## TAREA: texto
+M\xE9tricas: ${t}
+Resume la semana en 1 p\xE1rrafo corto (m\xE1x. 40 palabras) para el atleta.`,96)).replace(/\s+/g," ").trim().slice(0,500);if(!s)throw new Error("Respuesta vac\xEDa");return{ok:!0,value:s,error:null}}catch(t){return{ok:!1,value:null,error:t.message}}},generateSession:async({goal:e="fuerza",sessionIndex:t=1,avoid:a=[]}={})=>{try{let s=Object.entries(ye).map(([i,c])=>`${i}:${c.name}:${c.pattern}`).join(", "),n=await ke.ask(`## TAREA: sesion
+Objetivo: ${e}
+Sesi\xF3n n\xFAmero: ${t}
+Evitar ya usados: ${a.join(", ")||"ninguno"}
+Cat\xE1logo: ${s}
+Devuelve SOLO el JSON de la sesi\xF3n.`,256),o=Ea(n);if(!o||!Array.isArray(o.exercises)||o.exercises.length===0)throw new Error("JSON de sesi\xF3n sin ejercicios");return{ok:!0,value:o,error:null}}catch(s){return{ok:!1,value:null,error:s.message}}}}});var ce={};X(ce,{seasons:()=>Ae});var Ae,le=H(()=>{re();Ie();Le();Ae={active:e=>Object.values(e.seasons||{}).find(t=>!t.end_date)||null,list:e=>Object.values(e.seasons||{}).sort((t,a)=>a.start_date.localeCompare(t.start_date)),normalizeActiveSeasons:e=>k.sanitizeSeasons(e),prepareCreate:(e,t)=>{let a=k.date(t.start_date);if(!a)throw new Error("La fecha de inicio es obligatoria y v\xE1lida");let s=Ae.active(e),n=r.uuid(),o=k.sanitizeSeasons({[n]:{...t,season_id:n,start_date:a,end_date:null,created_at:r.isoNow(),modified_at:r.isoNow()}})[n];if(!o)throw new Error("Temporada inv\xE1lida");let i=null;if(s){let c=new Date(`${a}T12:00:00`);if(c.setDate(c.getDate()-1),i=`${c.getFullYear()}-${String(c.getMonth()+1).padStart(2,"0")}-${String(c.getDate()).padStart(2,"0")}`,i<s.start_date)throw new Error("La nueva temporada debe comenzar despu\xE9s de la activa")}return{season:o,activeSeason:s,proposedCloseDate:i,requiresConfirmation:!!s}},applyCreate:(e,t)=>{if(!t?.season)throw new Error("Creaci\xF3n de temporada inv\xE1lida");if(e.seasons=e.seasons||{},t.activeSeason){let a=e.seasons[t.activeSeason.season_id];if(!a||a.end_date||t.proposedCloseDate<a.start_date)throw new Error("La temporada activa cambi\xF3; revisa la creaci\xF3n");a.end_date=t.proposedCloseDate,a.modified_at=r.isoNow()}return e.seasons[t.season.season_id]=t.season,e.seasons=Ae.normalizeActiveSeasons(e.seasons),t.season},create:(e,t)=>{let a=Ae.prepareCreate(e,t);if(a.requiresConfirmation)throw new Error("Confirma el cierre de la temporada activa antes de crear otra");return Ae.applyCreate(e,a)},close:(e,t,a)=>{let s=e.seasons?.[t],n=k.date(a);if(!s||!n||n<s.start_date)throw new Error("Fecha de cierre inv\xE1lida");return s.end_date=n,s.modified_at=r.isoNow(),s},update:(e,t,a)=>{let s=e.seasons?.[t];if(!s)throw new Error("Temporada no encontrada");let n=k.sanitizeSeasons({[t]:{...s,...a,season_id:t,modified_at:r.isoNow()}})[t];if(!n)throw new Error("Temporada inv\xE1lida");if(!n.end_date&&Object.values(e.seasons||{}).some(o=>o.season_id!==t&&!o.end_date))throw new Error("Ya existe una temporada activa");return e.seasons[t]=n,n},remove:(e,t)=>{e.seasons&&delete e.seasons[t]},summary:(e,t)=>{let a=e.seasons?.[t];if(!a)return null;let s=y.periodBounds(`season:${t}`,e.seasons);return{season:a,summary:y.summarize(e,null,s),exercises:a.priority_exercise_keys.map(n=>{let o=y.summarize(e,n,s),i=Ae.list(e).find(d=>d.end_date&&d.end_date<a.start_date&&d.priority_exercise_keys.includes(n)),c=i?y.summarize(e,n,y.periodBounds(`season:${i.season_id}`,e.seasons)):null;return{exercise_key:n,metrics:o,previous:c?{season_id:i.season_id,first_e1rm:c.first_e1rm,last_e1rm:c.last_e1rm,best_e1rm:c.best_e1rm,best_date:c.best_date,change:c.change,change_percent:c.change_percent,tonnage:c.tonnage,reps:c.reps,hard_sets:c.hard_sets,completed_sessions:c.completed_sessions,planned_sessions:c.planned_sessions,adherence:c.adherence}:null}})}}}});var Q={};X(Q,{actions:()=>B});var ge,et,B,Y=H(()=>{oe();re();Ie();Re();Le();ut();Et();U();Ye();ge=null,et=async(e,t)=>{let{ui:a}=await Promise.resolve().then(()=>(g(),h));if(a.toast(t),e){try{e.focus({preventScroll:!0})}catch{e.focus()}try{e.select()}catch{}}},B={goBack:async()=>{let e=x();if(e.setModal){B.closeSetModal();return}if(e.modal==="confirm"){let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.resolveConfirm(!1);return}if(e.modal){B.closeModal();return}switch(e.view){case"exercise":await B.openSession(e.activeSessionId);break;case"session":await B.openWeek(e.activeWeekId);break;case"week":case"history":case"analytics":case"exercise_history":await B.goHome();break;case"planes":await B.goHome();break;default:await B.goHome()}},startRestTimer:async e=>{W.start(e);let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.bindTimerBar(),t.toast(`\u23F1 Descanso ${W.format(Math.max(10,Math.min(600,e||90)))}`)},toggleRestTimer:async()=>W.toggle(),cancelRestTimer:async()=>W.stop(),submitForm:async(e,t)=>{try{if(e==="add_exercise")await v.addNewExerciseToSession(t.weekId,t.sessionId,t.name);else if(e==="edit_session")await v.editSession(t.weekId,t.sessionId,t);else if(e==="edit_exercise")await v.editExercise(t.weekId,t.sessionId,t.exerciseId,t);else if(e==="delete_exercise")await v.deleteExercise(t.weekId,t.sessionId,t.exerciseId);else if(e==="ai_routine"){await B.generateRoutineFromAI(t);return}let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.toast("\u2713 Guardado")}catch(a){let{ui:s}=await Promise.resolve().then(()=>(g(),h));try{let n=x();n.aiOutput&&n.aiOutput.loading&&(E({...n,aiOutput:{...n.aiOutput,loading:!1,text:"",error:a.message}}),s.render())}catch{}s.toast(`\u26A0\uFE0F ${a.message}`)}},editSession:async()=>{let e=x(),t=await v.getSession(e.activeWeekId,e.activeSessionId);if(!t)return;let{ui:a}=await Promise.resolve().then(()=>(g(),h));await a.openForm({formId:"edit_session",title:"Editar sesi\xF3n",submitLabel:"Guardar",fields:[{name:"weekId",type:"text",value:e.activeWeekId,hidden:!0},{name:"sessionId",type:"text",value:e.activeSessionId,hidden:!0},{name:"title",label:"T\xEDtulo",type:"text",required:!0,maxLength:100,value:t.title||""},{name:"goal_summary",label:"Objetivo",type:"text",maxLength:500,value:t.goal_summary||""},{name:"scheduled_date",label:"Fecha programada",type:"date",value:t.scheduled_date||""},{name:"estimated_duration_min",label:"Duraci\xF3n (min)",type:"number",min:1,max:600,value:String(t.estimated_duration_min||45)}]})},editExercise:async()=>{let e=x(),t=await v.getExercise(e.activeWeekId,e.activeSessionId,e.activeExerciseId);if(!t)return;let{ui:a}=await Promise.resolve().then(()=>(g(),h));await a.openForm({formId:"edit_exercise",title:"Editar ejercicio",submitLabel:"Guardar",fields:[{name:"weekId",type:"text",value:e.activeWeekId,hidden:!0},{name:"sessionId",type:"text",value:e.activeSessionId,hidden:!0},{name:"exerciseId",type:"text",value:e.activeExerciseId,hidden:!0},{name:"name",label:"Nombre",type:"text",required:!0,maxLength:100,value:t.name||""},{name:"recommendations",label:"Recomendaciones",type:"textarea",maxLength:500,value:t.recommendations||""}]})},deleteExercise:async()=>{let e=x(),{ui:t}=await Promise.resolve().then(()=>(g(),h)),a=await v.getExercise(e.activeWeekId,e.activeSessionId,e.activeExerciseId);!a||!await t.confirm({title:"Eliminar ejercicio",message:`\xBFEliminar "${a.name}" de esta sesi\xF3n?
+Sus series registradas tambi\xE9n se borrar\xE1n.`,confirmText:"Eliminar",danger:!0})||(await v.deleteExercise(e.activeWeekId,e.activeSessionId,e.activeExerciseId),await B.openSession(e.activeSessionId),t.toast("\u2713 Ejercicio eliminado"))},useLastValidSet:async()=>{let e=x(),t=e.activeWeekId,a=e.activeSessionId,s=e.activeExerciseId,n=await v.getExercise(t,a,s);if(!n)return;let{analytics:o}=await Promise.resolve().then(()=>(Le(),Bt)),i=o.exerciseKey(n),d=o.getExerciseHistory(i).filter(b=>b.reps>0&&b.load>0)[0];if(!d){let{ui:b}=await Promise.resolve().then(()=>(g(),h));b.toast("\u26A0\uFE0F Sin sets v\xE1lidos en el historial");return}let l=n.execution.sets.findIndex(b=>b.reps===null||b.reps===""||b.reps===void 0),u=l===-1?n.execution.sets.length:l;await v.updateSet(t,a,s,u,{reps:d.reps,load:d.load});let{ui:p}=await Promise.resolve().then(()=>(g(),h));document.getElementById(`reps_${u}`)?p.patchSetRow(u,{reps:d.reps,load:d.load,isDone:!0}):await p.render(),p.toast(`\u2713 Set ${u+1}: ${d.reps} \xD7 ${d.load} kg`)},restoreBackup:async e=>{let{ui:t}=await Promise.resolve().then(()=>(g(),h));await t.confirm({title:"Restaurar backup",message:`\xBFRestaurar el backup del ${r.formatDate(e)}?
+Se reemplazar\xE1n los datos actuales.`,confirmText:"Restaurar",danger:!0})&&await R.restore(e,B,t.toast)},confirmImportPreview:async()=>{if(!ge)return;let e=ge,t=x().importPreview;E({...x(),modal:null,importPreview:null});try{await v.createWeekFromImport(e,B),ge=null}catch(a){console.error("Error importando la semana:",a),ge=e;let s=x();s.modal||E({...s,modal:"import_preview",importPreview:t});let{ui:n}=await Promise.resolve().then(()=>(g(),h));n.toast(`\u26A0\uFE0F No se pudo importar: ${a.message}`),await n.render()}},aiDownload:async()=>{let{ai:e}=await Promise.resolve().then(()=>(be(),me)),{ui:t}=await Promise.resolve().then(()=>(g(),h));t.toast("\u2B07 Descargando modelo de IA\u2026"),await e.download()?(await e.init(),t.render(),t.toast("\u2713 IA local lista")):t.toast("\u26A0\uFE0F No se pudo descargar la IA")},aiSuggestLoad:async()=>{let e=x(),{ai:t}=await Promise.resolve().then(()=>(be(),me)),{ui:a}=await Promise.resolve().then(()=>(g(),h));if(!e.setModal)return;let{wId:s,sId:n,exId:o,setIndex:i}=e.setModal,c=await v.getExercise(s,n,o);if(!c)return;let d=y.getExerciseHistory(y.exerciseKey(c)).slice(0,6).map(m=>({reps:m.reps,load:m.load,rir:m.rir})),l=v.getResolvedPlan(c),u=l[i]||l[l.length-1]||{reps:8},b=await t.suggestLoad({exerciseName:c.name,history:d,targetReps:u.reps||8,targetRir:2}),w=document.getElementById("modal_load");if(!b.ok){w&&w.focus(),a.toast(`\u26A0\uFE0F ${b.error}`);return}w&&(w.value=String(b.value),w.focus()),a.toast(`\u2728 Sugerido: ${b.value} kg`)},aiRecommend:async()=>{let e=x(),{ai:t}=await Promise.resolve().then(()=>(be(),me)),{ui:a}=await Promise.resolve().then(()=>(g(),h)),s=await v.getExercise(e.activeWeekId,e.activeSessionId,e.activeExerciseId);if(s){E({...e,modal:"ai_output",aiOutput:{title:"\u2728 Recomendaci\xF3n",loading:!0,text:"",applyAction:"aiApplyRecommend"}}),a.render();try{let n=y.exerciseKey(s),i=y.getExerciseHistory(n).slice(0,6).map(l=>`${l.reps}rep x ${l.load}kg RIR ${l.rir??"-"}`).join(" | "),c=await t.recommend({exerciseId:n,name:s.name,goal:e.seasonObjective||"fuerza",metrics:i||"sin datos"}),d=x();c.ok?E({...d,aiOutput:{title:"\u2728 Recomendaci\xF3n",loading:!1,text:c.value,applyAction:"aiApplyRecommend"}}):E({...d,aiOutput:{title:"\u2728 Recomendaci\xF3n",loading:!1,text:"",error:c.error}})}catch(n){console.error("Recomendaci\xF3n IA fall\xF3:",n),E({...x(),aiOutput:{title:"\u2728 Recomendaci\xF3n",loading:!1,text:"",error:n.message}})}a.render()}},aiApplyRecommend:async()=>{let e=x(),t=e.aiOutput?.text||"";if(!t)return;await v.updateExerciseRecommendations(e.activeWeekId,e.activeSessionId,e.activeExerciseId,t),E({...e,modal:null,aiOutput:null});let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.render(),a.toast("\u2713 Recomendaci\xF3n guardada")},aiInsight:async()=>{let e=x(),{ai:t}=await Promise.resolve().then(()=>(be(),me)),{ui:a}=await Promise.resolve().then(()=>(g(),h)),s=(await Promise.resolve().then(()=>(U(),te))).getDb(),n=y.periodBounds("last_30_days",s.seasons),o=y.summarize(s,null,n),i={tonelaje_kg:o.tonnage,series_registradas:o.registered_sets,series_duras:o.hard_sets,sesiones_completadas:o.completed_sessions,sesiones_previstas:o.planned_sessions,adhesion_pct:o.adherence,e1rm_referencia:o.reference_e1rm,variacion_pct:o.change_percent};E({...e,modal:"ai_output",aiOutput:{title:"\u2728 Insight (\xFAltimos 30 d\xEDas)",loading:!0,text:""}}),a.render();try{let c=await t.insight(i),d=x();c.ok?E({...d,aiOutput:{title:"\u2728 Insight (\xFAltimos 30 d\xEDas)",loading:!1,text:c.value}}):E({...d,aiOutput:{title:"\u2728 Insight (\xFAltimos 30 d\xEDas)",loading:!1,text:"",error:c.error}})}catch(c){console.error("Insight IA fall\xF3:",c),E({...x(),aiOutput:{title:"\u2728 Insight (\xFAltimos 30 d\xEDas)",loading:!1,text:"",error:c.message}})}a.render()},aiGenerateRoutine:async()=>{let{ui:e}=await Promise.resolve().then(()=>(g(),h));await e.openForm({formId:"ai_routine",title:"Generar rutina con IA local",submitLabel:"Generar",fields:[{name:"goal",label:"Objetivo (ej: fuerza, hipertrofia)",type:"text",required:!0,maxLength:60,value:"fuerza"},{name:"sessionCount",label:"Sesiones (1-6)",type:"number",required:!0,min:1,max:6,value:"3"}]})},generateRoutineFromAI:async e=>{let{ai:t}=await Promise.resolve().then(()=>(be(),me)),{validate:a}=await Promise.resolve().then(()=>(Ie(),Tt)),{ui:s}=await Promise.resolve().then(()=>(g(),h)),{getDb:n}=await Promise.resolve().then(()=>(U(),te)),o=String(e.goal||"fuerza"),i=Math.max(1,Math.min(6,parseInt(e.sessionCount,10)||3));E({...x(),modal:"ai_output",aiOutput:{title:"\u2728 Generando rutina",loading:!0,text:""}}),s.render();let c=[],d=[],l=0;for(let C=1;C<=i;C++){let O=await t.generateSession({goal:o,sessionIndex:C,avoid:[...d]});if(!O.ok||!O.value){l+=1;continue}let q=O.value,K=`ia_dia_${C}_${r.uuid().slice(-6)}`,ae=(q.exercises||[]).slice(0,6).map((J,N)=>{let $=String(J.exercise_id||"").trim();$&&d.push($);let L=Math.max(1,Math.min(10,parseInt(J.planned_sets,10)||3)),f=Math.max(1,Math.min(30,parseInt(J.planned_reps,10)||8)),M=Math.max(0,Math.min(1e3,parseFloat(J.planned_load)||0));return{exercise_id:$||`ia_ej_${N}`,name:String(J.name||"").slice(0,100)||`Ejercicio ${N+1}`,machine_name:"IA local",equipment_csv_name:"",recommendations:"",baseline:{planned_sets:L,planned_reps:f,planned_load:M},override:null,execution:{sets:[]},completion:{status:"pending",completed_at:null},notes:"",modified_at:r.isoNow()}});c.push({session_id:K,title:String(q.title||`D\xEDa ${C}`).slice(0,100),goal_summary:o,estimated_duration_min:45,session_completion:{status:"pending",started_at:null,completed_at:null},scheduled_date:null,session_notes:"",exercises:ae,modified_at:r.isoNow()})}let u=x();if(c.length===0){E({...u,aiOutput:{title:"\u2728 Generando rutina",loading:!1,text:"",error:l>0?"La IA local no pudo generar una rutina v\xE1lida":"Sin salida de la IA"}}),s.render();return}let p=n(),b=Object.keys(p.weeks||{}).length+1,w={week:{week_id:r.uuid(),week_number:b,source:"IA local",notes:`Generada con Gemini Nano \xB7 objetivo: ${o}`,modified_at:r.isoNow()},sessions:c,generated_at:r.isoNow(),schema_version:1},m;try{m=a.json(JSON.stringify(w))}catch(C){E({...u,aiOutput:{title:"\u2728 Generando rutina",loading:!1,text:"",error:`JSON rechazado: ${C.message}`}}),s.render();return}ge=m;let S=[];l>0&&S.push(`${l} sesi\xF3n(es) no generadas por la IA; se importan solo las v\xE1lidas.`);let I=m.sessions.reduce((C,O)=>C+(O.exercises?.length||0),0),z=m.sessions.reduce((C,O)=>C+(O.exercises||[]).reduce((q,K)=>q+(K.execution?.sets?.length||0),0),0);E({...u,modal:"import_preview",aiOutput:null,importPreview:{weekNumber:m.week.week_number,source:"IA local",sessions:m.sessions.length,exercises:I,sets:z,sessionTitles:m.sessions.map(C=>C.title),warnings:S}}),s.render()},goHome:async()=>{let e=x();E({...e,view:"home",activeWeekId:null,activeSessionId:null,activeExerciseId:null}),await Z.release();let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},openWeek:async e=>{let t=x();E({...t,activeWeekId:e,view:"week"});let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.render()},openSession:async e=>{let t=x();E({...t,activeSessionId:e,view:"session"}),await v.startSession(t.activeWeekId,e);let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.render()},openExercise:async e=>{let t=x();E({...t,activeExerciseId:e,view:"exercise"});let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.render()},openPlanes:async()=>{let e=x();E({...e,activeWeekId:null,view:"planes",planesPage:0,planesQuery:""});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},openAnalytics:async()=>{let e=x();E({...e,view:"analytics",analyticsObsPage:0});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},selectAnalyticsPeriod:async e=>{let t=x();E({...t,analyticsPeriod:e,analyticsObsPage:0});let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.render()},selectAnalyticsVariant:async e=>{let t=x();E({...t,analyticsExerciseKey:e||null,analyticsObsPage:0});let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.render()},loadMorePlanes:async()=>{let e=x();E({...e,planesPage:(e.planesPage||0)+1});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},loadMoreHistory:async()=>{let e=x();E({...e,historyPage:(e.historyPage||0)+1});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},loadMoreObservations:async()=>{let e=x();E({...e,analyticsObsPage:(e.analyticsObsPage||0)+1});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},loadMoreRecords:async()=>{let e=x();E({...e,recordsPage:(e.recordsPage||0)+1});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},updateScheduledDate:async e=>{let t=x();try{await v.updateScheduledDate(t.activeWeekId,t.activeSessionId,e);let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.toast("\u2713 Fecha programada actualizada")}catch(a){let{ui:s}=await Promise.resolve().then(()=>(g(),h));s.toast(`\u26A0\uFE0F ${a.message}`)}},createSeason:async()=>{let e=x();E({...e,modal:"season_form",seasonForm:null});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},submitSeasonForm:async()=>{let e=document.getElementById("season_name")?.value,t=document.getElementById("season_start")?.value,a=document.getElementById("season_objective")?.value,s=document.getElementById("season_notes")?.value,n=[...document.querySelectorAll('[name="season_priority"]:checked')].map(o=>o.value);try{let o=await v.prepareSeasonCreate({name:e,start_date:t,objective:a,notes:s,priority_exercise_keys:n});if(o.requiresConfirmation){let d=x();E({...d,seasonPrepared:o,modal:"season_confirm"});let{ui:l}=await Promise.resolve().then(()=>(g(),h));l.render();return}await v.applySeasonCreate(o);let i=x();E({...i,analyticsPeriod:"active_season",modal:null,seasonPrepared:null});let{ui:c}=await Promise.resolve().then(()=>(g(),h));c.toast("\u2713 Temporada creada y activada"),c.render()}catch(o){let{ui:i}=await Promise.resolve().then(()=>(g(),h));i.toast(`\u26A0\uFE0F ${o.message}`)}},confirmSeasonCreate:async()=>{let e=x();if(!e.seasonPrepared)return;await v.applySeasonCreate(e.seasonPrepared),E({...e,analyticsPeriod:"active_season",modal:null,seasonPrepared:null});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.toast("\u2713 Temporada creada y activada"),t.render()},closeActiveSeason:async()=>{let{getDb:e}=await Promise.resolve().then(()=>(U(),te)),{seasons:t}=await Promise.resolve().then(()=>(le(),ce)),a=t.active(e());if(!a)return;let{ui:s}=await Promise.resolve().then(()=>(g(),h));if(!await s.confirm({title:"Cerrar temporada",message:`\xBFCerrar "${a.name}"? Podr\xE1s seguir viendo su informe.`,confirmText:"Cerrar temporada"}))return;let o=new Date,i=`${o.getFullYear()}-${String(o.getMonth()+1).padStart(2,"0")}-${String(o.getDate()).padStart(2,"0")}`;await v.closeSeason(a.season_id,i);let c=x();E({...c,analyticsPeriod:`season:${a.season_id}`,analyticsSeasonId:a.season_id}),s.toast("\u2713 Temporada cerrada"),s.render()},manageSeasons:async()=>{let e=x();E({...e,modal:"season_manage"});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},openHelp:async()=>{let e=x();E({...e,modal:"help"});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},copyLLMPrompt:async()=>{let{LLM_PROMPT_TEMPLATE:e}=await Promise.resolve().then(()=>(oe(),Ve)),{ui:t}=await Promise.resolve().then(()=>(g(),h));try{if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(e),t.toast("\u2713 Prompt copiado al portapapeles");else{let a=document.createElement("textarea");a.value=e,a.style.position="fixed",a.style.opacity="0",document.body.appendChild(a),a.select(),document.execCommand("copy"),document.body.removeChild(a),t.toast("\u2713 Prompt copiado al portapapeles")}}catch{t.toast("\u26A0\uFE0F No se pudo acceder al portapapeles")}},openHistory:async()=>{let e=x();E({...e,view:"history",historyPage:0,historyQuery:""});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},openExerciseHistory:async e=>{let t=x();E({...t,historyExercise:e,view:"exercise_history",recordsPage:0});let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.render()},openImport:async()=>{let e=x();E({...e,modal:"import"});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},openBackups:async()=>{let e=x();E({...e,modal:"backups"});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},closeModal:async()=>{let e=x();ge=null,E({...e,modal:null,dialog:null,form:null,importPreview:null,conflictQueue:[],currentConflictIndex:0,pendingMergeData:null,pendingMergeSeasons:null,seasonPrepared:e.modal==="season_confirm"?e.seasonPrepared:null});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},discardImport:async()=>{let{ui:e}=await Promise.resolve().then(()=>(g(),h));await B.closeModal(),e.toast("\u26A0\uFE0F Importaci\xF3n descartada")},openSetModal:async(e,t,a,s)=>{let n=document.getElementById(`reps_${s}`),o=document.getElementById(`load_${s}`),i=n?n.value:void 0,c=o?o.value:void 0,l=(await v.getExercise(e,t,a))?.execution?.sets?.[s],u=l?.rir===null||l?.rir===void 0?null:l.rir,p=!!l?.rir_is_open_ended,b=x();E({...b,setModal:{wId:e,sId:t,exId:a,setIndex:s,currentReps:i,currentLoad:c},selectedRIR:u,selectedRIRIsOpenEnded:p});let{ui:w}=await Promise.resolve().then(()=>(g(),h));w.render()},closeSetModal:async()=>{let e=x();E({...e,setModal:null,selectedRIR:null,selectedRIRIsOpenEnded:!1});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.closeSetModalOverlay(),t.syncRenderKey()},selectRIR:async(e,t=!1,a=null)=>{document.querySelectorAll(".rir-btn").forEach(n=>n.classList.remove("selected")),a&&a.classList.add("selected");let s=x();E({...s,selectedRIR:e,selectedRIRIsOpenEnded:t})},saveSetWithoutRIR:async()=>{let e=x(),{wId:t,sId:a,exId:s,setIndex:n}=e.setModal,o=document.getElementById("modal_reps").value,i=document.getElementById("modal_load").value,c=document.getElementById("modal_notes").value;if(!o||!i){let{ui:l}=await Promise.resolve().then(()=>(g(),h));l.toast("\u26A0\uFE0F Completa reps y carga");return}await v.updateSet(t,a,s,n,{reps:parseFloat(o),load:parseFloat(i),rir:null,rir_is_open_ended:!1,notes:c}),E({...e,setModal:null,selectedRIR:null,selectedRIRIsOpenEnded:!1});let{ui:d}=await Promise.resolve().then(()=>(g(),h));d.closeSetModalOverlay(),d.patchSetRow(n,{reps:parseFloat(o),load:parseFloat(i),isDone:!0}),d.syncRenderKey(),d.toast("\u2713 Set guardado"),r.haptic(15),W.start(90),d.bindTimerBar()},saveSetWithRIR:async()=>{let e=x(),{wId:t,sId:a,exId:s,setIndex:n}=e.setModal,o=document.getElementById("modal_reps").value,i=document.getElementById("modal_load").value,c=document.getElementById("modal_notes").value,d=e.selectedRIR;if(!o||!i){let{ui:u}=await Promise.resolve().then(()=>(g(),h));u.toast("\u26A0\uFE0F Completa reps y carga");return}if(d==null){let{ui:u}=await Promise.resolve().then(()=>(g(),h));u.toast("\u26A0\uFE0F Selecciona RIR o usa \u201CGuardar sin RIR\u201D");return}await v.updateSet(t,a,s,n,{reps:parseFloat(o),load:parseFloat(i),rir:d,rir_is_open_ended:!!e.selectedRIRIsOpenEnded,notes:c}),E({...e,setModal:null,selectedRIR:null,selectedRIRIsOpenEnded:!1});let{ui:l}=await Promise.resolve().then(()=>(g(),h));l.closeSetModalOverlay(),l.patchSetRow(n,{reps:parseFloat(o),load:parseFloat(i),isDone:!0}),l.syncRenderKey(),l.toast("\u2713 Set guardado"),r.haptic(15),W.start(90),l.bindTimerBar()},pasteFromClipboard:async()=>{let e=document.getElementById("jsonInput"),t=async n=>{if(!e)return;e.value=n;let{ui:o}=await Promise.resolve().then(()=>(g(),h));o.toast("\u2713 Pegado \xB7 revisa y pulsa Importar")},a=()=>navigator.clipboard.readText(),s=new Promise((n,o)=>setTimeout(()=>o(new Error("timeout")),1500));try{let n=await Promise.race([a(),s]);if(!n||n.trim()===""){et(e,"\u26A0\uFE0F Portapapeles vac\xEDo \xB7 mant\xE9n pulsado el \xE1rea para pegar");return}await t(n)}catch(n){console.warn("Error al leer portapapeles:",n),et(e,"\u26A0\uFE0F Mant\xE9n pulsado el \xE1rea y elige Pegar")}},pasteBackupFromClipboard:async()=>{let e=document.getElementById("backupJsonInput"),t=async n=>{if(!e)return;e.value=n;let{ui:o}=await Promise.resolve().then(()=>(g(),h));o.toast("\u2713 Pegado \xB7 revisa y pulsa Importar / Restaurar")},a=()=>navigator.clipboard.readText(),s=new Promise((n,o)=>setTimeout(()=>o(new Error("timeout")),1500));try{let n=await Promise.race([a(),s]);if(!n||n.trim()===""){et(e,"\u26A0\uFE0F Portapapeles vac\xEDo \xB7 mant\xE9n pulsado el \xE1rea para pegar");return}await t(n)}catch(n){console.warn("Error al leer portapapeles:",n),et(e,"\u26A0\uFE0F Mant\xE9n pulsado el \xE1rea y elige Pegar")}},handleFileSelect:async e=>{let t=e.files[0];if(!t)return;if(t.size>5242880){let{ui:s}=await Promise.resolve().then(()=>(g(),h));s.toast(`\u26A0\uFE0F El archivo excede el tama\xF1o m\xE1ximo (${(t.size/1024/1024).toFixed(1)} MB)`);return}let a=new FileReader;return new Promise((s,n)=>{a.onload=async o=>{document.getElementById("jsonInput").value=o.target.result;let{ui:i}=await Promise.resolve().then(()=>(g(),h));i.toast("\u2713 Archivo cargado"),s()},a.onerror=async()=>{let{ui:o}=await Promise.resolve().then(()=>(g(),h));o.toast("\u26A0\uFE0F Error al leer archivo"),n()},a.readAsText(t)})},handleBackupFileSelect:async e=>{let t=e.files[0];if(!t)return;if(t.size>5242880*2){let{ui:s}=await Promise.resolve().then(()=>(g(),h));s.toast(`\u26A0\uFE0F El archivo de backup excede el tama\xF1o m\xE1ximo (${(t.size/1024/1024).toFixed(1)} MB)`);return}let a=new FileReader;return new Promise((s,n)=>{a.onload=async o=>{document.getElementById("backupJsonInput").value=o.target.result;let{ui:i}=await Promise.resolve().then(()=>(g(),h));i.toast("\u2713 Archivo cargado"),s()},a.onerror=async()=>{let{ui:o}=await Promise.resolve().then(()=>(g(),h));o.toast("\u26A0\uFE0F Error al leer archivo"),n()},a.readAsText(t)})},doImport:async()=>{try{let e=document.getElementById("jsonInput").value;if(!e||!e.trim()){let{ui:p}=await Promise.resolve().then(()=>(g(),h));p.toast("\u26A0\uFE0F Contenido vac\xEDo");return}let t=k.json(e);ge=t;let{getDb:a}=await Promise.resolve().then(()=>(U(),te)),n=!!a().weeks?.[t.week.week_id],o=t.sessions.length,i=t.sessions.reduce((p,b)=>p+(b.exercises?.length||0),0),c=t.sessions.reduce((p,b)=>p+(b.exercises||[]).reduce((w,m)=>w+(m.execution?.sets?.length||0),0),0),d=[];n&&d.push("Ya existe una semana con este ID; se fusionar\xE1 con la actual."),i===0&&d.push("La semana no contiene ejercicios.");let l=x();E({...l,modal:"import_preview",importPreview:{weekNumber:t.week.week_number,source:t.week.source||"Importado",sessions:o,exercises:i,sets:c,sessionTitles:t.sessions.map(p=>p.title||p.session_id),warnings:d}});let{ui:u}=await Promise.resolve().then(()=>(g(),h));u.render()}catch(e){console.error("Error durante importaci\xF3n:",e),ge=null;let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.toast(`\u26A0\uFE0F ${e.message}`)}},restoreFromBackupJSON:async e=>{let t=document.getElementById("backupJsonInput").value;if(!t||!t.trim()){let{ui:n}=await Promise.resolve().then(()=>(g(),h));n.toast("\u26A0\uFE0F Contenido vac\xEDo");return}let{ui:a}=await Promise.resolve().then(()=>(g(),h)),{setDb:s}=await Promise.resolve().then(()=>(U(),te));try{a.toast("\u23F3 Procesando..."),await new Promise(i=>setTimeout(i,0));let n=await k.backupJSON(t),o=n.skipped_weeks>0?`
 
-  // www/js/seasons.js
-  var seasons_exports = {};
-  __export(seasons_exports, {
-    seasons: () => seasons
-  });
-  var seasons;
-  var init_seasons = __esm({
-    "www/js/seasons.js"() {
-      init_utils();
-      init_validate();
-      init_analytics();
-      seasons = {
-        active: (db2) => Object.values(db2.seasons || {}).find((season) => !season.end_date) || null,
-        list: (db2) => Object.values(db2.seasons || {}).sort((a, b) => b.start_date.localeCompare(a.start_date)),
-        normalizeActiveSeasons: (rawSeasons) => validate.sanitizeSeasons(rawSeasons),
-        prepareCreate: (db2, input) => {
-          const start = validate.date(input.start_date);
-          if (!start) throw new Error("La fecha de inicio es obligatoria y v\xE1lida");
-          const current = seasons.active(db2);
-          const seasonId = utils.uuid();
-          const season = validate.sanitizeSeasons({ [seasonId]: { ...input, season_id: seasonId, start_date: start, end_date: null, created_at: utils.isoNow(), modified_at: utils.isoNow() } })[seasonId];
-          if (!season) throw new Error("Temporada inv\xE1lida");
-          let proposedCloseDate = null;
-          if (current) {
-            const closeDate = /* @__PURE__ */ new Date(`${start}T12:00:00`);
-            closeDate.setDate(closeDate.getDate() - 1);
-            proposedCloseDate = `${closeDate.getFullYear()}-${String(closeDate.getMonth() + 1).padStart(2, "0")}-${String(closeDate.getDate()).padStart(2, "0")}`;
-            if (proposedCloseDate < current.start_date) throw new Error("La nueva temporada debe comenzar despu\xE9s de la activa");
-          }
-          return { season, activeSeason: current, proposedCloseDate, requiresConfirmation: Boolean(current) };
-        },
-        applyCreate: (db2, prepared) => {
-          if (!prepared?.season) throw new Error("Creaci\xF3n de temporada inv\xE1lida");
-          db2.seasons = db2.seasons || {};
-          if (prepared.activeSeason) {
-            const active = db2.seasons[prepared.activeSeason.season_id];
-            if (!active || active.end_date || prepared.proposedCloseDate < active.start_date) throw new Error("La temporada activa cambi\xF3; revisa la creaci\xF3n");
-            active.end_date = prepared.proposedCloseDate;
-            active.modified_at = utils.isoNow();
-          }
-          db2.seasons[prepared.season.season_id] = prepared.season;
-          db2.seasons = seasons.normalizeActiveSeasons(db2.seasons);
-          return prepared.season;
-        },
-        create: (db2, input) => {
-          const prepared = seasons.prepareCreate(db2, input);
-          if (prepared.requiresConfirmation) throw new Error("Confirma el cierre de la temporada activa antes de crear otra");
-          return seasons.applyCreate(db2, prepared);
-        },
-        close: (db2, seasonId, endDate) => {
-          const season = db2.seasons?.[seasonId];
-          const end = validate.date(endDate);
-          if (!season || !end || end < season.start_date) throw new Error("Fecha de cierre inv\xE1lida");
-          season.end_date = end;
-          season.modified_at = utils.isoNow();
-          return season;
-        },
-        update: (db2, seasonId, input) => {
-          const season = db2.seasons?.[seasonId];
-          if (!season) throw new Error("Temporada no encontrada");
-          const candidate = validate.sanitizeSeasons({ [seasonId]: { ...season, ...input, season_id: seasonId, modified_at: utils.isoNow() } })[seasonId];
-          if (!candidate) throw new Error("Temporada inv\xE1lida");
-          if (!candidate.end_date && Object.values(db2.seasons || {}).some((item) => item.season_id !== seasonId && !item.end_date)) throw new Error("Ya existe una temporada activa");
-          db2.seasons[seasonId] = candidate;
-          return candidate;
-        },
-        remove: (db2, seasonId) => {
-          if (db2.seasons) delete db2.seasons[seasonId];
-        },
-        summary: (db2, seasonId) => {
-          const season = db2.seasons?.[seasonId];
-          if (!season) return null;
-          const bounds = analytics.periodBounds(`season:${seasonId}`, db2.seasons);
-          return {
-            season,
-            summary: analytics.summarize(db2, null, bounds),
-            exercises: season.priority_exercise_keys.map((key) => {
-              const current = analytics.summarize(db2, key, bounds);
-              const previous = seasons.list(db2).filter((item) => item.end_date && item.end_date < season.start_date && item.priority_exercise_keys.includes(key)).at(0);
-              const previousMetrics = previous ? analytics.summarize(db2, key, analytics.periodBounds(`season:${previous.season_id}`, db2.seasons)) : null;
-              return { exercise_key: key, metrics: current, previous: previousMetrics ? { season_id: previous.season_id, first_e1rm: previousMetrics.first_e1rm, last_e1rm: previousMetrics.last_e1rm, best_e1rm: previousMetrics.best_e1rm, best_date: previousMetrics.best_date, change: previousMetrics.change, change_percent: previousMetrics.change_percent, tonnage: previousMetrics.tonnage, reps: previousMetrics.reps, hard_sets: previousMetrics.hard_sets, completed_sessions: previousMetrics.completed_sessions, planned_sessions: previousMetrics.planned_sessions, adherence: previousMetrics.adherence } : null };
-            })
-          };
-        }
-      };
-    }
-  });
+\u26A0\uFE0F ${n.skipped_weeks} semana(s) del archivo eran inv\xE1lidas y se descartaron.`:"";if(e==="replace"){if(!await a.confirm({title:"\u26A0\uFE0F Sobrescribir todo",message:`Vas a reemplazar TODA la base de datos con este backup.
+Se perder\xE1n los datos actuales no guardados.`+o+`
 
-  // www/js/logic.js
-  async function getLogicDeps() {
-    if (!logicModule) {
-      const data = await Promise.resolve().then(() => (init_data(), data_exports));
-      logicModule = {
-        getDb: data.getDb,
-        setDb: data.setDb,
-        getState: data.getState,
-        setState: data.setState
-      };
-    }
-    return logicModule;
-  }
-  var logicModule, logic;
-  var init_logic = __esm({
-    "www/js/logic.js"() {
-      init_utils();
-      init_validate();
-      init_config();
-      init_backup();
-      logicModule = null;
-      logic = {
-        createManualWeek: async () => {
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          const weekNum = Object.keys(db2.weeks).length + 1;
-          const weekId = utils.uuid();
-          const newWeek = {
-            week: { week_id: weekId, week_number: weekNum, source: "Manual", modified_at: utils.isoNow() },
-            sessions: [],
-            generated_at: utils.isoNow()
-          };
-          db2.weeks[weekId] = newWeek;
-          utils.save(db2, backup.auto);
-          const { setDb: sd } = await getLogicDeps();
-          sd(db2);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 Semana creada");
-          const { getState: getState2, setState: setState2 } = await getLogicDeps();
-          const state2 = getState2();
-          setState2({ ...state2, activeWeekId: weekId });
-          const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-          actions2.openWeek(weekId);
-        },
-        addSessionToWeek: async (weekId) => {
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          const week = db2.weeks[weekId];
-          if (!week) return;
-          const nextSessionNum = week.sessions.length + 1;
-          const sessionId = `D\xEDa ${nextSessionNum}`;
-          const newSession = {
-            session_id: sessionId,
-            title: "Nueva Sesi\xF3n Ad-Hoc",
-            goal_summary: "Sesi\xF3n a\xF1adida manualmente",
-            estimated_duration_min: 45,
-            session_completion: { status: "pending", started_at: null, completed_at: null },
-            scheduled_date: null,
-            session_notes: "",
-            exercises: [],
-            modified_at: utils.isoNow()
-          };
-          week.sessions.push(newSession);
-          week.modified_at = utils.isoNow();
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 Sesi\xF3n a\xF1adida");
-          ui2.render();
-        },
-        createWeekFromImport: async (cleanWeekObj, actions2) => {
-          const weekId = cleanWeekObj.week.week_id;
-          const { mergeEngine: mergeEngine2 } = await Promise.resolve().then(() => (init_merge(), merge_exports));
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          await mergeEngine2.startDataMerge({
-            weeks: { [weekId]: cleanWeekObj }
-          }, actions2, (msg) => ui2.toast(msg));
-          return weekId;
-        },
-        getWeek: async (id) => {
-          const { getDb: getDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          return db2.weeks[id];
-        },
-        getSession: async (wId, sId) => {
-          const { getDb: getDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          return db2.weeks[wId]?.sessions.find((s) => s.session_id === sId);
-        },
-        getExercise: async (wId, sId, exId) => {
-          const session = await logic.getSession(wId, sId);
-          return session?.exercises.find((e) => e.exercise_id === exId);
-        },
-        getResolvedPlan: (ex) => {
-          if (!ex) return [];
-          if (ex.override) {
-            const sets = [];
-            for (let i = 0; i < ex.override.planned_sets; i++) {
-              sets.push({ set_index: i, reps: ex.override.planned_reps, load: ex.override.planned_load, unit: "kg", source: "override" });
-            }
-            return sets;
-          }
-          if (ex.baseline && ex.baseline.set_plan && Array.isArray(ex.baseline.set_plan)) {
-            return ex.baseline.set_plan.map((s) => ({ ...s, source: "baseline" }));
-          }
-          if (ex.baseline && ex.baseline.planned_sets) {
-            const sets = [];
-            for (let i = 0; i < ex.baseline.planned_sets; i++) {
-              sets.push({ set_index: i, reps: ex.baseline.planned_reps, load: ex.baseline.planned_load, unit: "kg", source: "baseline_flat" });
-            }
-            return sets;
-          }
-          return [];
-        },
-        startSession: async (wId, sId) => {
-          const s = await logic.getSession(wId, sId);
-          if (s && s.session_completion.status === "pending") {
-            s.session_completion.status = "in_progress";
-            s.session_completion.started_at = utils.isoNow();
-            s.modified_at = utils.isoNow();
-            const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-            const db2 = getDb2();
-            utils.save(db2, backup.auto);
-            setDb2(db2);
-            await wakeLock.request();
-          }
-        },
-        finishSession: async (wId, sId) => {
-          const s = await logic.getSession(wId, sId);
-          if (!s) return null;
-          s.session_completion.status = "completed";
-          s.session_completion.completed_at = utils.isoNow();
-          s.modified_at = utils.isoNow();
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-          await wakeLock.release();
-          return logic.generateReport(wId, sId);
-        },
-        updateSet: async (wId, sId, exId, setIndex, data) => {
-          const ex = await logic.getExercise(wId, sId, exId);
-          if (!ex) return;
-          while (ex.execution.sets.length <= setIndex) {
-            ex.execution.sets.push({ reps: null, load: null, rir: null, rir_is_open_ended: false, notes: "" });
-          }
-          const set = ex.execution.sets[setIndex];
-          if (data.reps !== void 0) set.reps = data.reps !== null && data.reps !== "" ? parseFloat(data.reps) : null;
-          if (data.load !== void 0) set.load = data.load !== null && data.load !== "" ? parseFloat(data.load) : null;
-          if (data.rir !== void 0) {
-            const rir = data.rir === null || data.rir === "" ? null : Number(data.rir);
-            if (rir !== null && (!Number.isInteger(rir) || rir < 0 || rir > 4)) throw new Error("RIR inv\xE1lido");
-            set.rir = rir;
-            set.rir_is_open_ended = rir === 4 && Boolean(data.rir_is_open_ended);
-          } else if (data.rir_is_open_ended !== void 0) {
-            set.rir_is_open_ended = set.rir === 4 && Boolean(data.rir_is_open_ended);
-          }
-          if (data.notes !== void 0) set.notes = validate.string(data.notes, 500);
-          set.completed_at = utils.isoNow();
-          ex.modified_at = utils.isoNow();
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-        },
-        updateExerciseNote: async (wId, sId, exId, text) => {
-          const ex = await logic.getExercise(wId, sId, exId);
-          if (!ex) return;
-          ex.notes = validate.string(text, 2e3);
-          ex.modified_at = utils.isoNow();
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-        },
-        updateSessionNote: async (wId, sId, text) => {
-          const s = await logic.getSession(wId, sId);
-          if (!s) return;
-          s.session_notes = validate.string(text, 2e3);
-          s.modified_at = utils.isoNow();
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-        },
-        updateScheduledDate: async (wId, sId, date) => {
-          const session = await logic.getSession(wId, sId);
-          const cleanDate = validate.date(date);
-          if (!session || !cleanDate) throw new Error("Fecha programada inv\xE1lida");
-          session.scheduled_date = cleanDate;
-          session.modified_at = utils.isoNow();
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-        },
-        addSet: async (wId, sId, exId) => {
-          const ex = await logic.getExercise(wId, sId, exId);
-          if (!ex) return;
-          ex.execution.sets.push({ reps: 0, load: 0, rir: null, rir_is_open_ended: false, notes: "", is_extra: true, completed_at: utils.isoNow() });
-          ex.modified_at = utils.isoNow();
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        applyFlatOverride: async (wId, sId, exId, sets, reps, load) => {
-          try {
-            const ex = await logic.getExercise(wId, sId, exId);
-            if (!ex) return;
-            const validSets = validate.number(sets, 1, 50, "Sets");
-            const validReps = validate.number(reps, 1, 200, "Reps");
-            const validLoad = validate.number(load, 0, 2e3, "Carga");
-            ex.override = { planned_sets: validSets, planned_reps: validReps, planned_load: validLoad };
-            ex.modified_at = utils.isoNow();
-            const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-            const db2 = getDb2();
-            utils.save(db2, backup.auto);
-            setDb2(db2);
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast("\u2713 Plan actualizado");
-            ui2.render();
-          } catch (e) {
-            console.warn("Error al aplicar override:", e);
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast(`\u26A0\uFE0F ${e.message}`);
-          }
-        },
-        toggleComplete: async (wId, sId, exId) => {
-          const ex = await logic.getExercise(wId, sId, exId);
-          if (!ex) return;
-          ex.completion.status = ex.completion.status === "completed" ? "pending" : "completed";
-          ex.completion.completed_at = ex.completion.status === "completed" ? utils.isoNow() : null;
-          ex.modified_at = utils.isoNow();
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        addNewExerciseToSession: async (wId, sId) => {
-          const name = prompt("Nombre del nuevo ejercicio:");
-          if (!name || name.trim() === "") return;
-          const s = await logic.getSession(wId, sId);
-          if (!s) return;
-          const newEx = {
-            exercise_id: utils.uuid(),
-            name: validate.string(name, 100),
-            machine_name: "Ad-hoc",
-            equipment_csv_name: "",
-            recommendations: "",
-            baseline: { planned_sets: 3, planned_reps: 10, planned_load: 10 },
-            override: null,
-            execution: { sets: [] },
-            completion: { status: "pending", completed_at: null },
-            notes: "",
-            modified_at: utils.isoNow()
-          };
-          s.exercises.push(newEx);
-          s.modified_at = utils.isoNow();
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const db2 = getDb2();
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-          ui2.toast("\u2713 Ejercicio a\xF1adido");
-        },
-        generateReport: async (wId, sId) => {
-          const w = await logic.getWeek(wId);
-          const s = await logic.getSession(wId, sId);
-          return {
-            schema_version: "2.0",
-            week_ref: w ? w.week : null,
-            session_result: s,
-            export_meta: { date: utils.isoNow() }
-          };
-        },
-        deleteWeek: async (id) => {
-          const w = await logic.getWeek(id);
-          if (!w) return;
-          const hasCompleted = w.sessions.some((s) => s.session_completion.status === "completed");
-          if (hasCompleted) {
-            if (!confirm(`\u26A0\uFE0F La semana ${w.week.week_number} tiene sesiones completadas.
+\xBFContinuar?`,confirmText:"Sobrescribir",danger:!0}))return;r.flushSave(),R.auto(),r.save(n,null,!0);let c=r.load();s(c),a.toast(n.skipped_weeks>0?`\u2713 BD reemplazada \xB7 ${n.skipped_weeks} semana(s) ignorada(s)`:"\u2713 Base de datos reemplazada"),await B.goHome()}else await De.startDataMerge(n,B,i=>a.toast(i)),n.skipped_weeks>0&&a.toast(`\u26A0\uFE0F ${n.skipped_weeks} semana(s) del backup descartadas por ser inv\xE1lidas`)}catch(n){console.error("Error restaurando backup:",n),a.toast(`\u26A0\uFE0F ${n.message}`)}},resolveConflictChoice:async e=>{let t=x(),a=t.conflictQueue[t.currentConflictIndex];if(!a)return;let s=t.pendingMergeData[a.weekId];if(s){let o=s.sessions.findIndex(i=>i.session_id===a.sessionId);if(e==="incoming"&&o!==-1)s.sessions[o]=a.incoming;else if(e==="both"){let i={...a.incoming,session_id:`${a.incoming.session_id} (Importada)`,title:`${a.incoming.title} (Copia)`,modified_at:r.isoNow()};s.sessions.push(i)}}let n=t.currentConflictIndex+1;if(n>=t.conflictQueue.length)await B.finishConflictResolution();else{E({...t,currentConflictIndex:n});let{ui:o}=await Promise.resolve().then(()=>(g(),h));o.render()}},resolveAllConflicts:async e=>{let a=x().conflictQueue.length;for(let s=0;s<a;s++){let n=x();if(n.currentConflictIndex>=n.conflictQueue.length)break;await B.resolveConflictChoice(e)}},finishConflictResolution:async()=>{let e=x(),{setDb:t,getDb:a}=await Promise.resolve().then(()=>(U(),te));r.flushSave();let s=a();s.weeks=e.pendingMergeData,s.seasons=e.pendingMergeSeasons||s.seasons,r.save(s,R.auto,!0),t(s),E({...e,conflictQueue:[],currentConflictIndex:0,pendingMergeData:null,pendingMergeSeasons:null,modal:null});let{ui:n}=await Promise.resolve().then(()=>(g(),h));n.toast("\u2713 Fusi\xF3n completada con tus decisiones"),await B.goHome()},finishSession:async()=>{let e=x(),t=await v.getSession(e.activeWeekId,e.activeSessionId);if(!t)return;let a=t.exercises.filter(i=>i.completion.status!=="completed"),{ui:s}=await Promise.resolve().then(()=>(g(),h)),n="\xBFFinalizar sesi\xF3n?";a.length>0&&(n=`\u26A0\uFE0F Hay ${a.length} ejercicio(s) sin completar.
 
-\xBFBorrar?`)) return;
-          }
-          if (confirm(`\xBFBorrar semana ${w.week.week_number}?`)) {
-            const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-            const db2 = getDb2();
-            delete db2.weeks[id];
-            utils.save(db2, backup.auto);
-            setDb2(db2);
-            const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-            actions2.goHome();
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast("\u2713 Semana eliminada");
-          }
-        },
-        getNextExercise: async (wId, sId, currentExId) => {
-          const s = await logic.getSession(wId, sId);
-          if (!s) return null;
-          const currentIdx = s.exercises.findIndex((e) => e.exercise_id === currentExId);
-          if (currentIdx === -1 || currentIdx === s.exercises.length - 1) return null;
-          return s.exercises[currentIdx + 1];
-        },
-        createSeason: async (input) => {
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const { seasons: seasons2 } = await Promise.resolve().then(() => (init_seasons(), seasons_exports));
-          const db2 = getDb2();
-          const season = seasons2.create(db2, input);
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-          return season;
-        },
-        prepareSeasonCreate: async (input) => {
-          const { getDb: getDb2 } = await getLogicDeps();
-          const { seasons: seasons2 } = await Promise.resolve().then(() => (init_seasons(), seasons_exports));
-          return seasons2.prepareCreate(getDb2(), input);
-        },
-        applySeasonCreate: async (prepared) => {
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const { seasons: seasons2 } = await Promise.resolve().then(() => (init_seasons(), seasons_exports));
-          const db2 = getDb2();
-          const season = seasons2.applyCreate(db2, prepared);
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-          return season;
-        },
-        closeSeason: async (seasonId, endDate) => {
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const { seasons: seasons2 } = await Promise.resolve().then(() => (init_seasons(), seasons_exports));
-          const db2 = getDb2();
-          const season = seasons2.close(db2, seasonId, endDate);
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-          return season;
-        },
-        updateSeason: async (seasonId, input) => {
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const { seasons: seasons2 } = await Promise.resolve().then(() => (init_seasons(), seasons_exports));
-          const db2 = getDb2();
-          const season = seasons2.update(db2, seasonId, input);
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-          return season;
-        },
-        deleteSeason: async (seasonId) => {
-          const { getDb: getDb2, setDb: setDb2 } = await getLogicDeps();
-          const { seasons: seasons2 } = await Promise.resolve().then(() => (init_seasons(), seasons_exports));
-          const db2 = getDb2();
-          seasons2.remove(db2, seasonId);
-          utils.save(db2, backup.auto);
-          setDb2(db2);
-        }
-      };
-    }
-  });
+\xBFFinalizar sesi\xF3n de todos modos?`),await s.confirm({title:"Finalizar sesi\xF3n",message:n,confirmText:"Finalizar"})&&(await v.finishSession(e.activeWeekId,e.activeSessionId),r.haptic([30,40,30]),await B.viewReport())},viewReport:async()=>{let e=x(),t=await v.generateReport(e.activeWeekId,e.activeSessionId);await r.download(t,`report_${e.activeSessionId}_${new Date().toISOString().split("T")[0]}.json`);let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.toast("\u2713 Reporte descargado"),await B.goHome()},exportWeek:async()=>{let e=x(),t=await v.getWeek(e.activeWeekId);if(!t)return;await r.download(t,`week_${t.week.week_number}_${new Date().toISOString().split("T")[0]}.json`);let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.toast("\u2713 Semana exportada")},exportExerciseCSV:async e=>{let t=y.exportToCSV(e);if(!t){let{ui:s}=await Promise.resolve().then(()=>(g(),h));s.toast("\u26A0\uFE0F No hay datos para exportar");return}await r.downloadCSV(t,`${e.replace(/\s+/g,"_")}_history.csv`);let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.toast("\u2713 CSV exportado")},exportExerciseJSON:async e=>{let t=y.exportToJSON(e);await r.download(t,`${e.replace(/\s+/g,"_")}_history.json`);let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.toast("\u2713 JSON exportado")},exportSeasonJSON:async e=>{let{getDb:t}=await Promise.resolve().then(()=>(U(),te)),{seasons:a}=await Promise.resolve().then(()=>(le(),ce)),s=a.summary(t(),e);s&&await r.download({export_type:"season_summary",exported_at:r.isoNow(),...s},`season_${e}.json`)},deleteSeasonFromManage:async e=>{let{ui:t}=await Promise.resolve().then(()=>(g(),h));await t.confirm({title:"Borrar temporada",message:`\xBFBorrar solo los metadatos de esta temporada?
+Los entrenamientos no se tocan.`,confirmText:"Borrar",danger:!0})&&(await v.deleteSeason(e),t.render())},exportAllRMs:async()=>{let e=x();E({...e,modal:"export_all_rms"});let{ui:t}=await Promise.resolve().then(()=>(g(),h));t.render()},downloadAll1RMsJSON:async()=>{let e=y.exportAll1RMs(),t=new Date().toISOString().split("T")[0];await r.download(e,`all_1RMs_${t}.json`);let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.toast(`\u2713 ${e.total_exercises} ejercicios exportados`),await B.closeModal()},downloadAll1RMsCSV:async()=>{let e=y.exportAll1RMsCSV(),t=new Date().toISOString().split("T")[0];await r.downloadCSV(e,`all_1RMs_summary_${t}.csv`);let{ui:a}=await Promise.resolve().then(()=>(g(),h));a.toast("\u2713 CSV exportado"),await B.closeModal()}}});async function A(){if(!$t){let e=await Promise.resolve().then(()=>(U(),te));$t={getDb:e.getDb,setDb:e.setDb,getState:e.getState,setState:e.setState}}return $t}var $t,v,Et=H(()=>{re();Ie();oe();Re();$t=null;v={createManualWeek:async()=>{let{getDb:e}=await A(),t=e(),a=Object.keys(t.weeks).length+1,s=r.uuid(),n={week:{week_id:s,week_number:a,source:"Manual",modified_at:r.isoNow()},sessions:[],generated_at:r.isoNow()};t.weeks[s]=n,r.save(t,R.auto);let{setDb:o}=await A();o(t);let{ui:i}=await Promise.resolve().then(()=>(g(),h));i.toast("\u2713 Semana creada");let{getState:c,setState:d}=await A(),l=c();d({...l,activeWeekId:s});let{actions:u}=await Promise.resolve().then(()=>(Y(),Q));u.openWeek(s)},addSessionToWeek:async e=>{let{getDb:t,setDb:a}=await A(),s=t(),n=s.weeks[e];if(!n)return;let c={session_id:`dia_${n.sessions.length+1}_${r.uuid().slice(-6)}`,title:"Nueva Sesi\xF3n Ad-Hoc",goal_summary:"Sesi\xF3n a\xF1adida manualmente",estimated_duration_min:45,session_completion:{status:"pending",started_at:null,completed_at:null},scheduled_date:null,session_notes:"",exercises:[],modified_at:r.isoNow()};n.sessions.push(c),n.modified_at=r.isoNow(),r.save(s,R.auto),a(s);let{ui:d}=await Promise.resolve().then(()=>(g(),h));d.toast("\u2713 Sesi\xF3n a\xF1adida"),d.render()},createWeekFromImport:async(e,t)=>{let a=e.week.week_id,{mergeEngine:s}=await Promise.resolve().then(()=>(ut(),qt)),{ui:n}=await Promise.resolve().then(()=>(g(),h));return await s.startDataMerge({weeks:{[a]:e}},t,o=>n.toast(o)),a},getWeek:async e=>{let{getDb:t}=await A();return t().weeks[e]},getSession:async(e,t)=>{let{getDb:a}=await A();return a().weeks[e]?.sessions?.find(n=>n.session_id===t)},getExercise:async(e,t,a)=>(await v.getSession(e,t))?.exercises.find(n=>n.exercise_id===a),getResolvedPlan:e=>{if(!e)return[];if(e.override){let t=[];for(let a=0;a<e.override.planned_sets;a++)t.push({set_index:a,reps:e.override.planned_reps,load:e.override.planned_load,unit:"kg",source:"override"});return t}if(e.baseline&&e.baseline.set_plan&&Array.isArray(e.baseline.set_plan))return e.baseline.set_plan.map(t=>({...t,source:"baseline"}));if(e.baseline&&e.baseline.planned_sets){let t=[];for(let a=0;a<e.baseline.planned_sets;a++)t.push({set_index:a,reps:e.baseline.planned_reps,load:e.baseline.planned_load,unit:"kg",source:"baseline_flat"});return t}return[]},startSession:async(e,t)=>{let a=await v.getSession(e,t);if(a&&a.session_completion.status==="pending"){a.session_completion.status="in_progress",a.session_completion.started_at=r.isoNow(),a.modified_at=r.isoNow();let{getDb:s,setDb:n}=await A(),o=s();r.save(o,R.auto),n(o),await Z.request()}},finishSession:async(e,t)=>{let a=await v.getSession(e,t);if(!a)return null;a.session_completion.status="completed",a.session_completion.completed_at=r.isoNow(),a.modified_at=r.isoNow();let{getDb:s,setDb:n}=await A(),o=s();return r.save(o,R.auto),n(o),await Z.release(),v.generateReport(e,t)},updateSet:async(e,t,a,s,n)=>{let o=await v.getExercise(e,t,a);if(!o)return;for(;o.execution.sets.length<=s;)o.execution.sets.push({reps:null,load:null,rir:null,rir_is_open_ended:!1,notes:""});let i=o.execution.sets[s];if(n.reps!==void 0){let u=n.reps!==null&&n.reps!==""?parseFloat(n.reps):null;i.reps=u!==null&&!Number.isNaN(u)?u:null}if(n.load!==void 0){let u=n.load!==null&&n.load!==""?parseFloat(n.load):null;i.load=u!==null&&!Number.isNaN(u)?u:null}if(n.rir!==void 0){let u=n.rir===null||n.rir===""?null:Number(n.rir);if(u!==null&&(!Number.isInteger(u)||u<0||u>4))throw new Error("RIR inv\xE1lido");i.rir=u,i.rir_is_open_ended=u===4&&!!n.rir_is_open_ended}else n.rir_is_open_ended!==void 0&&(i.rir_is_open_ended=i.rir===4&&!!n.rir_is_open_ended);n.notes!==void 0&&(i.notes=k.string(n.notes,500)),i.completed_at=r.isoNow(),o.modified_at=r.isoNow();let{getDb:c,setDb:d}=await A(),l=c();r.save(l,R.auto),d(l)},updateExerciseNote:async(e,t,a,s)=>{let n=await v.getExercise(e,t,a);if(!n)return;n.notes=k.string(s,2e3),n.modified_at=r.isoNow();let{getDb:o,setDb:i}=await A(),c=o();r.save(c,R.auto),i(c)},updateSessionNote:async(e,t,a)=>{let s=await v.getSession(e,t);if(!s)return;s.session_notes=k.string(a,2e3),s.modified_at=r.isoNow();let{getDb:n,setDb:o}=await A(),i=n();r.save(i,R.auto),o(i)},updateScheduledDate:async(e,t,a)=>{let s=await v.getSession(e,t),n=k.date(a);if(!s||!n)throw new Error("Fecha programada inv\xE1lida");s.scheduled_date=n,s.modified_at=r.isoNow();let{getDb:o,setDb:i}=await A(),c=o();r.save(c,R.auto),i(c)},addSet:async(e,t,a)=>{let s=await v.getExercise(e,t,a);if(!s)return;s.execution.sets.push({reps:null,load:null,rir:null,rir_is_open_ended:!1,notes:"",is_extra:!0,completed_at:null}),s.modified_at=r.isoNow();let{getDb:n,setDb:o}=await A(),i=n();r.save(i,R.auto),o(i);let{ui:c}=await Promise.resolve().then(()=>(g(),h));c.render()},applyFlatOverride:async(e,t,a,s,n,o)=>{try{let i=await v.getExercise(e,t,a);if(!i)return;let c=k.number(s,1,50,"Sets"),d=k.number(n,1,200,"Reps"),l=k.number(o,0,2e3,"Carga");i.override={planned_sets:c,planned_reps:d,planned_load:l},i.modified_at=r.isoNow();let{getDb:u,setDb:p}=await A(),b=u();r.save(b,R.auto),p(b);let{ui:w}=await Promise.resolve().then(()=>(g(),h));w.toast("\u2713 Plan actualizado"),w.render()}catch(i){console.warn("Error al aplicar override:",i);let{ui:c}=await Promise.resolve().then(()=>(g(),h));c.toast(`\u26A0\uFE0F ${i.message}`)}},toggleComplete:async(e,t,a)=>{let s=await v.getExercise(e,t,a);if(!s)return;s.completion.status=s.completion.status==="completed"?"pending":"completed",s.completion.completed_at=s.completion.status==="completed"?r.isoNow():null,s.modified_at=r.isoNow();let{getDb:n,setDb:o}=await A(),i=n();r.save(i,R.auto),o(i);let{ui:c}=await Promise.resolve().then(()=>(g(),h));c.render()},addNewExerciseToSession:async(e,t,a)=>{if(a===void 0){let{ui:b}=await Promise.resolve().then(()=>(g(),h));await b.openForm({formId:"add_exercise",title:"A\xF1adir ejercicio",submitLabel:"A\xF1adir",fields:[{name:"weekId",type:"text",value:e,hidden:!0},{name:"sessionId",type:"text",value:t,hidden:!0},{name:"name",label:"Nombre del ejercicio",type:"text",required:!0,maxLength:100,placeholder:"Ej: Press de pecho"}]});return}if(!a||String(a).trim()==="")throw new Error("Nombre obligatorio");let s=await v.getSession(e,t);if(!s)throw new Error("Sesi\xF3n no encontrada");let n=k.string(a,100),o=r.uuid(),i=n;try{let{ai:b}=await Promise.resolve().then(()=>(be(),me));if(b.isAIAvailable()){let w=await b.canonicalize(n);if(w.ok){let{getCanonicalExercise:m}=await Promise.resolve().then(()=>(Pe(),Ot)),S=m(w.value);o=w.value,S?.name&&(i=S.name)}}}catch{}let c={exercise_id:o,name:i,machine_name:"Ad-hoc",equipment_csv_name:"",recommendations:"",baseline:{planned_sets:3,planned_reps:10,planned_load:10},override:null,execution:{sets:[]},completion:{status:"pending",completed_at:null},notes:"",modified_at:r.isoNow()};s.exercises.push(c),s.modified_at=r.isoNow();let{getDb:d,setDb:l}=await A(),u=d();r.save(u,R.auto),l(u);let{ui:p}=await Promise.resolve().then(()=>(g(),h));p.render(),p.toast("\u2713 Ejercicio a\xF1adido")},editSession:async(e,t,a)=>{let s=await v.getSession(e,t);if(!s)throw new Error("Sesi\xF3n no encontrada");s.title=k.string(a.title,100,"title","Entreno"),s.goal_summary=k.string(a.goal_summary,500,"goal_summary",""),s.scheduled_date=k.date(a.scheduled_date);let n=parseInt(a.estimated_duration_min,10);s.estimated_duration_min=!isNaN(n)&&n>=1&&n<=600?n:45,s.modified_at=r.isoNow();let{getDb:o,setDb:i}=await A(),c=o();r.save(c,R.auto),i(c);let{ui:d}=await Promise.resolve().then(()=>(g(),h));d.render()},editExercise:async(e,t,a,s)=>{let n=await v.getExercise(e,t,a);if(!n)throw new Error("Ejercicio no encontrado");n.name=k.string(s.name,100,"name",n.name),n.recommendations=k.string(s.recommendations,500,"recommendations",""),n.modified_at=r.isoNow();let{getDb:o,setDb:i}=await A(),c=o();r.save(c,R.auto),i(c);let{ui:d}=await Promise.resolve().then(()=>(g(),h));d.render()},deleteExercise:async(e,t,a)=>{let s=await v.getSession(e,t);if(!s)return;let n=s.exercises.findIndex(d=>d.exercise_id===a);if(n===-1)return;s.exercises.splice(n,1),s.modified_at=r.isoNow();let{getDb:o,setDb:i}=await A(),c=o();r.save(c,R.auto),i(c)},updateExerciseRecommendations:async(e,t,a,s)=>{let n=await v.getExercise(e,t,a);if(!n)return;n.recommendations=k.string(s,500),n.modified_at=r.isoNow();let{getDb:o,setDb:i}=await A(),c=o();r.save(c,R.auto),i(c)},duplicateSet:async(e,t,a,s)=>{let n=await v.getExercise(e,t,a);if(!n)return;let o=n.execution.sets[s];if(!o)return;let i={set_index:n.execution.sets.length,reps:o.reps,load:o.load,rir:o.rir??null,rir_is_open_ended:!!o.rir_is_open_ended,notes:o.notes||"",completed_at:null,is_extra:!0};n.execution.sets.splice(s+1,0,i),n.execution.sets.forEach((p,b)=>{p.set_index=b}),n.modified_at=r.isoNow();let{getDb:c,setDb:d}=await A(),l=c();r.save(l,R.auto),d(l);let{ui:u}=await Promise.resolve().then(()=>(g(),h));u.toast("\u2713 Serie duplicada"),u.render()},generateReport:async(e,t)=>{let a=await v.getWeek(e),s=await v.getSession(e,t);return{schema_version:3,week_ref:a?a.week:null,session_result:s,export_meta:{date:r.isoNow()}}},deleteWeek:async e=>{let t=await v.getWeek(e);if(!t)return;let{ui:a}=await Promise.resolve().then(()=>(g(),h)),n=t.sessions.some(u=>u.session_completion.status==="completed")?`\u26A0\uFE0F La semana ${t.week.week_number} tiene sesiones completadas.
 
-  // www/js/ui.js
-  var ui_exports = {};
-  __export(ui_exports, {
-    ui: () => ui
-  });
-  async function getUiDeps() {
-    if (!uiModule) {
-      const data = await Promise.resolve().then(() => (init_data(), data_exports));
-      uiModule = {
-        getDb: data.getDb,
-        setDb: data.setDb,
-        getState: data.getState,
-        setState: data.setState
-      };
-    }
-    return uiModule;
-  }
-  var uiModule, ui;
-  var init_ui = __esm({
-    "www/js/ui.js"() {
-      init_utils();
-      init_logic();
-      init_analytics();
-      uiModule = null;
-      ui = {
-        app: document.getElementById("app"),
-        toast: (msg) => {
-          const t = document.getElementById("toast");
-          t.innerText = msg;
-          t.classList.add("show");
-          setTimeout(() => t.classList.remove("show"), 3e3);
-        },
-        getThemeIcon: () => document.body.className === "dark" ? "\u2600\uFE0F" : "\u{1F319}",
-        render: async () => {
-          const { getState: getState2 } = await getUiDeps();
-          const state2 = getState2();
-          ui.app.innerHTML = "";
-          if (state2.setModal) {
-            await ui.renderSetModal();
-            return;
-          }
-          if (state2.modal) {
-            await ui.renderModal();
-            return;
-          }
-          switch (state2.view) {
-            case "home":
-              await ui.renderHome();
-              break;
-            case "planes":
-              await ui.renderPlanes();
-              break;
-            case "week":
-              await ui.renderWeek();
-              break;
-            case "session":
-              await ui.renderSession();
-              break;
-            case "exercise":
-              await ui.renderExercise();
-              break;
-            case "history":
-              await ui.renderHistory();
-              break;
-            case "exercise_history":
-              await ui.renderExerciseHistory();
-              break;
-            case "analytics":
-              await ui.renderAnalytics();
-              break;
-            default:
-              await ui.renderHome();
-          }
-        },
-        renderHome: async () => {
-          ui.app.innerHTML = `
+\xBFBorrar de todos modos?`:`\xBFBorrar la semana ${t.week.week_number}?`;if(!await a.confirm({title:"Borrar semana",message:n,confirmText:"Borrar",danger:!0}))return;let{getDb:i,setDb:c}=await A(),d=i();delete d.weeks[e],r.save(d,R.auto),c(d);let{actions:l}=await Promise.resolve().then(()=>(Y(),Q));l.goHome(),a.toast("\u2713 Semana eliminada")},getNextExercise:async(e,t,a)=>{let s=await v.getSession(e,t);if(!s)return null;let n=s.exercises.findIndex(o=>o.exercise_id===a);return n===-1||n===s.exercises.length-1?null:s.exercises[n+1]},createSeason:async e=>{let{getDb:t,setDb:a}=await A(),{seasons:s}=await Promise.resolve().then(()=>(le(),ce)),n=t(),o=s.create(n,e);return r.save(n,R.auto),a(n),o},prepareSeasonCreate:async e=>{let{getDb:t}=await A(),{seasons:a}=await Promise.resolve().then(()=>(le(),ce));return a.prepareCreate(t(),e)},applySeasonCreate:async e=>{let{getDb:t,setDb:a}=await A(),{seasons:s}=await Promise.resolve().then(()=>(le(),ce)),n=t(),o=s.applyCreate(n,e);return r.save(n,R.auto),a(n),o},closeSeason:async(e,t)=>{let{getDb:a,setDb:s}=await A(),{seasons:n}=await Promise.resolve().then(()=>(le(),ce)),o=a(),i=n.close(o,e,t);return r.save(o,R.auto),s(o),i},updateSeason:async(e,t)=>{let{getDb:a,setDb:s}=await A(),{seasons:n}=await Promise.resolve().then(()=>(le(),ce)),o=a(),i=n.update(o,e,t);return r.save(o,R.auto),s(o),i},deleteSeason:async e=>{let{getDb:t,setDb:a}=await A(),{seasons:s}=await Promise.resolve().then(()=>(le(),ce)),n=t();s.remove(n,e),r.save(n,R.auto),a(n)}}});var h={};X(h,{ui:()=>_});async function F(){if(!It){let e=await Promise.resolve().then(()=>(U(),te));It={getDb:e.getDb,setDb:e.setDb,getState:e.getState,setState:e.setState}}return It}var It,Oe,We,$a,_,g=H(()=>{re();Et();Le();Je();Ie();Ye();It=null;Oe=20,We={db:null,modifiedAt:null,key:null,value:null},$a=(e,t)=>{if(e.type==="number"){if(t==null||String(t).trim()===""){if(e.required)throw new Error(`${e.label} es obligatorio`);return null}return k.number(t,e.min??-1/0,e.max??1/0,e.label)}if(e.type==="date"){let s=k.date(t);if(e.required&&!s)throw new Error(`${e.label} debe ser una fecha v\xE1lida`);return s}if(e.type==="select"){let s=String(t??"");if(e.required&&!s)throw new Error(`${e.label} es obligatorio`);if(e.options&&!e.options.some(n=>String(n.value)===s))throw new Error(`${e.label} inv\xE1lido`);return s}let a=k.string(t,e.maxLength??500,e.label,e.default??"");if(e.required&&!a)throw new Error(`${e.label} es obligatorio`);return a},_={_app:null,_lastRenderKey:null,_lastBaseKey:null,_depsCache:null,_queryTimer:null,get app(){return this._app||(this._app=document.getElementById("app")),this._app},toast:e=>{let t=document.getElementById("toast");t&&(_._toastTimer&&clearTimeout(_._toastTimer),t.innerText=e,t.classList.add("show"),_._toastTimer=setTimeout(()=>{_._toastTimer=null,t.classList.remove("show")},3e3))},getThemeIcon:()=>document.body.className==="dark"?"\u2600\uFE0F":"\u{1F319}",buildRenderKey:(e,t)=>[e.view,e.activeWeekId,e.activeSessionId,e.activeExerciseId,e.historyExercise,e.modal,JSON.stringify(e.setModal),e.analyticsPeriod,e.analyticsExerciseKey,e.planesPage||0,e.planesQuery||"",e.historyPage||0,e.historyQuery||"",e.analyticsObsPage||0,e.recordsPage||0,e.currentConflictIndex||0,(e.conflictQueue||[]).length,e.seasonPrepared?.season?.season_id||"",e.dialog?`${e.dialog.title}|${e.dialog.message}`:"",e.form?`${e.form.formId}|${Object.keys(e.form.errors||{}).join(",")}`:"",e.importPreview?JSON.stringify(e.importPreview):"",e.aiSupported?"ai1":"ai0",e.aiStatus||"",e.aiOutput?JSON.stringify(e.aiOutput):"",t?.modified_at||"",document.body.className].join("|"),renderBaseView:async e=>{switch(e.view){case"home":await _.renderHome();break;case"planes":await _.renderPlanes();break;case"week":await _.renderWeek();break;case"session":await _.renderSession();break;case"exercise":await _.renderExercise();break;case"history":await _.renderHistory();break;case"exercise_history":await _.renderExerciseHistory();break;case"analytics":await _.renderAnalytics();break;default:await _.renderHome()}},render:async()=>{let e=await F();_._depsCache=e;let t=e.getState(),a=e.getDb(),s=_.buildRenderKey(t,a);if(s===_._lastRenderKey){t.renderCount=(t.renderCount||0)+1;return}ne.begin("render");try{if(t.setModal){let n=_.buildRenderKey({...t,setModal:null,modal:null},a);(n!==_._lastBaseKey||!_.app.innerHTML)&&(_.app.innerHTML="",await _.renderBaseView({...t,setModal:null,modal:null}),_._lastBaseKey=n),await _.renderSetModal()}else _.app.innerHTML="",t.modal?await _.renderModal():await _.renderBaseView(t),_._lastBaseKey=_.buildRenderKey({...t,setModal:null,modal:null},a);_._lastRenderKey=s}finally{ne.end("render"),t.renderCount=(t.renderCount||0)+1}},syncRenderKey:()=>{try{let e=_._depsCache;if(e?.getState&&e?.getDb){let t=e.getState();_._lastRenderKey=_.buildRenderKey(t,e.getDb()),!t.setModal&&!t.modal&&(_._lastBaseKey=_._lastRenderKey)}else _._lastRenderKey=null}catch{_._lastRenderKey=null}},confirm:async(e={})=>{let t=await F();return _._depsCache=t,new Promise(a=>{_._confirmResolve=a;let s=t.getState();t.setState({...s,modal:"confirm",dialog:{title:e.title||"Confirmar",message:e.message||"",confirmText:e.confirmText||"Confirmar",cancelText:e.cancelText||"Cancelar",danger:!!e.danger}}),_._lastRenderKey=null,_.render()})},resolveConfirm:async e=>{let t=await F(),a=_._confirmResolve;_._confirmResolve=null;let s=t.getState();t.setState({...s,modal:null,dialog:null}),_._lastRenderKey=null,await _.render(),a&&a(!!e)},openForm:async(e={})=>{let t=await F();_._depsCache=t;let a=t.getState();t.setState({...a,modal:"form",form:{formId:e.formId,title:e.title||"Editar",submitLabel:e.submitLabel||"Guardar",fields:(e.fields||[]).map(s=>({...s,value:s.value??""})),errors:{}}}),_._lastRenderKey=null,await _.render(),setTimeout(()=>document.getElementById(`form_${e.fields?.[0]?.name}`)?.focus?.(),0)},closeForm:async()=>{let e=await F(),t=e.getState();e.setState({...t,modal:null,form:null}),_._lastRenderKey=null,await _.render()},submitForm:async()=>{let e=await F(),t=e.getState(),a=t.form;if(!a)return;let s={},n={};for(let c of a.fields){let d=document.getElementById(`form_${c.name}`),l=d?d.value:c.value;try{s[c.name]=$a(c,l),c.value=l}catch(u){n[c.name]=u.message,c.value=l}}if(Object.keys(n).length){e.setState({...t,form:{...a,fields:a.fields,errors:n}}),_._lastRenderKey=null,await _.render();return}let o=a.formId;e.setState({...t,modal:null,form:null}),_._lastRenderKey=null;let{actions:i}=await Promise.resolve().then(()=>(Y(),Q));await i.submitForm(o,s)},renderConfirmDialog:e=>`
+        <div class="modal-overlay">
+            <div class="modal-content" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+                <h3 id="confirm-title">${r.esc(e.title)}</h3>
+                <p class="mt-m mb-m" style="white-space: pre-line;">${r.esc(e.message)}</p>
+                <div class="flex gap-s">
+                    <button type="button" class="${e.danger?"danger":"primary"} w-full" data-action="confirmDialogYes">${r.esc(e.confirmText)}</button>
+                    <button type="button" class="ghost w-full" data-action="confirmDialogNo">${r.esc(e.cancelText)}</button>
+                </div>
+            </div>
+        </div>`,renderFormDialog:e=>`
+        <div class="modal-overlay">
+            <form class="modal-content" role="dialog" aria-modal="true" aria-labelledby="form-title" data-submit-action="submitGenericForm">
+                <h3 id="form-title">${r.esc(e.title)}</h3>
+                <div class="mt-m">
+                    ${e.fields.map(t=>{let a=e.errors?.[t.name],s=`form_${t.name}`,n=`${s}_error`,o=a?` aria-describedby="${n}" aria-invalid="true"`:"",i=(()=>{if(t.type==="textarea")return`<textarea id="${s}" rows="${t.rows||3}" maxlength="${t.maxLength||500}" placeholder="${r.esc(t.placeholder||"")}"${o}>${r.esc(t.value??"")}</textarea>`;if(t.type==="select")return`<select id="${s}"${o}>${(t.options||[]).map(d=>`<option value="${r.esc(d.value)}" ${String(d.value)===String(t.value)?"selected":""}>${r.esc(d.label)}</option>`).join("")}</select>`;let c=t.type==="number"?"number":t.type==="date"?"date":"text";return`<input id="${s}" type="${c}" ${t.type==="number"?`min="${t.min??""}" max="${t.max??""}" step="${t.step??"any"}"`:""} maxlength="${t.maxLength||500}" value="${r.esc(t.value??"")}" placeholder="${r.esc(t.placeholder||"")}"${t.required?" required":""}${o}>`})();return`<label class="form-field${t.hidden?" hidden":""}" for="${s}">${r.esc(t.label)}${t.required?' <span aria-hidden="true">*</span>':""}
+                            ${i}
+                            ${a?`<span class="field-error" id="${n}" role="alert">${r.esc(a)}</span>`:""}
+                        </label>`}).join("")}
+                </div>
+                <div class="flex gap-s mt-m">
+                    <button type="submit" class="primary w-full">${r.esc(e.submitLabel)}</button>
+                    <button type="button" class="ghost w-full" data-action="closeForm">Cancelar</button>
+                </div>
+            </form>
+        </div>`,closeSetModalOverlay:()=>{try{if(typeof _.app.querySelectorAll=="function")_.app.querySelectorAll(".modal-overlay").forEach(e=>e.remove());else if(typeof _.app.removeChild=="function")for(;_.app.lastElementChild&&_.app.lastElementChild.classList?.contains("modal-overlay");)_.app.removeChild(_.app.lastElementChild)}catch{}},patchSetRow:(e,{reps:t,load:a,isDone:s}={})=>{try{let n=document.getElementById(`reps_${e}`),o=document.getElementById(`load_${e}`);t!==void 0&&n&&(n.value=t??""),a!==void 0&&o&&(o.value=a??"");let c=(n?.closest?.(".set-row")||o?.closest?.(".set-row"))?.querySelector?.(".check-btn");c&&s!==void 0&&(c.classList.toggle("done",!!s),c.textContent=s?"\u2714":"\u25CB")}catch{}},renderTimerBar:()=>{let e=W.get();return`
+            <div class="rest-timer ${e.running?"active":""}" id="rest_timer_bar" role="timer" aria-live="polite" ${e.running?"":"hidden"}>
+                <span class="rest-timer-display" id="rest_timer_display">${W.format(e.remaining)}</span>
+                <div class="flex gap-s">
+                    <button type="button" class="ghost small" data-action="restTimerToggle" id="rest_timer_toggle">${e.paused?"\u25B6":"\u23F8"}</button>
+                    <button type="button" class="ghost small" data-action="restTimerCancel" aria-label="Cancelar temporizador">\u2715</button>
+                </div>
+                <div class="rest-timer-presets">
+                    <button type="button" class="ghost small" data-action="restTimerStart" data-seconds="60">60s</button>
+                    <button type="button" class="ghost small" data-action="restTimerStart" data-seconds="90">90s</button>
+                    <button type="button" class="ghost small" data-action="restTimerStart" data-seconds="120">120s</button>
+                </div>
+            </div>`},bindTimerBar:()=>{_._timerBound||(_._timerBound=!0,W.subscribe(e=>{try{let t=document.getElementById("rest_timer_bar"),a=document.getElementById("rest_timer_display"),s=document.getElementById("rest_timer_toggle");if(!t||!a)return;e.running?(t.hidden=!1,t.classList.add("active"),a.textContent=W.format(e.remaining),s&&(s.textContent=e.paused?"\u25B6":"\u23F8")):(t.hidden=!0,t.classList.remove("active"))}catch{}}))},weekSearchText:e=>[`semana ${e.week?.week_number??""}`,e.week?.source||"",e.week?.notes||"",...(e.sessions||[]).map(t=>t.title||"")].join(" ").toLowerCase(),exerciseSearchText:e=>[e.display_name||"",e.equipment_name||"",e.exercise_key||""].join(" ").toLowerCase(),setListQuery:(e,t,a)=>{_._queryTimer&&clearTimeout(_._queryTimer),_._queryTimer=setTimeout(async()=>{_._queryTimer=null;let{getState:s,setState:n}=await F(),o=s();if((o[e]||"")===t)return;n({...o,[e]:t}),await _.render();let i=document.querySelector(`[data-input-action="${a}"]`);if(i){i.focus();try{i.setSelectionRange(t.length,t.length)}catch{}}},120)},filterSeasonPriorities:e=>{try{let t=String(e.value||"").trim().toLowerCase(),a=e.closest?.("form")||e.closest?.(".modal-content");if(!a||typeof a.querySelectorAll!="function")return;a.querySelectorAll("label").forEach(s=>{if(!s.querySelector('input[name="season_priority"]'))return;let o=s.textContent.toLowerCase();s.style.display=!t||o.includes(t)?"":"none"})}catch{}},renderHome:async()=>{let{getState:e}=await F(),t=e(),a=t.aiSupported?'<span class="ai-badge available" title="Gemini Nano disponible en este dispositivo">\u2728 IA local</span>':t.aiStatus==="downloadable"?'<button type="button" class="ai-badge downloadable" data-action="aiDownload" title="Descargar modelo de IA">\u2728 Descargar IA</button>':'<span class="ai-badge unavailable" title="La IA on-device no est\xE1 disponible aqu\xED; el flujo manual sigue funcionando">IA no disponible</span>';_.app.innerHTML=`
             <header>
                 <h1>Strength Tracker</h1>
                 <div class="flex gap-s">
                     <button type="button" class="icon-btn ghost" data-action="openHelp" title="Ayuda" aria-label="Abrir ayuda" style="color: var(--danger); font-size: 1.35rem; font-weight: 800;">?</button>
-                    <button type="button" class="icon-btn ghost" data-action="toggleTheme" title="Cambiar tema" aria-label="Cambiar tema" style="font-size: 1.35rem;">${ui.getThemeIcon()}</button>
+                    <button type="button" class="icon-btn ghost" data-action="toggleTheme" title="Cambiar tema" aria-label="Cambiar tema" style="font-size: 1.35rem;">${_.getThemeIcon()}</button>
                 </div>
             </header>
             <div class="container">
+                <div class="mb-m" style="display:flex; justify-content:flex-end;">${a}</div>
                 <button type="button" class="nav-tile active" data-action="openPlanes" aria-label="Abrir Mis Planes">
                     <div class="nav-tile-icon" aria-hidden="true">\u{1F4DD}</div>
                     <div class="nav-tile-body">
@@ -1601,211 +339,159 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                 </div>
             </div>
             <button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vac\xEDa" title="Crear semana">\uFF0B</button>
-        `;
-        },
-        renderPlanes: async () => {
-          const { getDb: getDb2 } = await getUiDeps();
-          const db2 = getDb2();
-          const weeks = Object.values(db2.weeks).sort((a, b) => b.week.week_number - a.week.week_number);
-          ui.app.innerHTML = `
+        `},renderPlanes:async()=>{let{getDb:e,getState:t}=await F(),a=e(),s=t(),n=Object.values(a.weeks).sort((u,p)=>p.week.week_number-u.week.week_number),o=String(s.planesQuery||"").trim().toLowerCase(),i=o?n.filter(u=>_.weekSearchText(u).includes(o)):n,c=s.planesPage||0,d=i.slice(0,(c+1)*Oe),l=i.length-d.length;_.app.innerHTML=`
             <header>
                 <button type="button" class="ghost" data-action="goHome" aria-label="Volver al inicio">\u2190 Volver</button>
                 <h3>Mis Planes</h3>
                 <div class="flex gap-s">
-                    <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
+                    <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${_.getThemeIcon()}</button>
                 </div>
             </header>
             <div class="container">
                 <div class="flex justify-between align-center mb-m">
-                    <span class="text-small text-muted">${weeks.length} ${weeks.length === 1 ? "semana registrada" : "semanas registradas"}</span>
-                    <button type="button" class="primary small" data-action="createManualWeek" aria-label="Crear nueva semana">+ Nueva Semana</button>
+                    <span class="text-small text-muted">${o?`${i.length} de ${n.length} semanas coinciden`:`${i.length} ${i.length===1?"semana registrada":"semanas registradas"}`}</span>
+                    <div class="flex gap-s">
+                        <button type="button" class="secondary small" data-action="aiGenerateRoutine" aria-label="Generar rutina con IA local">\u2728 IA</button>
+                        <button type="button" class="primary small" data-action="createManualWeek" aria-label="Crear nueva semana">+ Nueva Semana</button>
+                    </div>
                 </div>
+                ${n.length>Oe?`<input type="search" class="list-search" placeholder="Buscar semana..." data-input-action="filterPlanes" aria-label="Buscar semana" value="${r.esc(s.planesQuery||"")}" style="width:100%; margin-bottom:12px;">`:""}
                 <div class="flex-col gap-m">
-                    ${weeks.length === 0 ? '<div class="card text-center text-muted" style="padding: 36px 16px;">No hay planes todav\xEDa.<br><span class="text-small mt-s display-block">Pulsa "+ Nueva Semana" o importa un archivo JSON.</span></div>' : ""}
-                    ${weeks.map((w) => {
-            const allDone = w.sessions.length > 0 && w.sessions.every((s) => s.session_completion.status === "completed");
-            return `
-                        <div class="card ${allDone ? "active" : ""}" data-action="openWeek" data-week-id="${utils.esc(w.week.week_id)}" role="button" tabindex="0" aria-label="Abrir semana ${utils.esc(w.week.week_number)}" style="cursor: pointer;">
+                    ${i.length===0?o?'<div class="card text-center text-muted" style="padding: 36px 16px;">Ninguna semana coincide con la b\xFAsqueda.</div>':'<div class="card text-center text-muted" style="padding: 36px 16px;">No hay planes todav\xEDa.<br><span class="text-small mt-s display-block">Pulsa "+ Nueva Semana" o importa un archivo JSON.</span></div>':""}
+                    ${d.map(u=>{let p=u.sessions.length>0&&u.sessions.every(b=>b.session_completion.status==="completed");return`
+                        <div class="card ${p?"active":""}" data-action="openWeek" data-week-id="${r.esc(u.week.week_id)}" role="button" tabindex="0" aria-label="Abrir semana ${r.esc(u.week.week_number)}" style="cursor: pointer;">
                             <div class="flex justify-between align-center mb-s">
-                                <h3>Semana ${utils.esc(w.week.week_number)}</h3>
-                                <span class="badge ${allDone ? "completed" : ""}">${utils.esc(w.week.source || "Manual")}</span>
+                                <h3>Semana ${r.esc(u.week.week_number)}</h3>
+                                <span class="badge ${p?"completed":""}">${r.esc(u.week.source||"Manual")}</span>
                             </div>
-                            <p class="text-small">${utils.esc(w.week.notes || "Sin notas")}</p>
+                            <p class="text-small">${r.esc(u.week.notes||"Sin notas")}</p>
                             <div class="text-small text-muted mt-s">
-                                ${w.sessions.length} ${w.sessions.length === 1 ? "sesi\xF3n" : "sesiones"}
+                                ${u.sessions.length} ${u.sessions.length===1?"sesi\xF3n":"sesiones"}
                             </div>
-                        </div>`;
-          }).join("")}
+                        </div>`}).join("")}
+                    ${l>0?`<button type="button" class="secondary w-full" data-action="loadMorePlanes">Ver m\xE1s (${l} restantes)</button>`:""}
                 </div>
             </div>
             <button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vac\xEDa" title="Crear semana">\uFF0B</button>
-        `;
-        },
-        renderWeek: async () => {
-          const { getState: getState2 } = await getUiDeps();
-          const state2 = getState2();
-          const w = await logic.getWeek(state2.activeWeekId);
-          if (!w) {
-            const { actions: actions3 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-            actions3.goHome();
-            return;
-          }
-          const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-          ui.app.innerHTML = `
+        `},renderWeek:async()=>{let{getState:e}=await F(),t=e(),a=await v.getWeek(t.activeWeekId);if(!a){let{actions:s}=await Promise.resolve().then(()=>(Y(),Q));s.goHome();return}_.app.innerHTML=`
             <header>
                 <button type="button" class="ghost" data-action="goHome">\u2190 Volver</button>
-                <h3>S ${utils.esc(w.week.week_number)}</h3>
+                <h3>S ${r.esc(a.week.week_number)}</h3>
                 <div class="flex gap-s">
-                    <button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button>
+                    <button type="button" class="icon-btn ghost" data-action="toggleTheme">${_.getThemeIcon()}</button>
                     <button class="secondary small" data-action="exportWeek">JSON</button>
                 </div>
             </header>
             <div class="container">
                 <div class="flex justify-between mb-m">
-                    <span class="text-small text-muted">ID: ${utils.esc(String(w.week.week_id).slice(0, 8))}...</span>
-                    <button class="danger small" data-action="deleteWeek" data-week-id="${utils.esc(w.week.week_id)}">Borrar</button>
+                    <span class="text-small text-muted">ID: ${r.esc(String(a.week.week_id).slice(0,8))}...</span>
+                    <button class="danger small" data-action="deleteWeek" data-week-id="${r.esc(a.week.week_id)}">Borrar</button>
                 </div>
-                ${w.sessions.length === 0 ? '<div class="card text-center text-muted">Semana vac\xEDa</div>' : ""}
-                ${w.sessions.map((s) => {
-            const st = s.session_completion.status;
-            return `
-                    <div class="card ${st === "in_progress" ? "active" : ""}">
+                ${a.sessions.length===0?'<div class="card text-center text-muted">Semana vac\xEDa</div>':""}
+                ${a.sessions.map(s=>{let n=s.session_completion.status;return`
+                    <div class="card ${n==="in_progress"?"active":""}">
                         <div class="flex justify-between mb-m">
-                            <h3>${utils.esc(s.session_id)} \u2022 ${utils.esc(s.title || "Entreno")}</h3>
-                            <span class="badge ${st}">${utils.esc(st.replace("_", " "))}</span>
+                            <h3>${r.esc(s.session_id)} \u2022 ${r.esc(s.title||"Entreno")}</h3>
+                            <span class="badge ${n}">${r.esc(n.replace("_"," "))}</span>
                         </div>
-                        <p class="text-small note-text mb-m">${utils.esc(s.goal_summary || "")}</p>
-                        <button class="primary w-full" data-action="openSession" data-session-id="${utils.esc(s.session_id)}">
-                            ${st === "completed" ? "Ver Resultados" : "Abrir Sesi\xF3n"}
+                        <p class="text-small note-text mb-m">${r.esc(s.goal_summary||"")}</p>
+                        <button class="primary w-full" data-action="openSession" data-session-id="${r.esc(s.session_id)}">
+                            ${n==="completed"?"Ver Resultados":"Abrir Sesi\xF3n"}
                         </button>
-                    </div>`;
-          }).join("")}
-                <button class="secondary w-full mt-m" data-action="addSessionToWeek" data-week-id="${utils.esc(w.week.week_id)}">
+                    </div>`}).join("")}
+                <button class="secondary w-full mt-m" data-action="addSessionToWeek" data-week-id="${r.esc(a.week.week_id)}">
                     + A\xF1adir D\xEDa (Ad-hoc)
                 </button>
             </div>
-        `;
-        },
-        renderSession: async () => {
-          const { getState: getState2 } = await getUiDeps();
-          const state2 = getState2();
-          const wId = state2.activeWeekId;
-          const sId = state2.activeSessionId;
-          const s = await logic.getSession(wId, sId);
-          if (!s) {
-            const { actions: actions3 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-            actions3.openWeek(wId);
-            return;
-          }
-          const locked = s.session_completion.status === "completed";
-          const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-          ui.app.innerHTML = `
+        `},renderSession:async()=>{let{getState:e}=await F(),t=e(),a=t.activeWeekId,s=t.activeSessionId,n=await v.getSession(a,s);if(!n){let{actions:i}=await Promise.resolve().then(()=>(Y(),Q));i.openWeek(a);return}let o=n.session_completion.status==="completed";_.app.innerHTML=`
             <header>
-                <button class="ghost" data-action="openWeek" data-week-id="${utils.esc(wId)}">\u2190 Semana</button>
-                <h3>Sesi\xF3n ${utils.esc(sId)}</h3>
-                <button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button>
+                <button class="ghost" data-action="openWeek" data-week-id="${r.esc(a)}">\u2190 Semana</button>
+                <h3>Sesi\xF3n ${r.esc(s)}</h3>
+                <button type="button" class="icon-btn ghost" data-action="toggleTheme">${_.getThemeIcon()}</button>
             </header>
             <div class="container">
                 <div class="mb-m">
-                    <h2>${utils.esc(s.title || "Sin T\xEDtulo")}</h2>
-                    <p class="text-small text-muted">Duraci\xF3n: ~${utils.esc(s.estimated_duration_min || "?")} min</p>
+                    <div class="flex justify-between align-center">
+                        <h2>${r.esc(n.title||"Sin T\xEDtulo")}</h2>
+                        <button type="button" class="ghost small" data-action="editSession">\u270E Editar</button>
+                    </div>
+                    <p class="text-small text-muted">Duraci\xF3n: ~${r.esc(n.estimated_duration_min||"?")} min \xB7 Objetivo: ${r.esc(n.goal_summary||"\u2014")}</p>
                     <label class="text-small text-muted display-block">Fecha programada
-                        <input type="date" value="${utils.esc(s.scheduled_date || "")}" data-change-action="updateScheduledDate">
+                        <input type="date" value="${r.esc(n.scheduled_date||"")}" data-change-action="updateScheduledDate">
                     </label>
                 </div>
-                ${s.exercises.map((ex) => {
-            const plan = logic.getResolvedPlan(ex);
-            const setsDone = ex.execution.sets.filter((x) => x.reps > 0).length;
-            const totalSets = plan.length;
-            const done = ex.completion.status === "completed";
-            return `
-                    <div class="card" style="border-left: 4px solid ${done ? "var(--accent)" : "transparent"}">
+                ${n.exercises.map(i=>{let c=v.getResolvedPlan(i),d=i.execution.sets.filter(p=>p.reps>0).length,l=Math.max(c.length,i.execution.sets.length),u=i.completion.status==="completed";return`
+                    <div class="card" style="border-left: 4px solid ${u?"var(--accent)":"transparent"}">
                         <div class="flex justify-between">
-                            <h3 style="${done ? "opacity:0.6" : ""}">${utils.esc(ex.name)}</h3>
-                            ${ex.target_1rm ? `<span class="badge">1RM: ${utils.esc(ex.target_1rm.value)}</span>` : ""}
+                            <h3 style="${u?"opacity:0.6":""}">${r.esc(i.name)}</h3>
+                            ${i.target_1rm?`<span class="badge">1RM: ${r.esc(i.target_1rm.value)}</span>`:""}
                         </div>
                         <div class="text-small text-muted mt-m mb-m">
-                            ${utils.esc(ex.equipment_csv_name || ex.machine_name || "General")}
+                            ${r.esc(i.equipment_csv_name||i.machine_name||"General")}
                         </div>
                         <div class="flex justify-between align-center">
-                            <span class="text-small font-bold">${setsDone} / ${totalSets} Sets</span>
-                            <button class="primary small" data-action="openExercise" data-exercise-id="${utils.esc(ex.exercise_id)}">
-                                ${done ? "Revisar" : "Entrenar"}
+                            <span class="text-small font-bold">${d} / ${l} Sets</span>
+                            <button class="primary small" data-action="openExercise" data-exercise-id="${r.esc(i.exercise_id)}">
+                                ${u?"Revisar":"Entrenar"}
                             </button>
                         </div>
-                    </div>`;
-          }).join("")}
-                ${!locked ? `
-                    <button class="secondary w-full mb-m" data-action="addNewExerciseToSession" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}">
+                    </div>`}).join("")}
+                ${o?"":`
+                    <button class="secondary w-full mb-m" data-action="addNewExerciseToSession" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}">
                         + A\xF1adir Ejercicio Extra
                     </button>
-                ` : ""}
-                ${!locked ? `
+                `}
+                ${o?n.session_notes?`
+                    <div class="card">
+                        <label class="text-small text-muted mb-m display-block">Notas de la sesi\xF3n</label>
+                        <p class="text-small note-text">${r.esc(n.session_notes)}</p>
+                    </div>
+                `:"":`
                     <div class="card">
                         <label class="text-small text-muted mb-m display-block">Notas de la sesi\xF3n</label>
                         <textarea rows="3" placeholder="C\xF3mo te sentiste..."
-                            data-change-action="updateSessionNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}">${utils.esc(s.session_notes || "")}</textarea>
+                            data-change-action="updateSessionNote" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}">${r.esc(n.session_notes||"")}</textarea>
                     </div>
-                ` : s.session_notes ? `
-                    <div class="card">
-                        <label class="text-small text-muted mb-m display-block">Notas de la sesi\xF3n</label>
-                        <p class="text-small note-text">${utils.esc(s.session_notes)}</p>
-                    </div>
-                ` : ""}
+                `}
                 <div class="mt-m pt-m" style="border-top:1px solid var(--border)">
-                    ${locked ? `<button type="button" class="secondary w-full" data-action="viewReport">Ver Reporte JSON</button>` : `<button type="button" class="primary w-full" data-action="finishSession">Finalizar Sesi\xF3n</button>`}
+                    ${o?'<button type="button" class="secondary w-full" data-action="viewReport">Ver Reporte JSON</button>':'<button type="button" class="primary w-full" data-action="finishSession">Finalizar Sesi\xF3n</button>'}
+                    <button type="button" class="ghost w-full mt-s" data-action="aiInsight" title="Resumen generado con IA local (30 d\xEDas)">\u2728 Insight de la semana</button>
                 </div>
             </div>
-        `;
-        },
-        renderExercise: async () => {
-          const { getState: getState2 } = await getUiDeps();
-          const state2 = getState2();
-          const wId = state2.activeWeekId;
-          const sId = state2.activeSessionId;
-          const exId = state2.activeExerciseId;
-          const ex = await logic.getExercise(wId, sId, exId);
-          const session = await logic.getSession(wId, sId);
-          if (!ex || !session) {
-            const { actions: actions3 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-            actions3.openSession(sId);
-            return;
-          }
-          const locked = session.session_completion.status === "completed";
-          const planArr = logic.getResolvedPlan(ex);
-          const execArr = ex.execution.sets;
-          const totalRows = Math.max(planArr.length, execArr.length);
-          const lastPlan = planArr.length > 0 ? planArr[planArr.length - 1] : { reps: 10, load: 20 };
-          const nextEx = await logic.getNextExercise(wId, sId, exId);
-          const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-          ui.app.innerHTML = `
+        `},renderExercise:async()=>{let{getState:e}=await F(),t=e(),a=t.activeWeekId,s=t.activeSessionId,n=t.activeExerciseId,o=await v.getExercise(a,s,n),i=await v.getSession(a,s);if(!o||!i){let{actions:w}=await Promise.resolve().then(()=>(Y(),Q));w.openSession(s);return}let c=i.session_completion.status==="completed",d=v.getResolvedPlan(o),l=o.execution.sets,u=Math.max(d.length,l.length),p=d.length>0?d[d.length-1]:{reps:10,load:20},b=await v.getNextExercise(a,s,n);_.app.innerHTML=`
             <header>
-                <button class="ghost" data-action="openSession" data-session-id="${utils.esc(sId)}">\u2190 Volver</button>
-                <button class="${ex.completion.status === "completed" ? "secondary" : "ghost"}" data-action="toggleComplete" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">
-                    ${ex.completion.status === "completed" ? "\u2714 Hecho" : "Marcar Fin"}
+                <button class="ghost" data-action="openSession" data-session-id="${r.esc(s)}">\u2190 Volver</button>
+                <button class="${o.completion.status==="completed"?"secondary":"ghost"}" data-action="toggleComplete" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}">
+                    ${o.completion.status==="completed"?"\u2714 Hecho":"Marcar Fin"}
                 </button>
             </header>
             <div class="container">
+                ${_.renderTimerBar()}
                 <div class="flex justify-between align-center mb-m">
-                    <h2>${utils.esc(ex.name)}</h2>
-                    <button class="secondary small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
+                    <h2>${r.esc(o.name)}</h2>
+                    <button class="secondary small" data-action="openExerciseHistory" data-ex-key="${r.esc(y.exerciseKey(o))}">
                         \u{1F4CA} Historial
                     </button>
                 </div>
-                ${ex.recommendations ? `<p class="text-small note-text card mb-m" style="background: var(--bg-input); padding: 12px;">${utils.esc(ex.recommendations)}</p>` : ""}
-                ${!locked ? `
+                ${c?"":`
+                <div class="flex gap-s mb-m">
+                    <button type="button" class="ghost small" data-action="editExercise">\u270E Editar</button>
+                    <button type="button" class="danger small" data-action="deleteExercise">\u{1F5D1} Eliminar</button>
+                </div>`}
+                ${o.recommendations?`<p class="text-small note-text card mb-m" style="background: var(--bg-input); padding: 12px;">${r.esc(o.recommendations)}</p>`:""}
+                ${c?"":`
                 <details class="mb-m">
                     <summary class="text-small text-muted" style="cursor:pointer; padding: 10px 0;">\u2699\uFE0F Ajustar Plan</summary>
                     <div class="card mt-m">
                         <div class="flex gap-s">
-                            <input id="ov_sets" type="number" inputmode="numeric" placeholder="Sets" value="${utils.esc(planArr.length)}">
-                            <input id="ov_reps" type="number" inputmode="numeric" placeholder="Reps" value="${utils.esc(lastPlan.reps)}">
-                            <input id="ov_load" type="number" inputmode="decimal" placeholder="Kg" value="${utils.esc(lastPlan.load)}" step="0.5">
+                            <input id="ov_sets" type="number" inputmode="numeric" placeholder="Sets" value="${r.esc(d.length)}">
+                            <input id="ov_reps" type="number" inputmode="numeric" placeholder="Reps" value="${r.esc(p.reps)}">
+                            <input id="ov_load" type="number" inputmode="decimal" placeholder="Kg" value="${r.esc(p.load)}" step="0.5">
                         </div>
-                        <button type="button" class="primary w-full mt-m" data-action="applyFlatOverride" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">Aplicar Nuevo Plan</button>
+                        <button type="button" class="primary w-full mt-m" data-action="applyFlatOverride" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}">Aplicar Nuevo Plan</button>
                     </div>
-                </details>` : ""}
-                
+                </details>`}
+
                 <div class="card">
                     <div class="set-row header">
                         <div class="text-center">#</div>
@@ -1813,201 +499,160 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                         <div class="text-center">Real (Reps/Kg)</div>
                         <div class="text-center"></div>
                     </div>
-                    ${Array.from({ length: totalRows }).map((_, i) => {
-            const p = planArr[i] || { reps: "-", load: "-", unit: "" };
-            const e = execArr[i] || { reps: null, load: null };
-            const showReps = e.reps !== null && e.reps !== "" ? e.reps : p.reps !== "-" ? p.reps : "";
-            const showLoad = e.load !== null && e.load !== "" ? e.load : p.load !== "-" ? p.load : "";
-            const isDone = e.reps !== null;
-            return `
+                    ${Array.from({length:u}).map((w,m)=>{let S=d[m]||{reps:"-",load:"-",unit:""},I=l[m]||{reps:null,load:null},z=I.reps!==null&&I.reps!==""?I.reps:S.reps!=="-"?S.reps:"",C=I.load!==null&&I.load!==""?I.load:S.load!=="-"?S.load:"",O=I.reps!==null&&I.reps>0;return`
                         <div class="set-row">
-                            <div class="text-center font-bold text-muted">${i + 1}</div>
+                            <div class="text-center font-bold text-muted">${m+1}</div>
                             <div class="plan-col">
-                                <span style="font-size:1.1rem; font-weight:700">${utils.esc(p.reps)}</span>
-                                <span class="text-small text-muted">${utils.esc(p.load)}</span>
+                                <span style="font-size:1.1rem; font-weight:700">${r.esc(S.reps)}</span>
+                                <span class="text-small text-muted">${r.esc(S.load)}</span>
                             </div>
                             <div class="flex gap-s">
-                                <input type="number" inputmode="numeric" id="reps_${i}" class="stat-input" placeholder="Reps"
-                                    value="${utils.esc(showReps)}" ${locked ? "disabled" : ""}
-                                    data-change-action="updateSetReps" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
-                                <input type="number" inputmode="decimal" step="0.5" id="load_${i}" class="stat-input" placeholder="Kg"
-                                    value="${utils.esc(showLoad)}" ${locked ? "disabled" : ""}
-                                    data-change-action="updateSetLoad" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
+                                <input type="number" inputmode="numeric" id="reps_${m}" class="stat-input" placeholder="Reps"
+                                    value="${r.esc(z)}" ${c?"disabled":""}
+                                    data-change-action="updateSetReps" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}" data-set-idx="${m}">
+                                <input type="number" inputmode="decimal" step="0.5" id="load_${m}" class="stat-input" placeholder="Kg"
+                                    value="${r.esc(C)}" ${c?"disabled":""}
+                                    data-change-action="updateSetLoad" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}" data-set-idx="${m}">
                             </div>
-                            <div class="flex justify-center">
-                                <button class="icon-btn check-btn ${isDone ? "done" : ""}" 
-                                    data-action="openSetModal" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
-                                    ${isDone ? "\u2714" : "\u25CB"}
+                            <div class="flex justify-center gap-s">
+                                ${c?"":`<button class="icon-btn ghost" title="Duplicar serie" aria-label="Duplicar serie ${m+1}"
+                                    data-action="duplicateSet" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}" data-set-idx="${m}">\u29C9</button>`}
+                                <button class="icon-btn check-btn ${O?"done":""}"
+                                    data-action="openSetModal" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}" data-set-idx="${m}">
+                                    ${O?"\u2714":"\u25CB"}
                                 </button>
                             </div>
-                        </div>`;
-          }).join("")}
-                    ${!locked ? `<button class="ghost w-full mt-m" data-action="addSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">+ Set Extra</button>` : ""}
+                        </div>`}).join("")}
+                    ${c?"":`
+                    <div class="flex gap-s mt-m">
+                        <button class="ghost w-full" data-action="addSet" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}">+ Set Extra</button>
+                        <button class="secondary w-full" data-action="useLastValidSet" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}">\u2913 \xDAltimo v\xE1lido</button>
+                    </div>`}
                 </div>
-                
+
                 <div class="card">
-                    <label class="text-small text-muted mb-m display-block">Notas del Ejercicio</label>
-                    <textarea rows="3" placeholder="Sensaciones, ajustes..." ${locked ? "disabled" : ""}
-                        data-change-action="updateExerciseNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.notes || "")}</textarea>
+                    <div class="flex justify-between align-center">
+                        <label class="text-small text-muted mb-m display-block">Recomendaciones</label>
+                        <button type="button" class="ghost small" data-action="aiRecommend" ${c?"disabled":""} title="Sugerir con IA local">\u2728 IA</button>
+                    </div>
+                    <textarea rows="2" placeholder="Objetivo, tempo, salud..." ${c?"disabled":""}
+                        data-change-action="updateExerciseRecommendations" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}">${r.esc(o.recommendations||"")}</textarea>
+                    <label class="text-small text-muted mb-m display-block mt-m">Notas del Ejercicio</label>
+                    <textarea rows="3" placeholder="Sensaciones, ajustes..." ${c?"disabled":""}
+                        data-change-action="updateExerciseNote" data-week-id="${r.esc(a)}" data-session-id="${r.esc(s)}" data-exercise-id="${r.esc(n)}">${r.esc(o.notes||"")}</textarea>
                 </div>
-                
-                ${!locked && nextEx ? `
-                    <button class="primary w-full mt-m" data-action="openExercise" data-exercise-id="${utils.esc(nextEx.exercise_id)}">
-                        Siguiente: ${utils.esc(nextEx.name)} \u2192
+
+                ${!c&&b?`
+                    <button class="primary w-full mt-m" data-action="openExercise" data-exercise-id="${r.esc(b.exercise_id)}">
+                        Siguiente: ${r.esc(b.name)} \u2192
                     </button>
-                ` : ""}
-                ${!locked && !nextEx ? `
-                    <button class="secondary w-full mt-m" data-action="openSession" data-session-id="${utils.esc(sId)}">
+                `:""}
+                ${!c&&!b?`
+                    <button class="secondary w-full mt-m" data-action="openSession" data-session-id="${r.esc(s)}">
                         \u2190 Volver a Sesi\xF3n
                     </button>
-                ` : ""}
+                `:""}
             </div>
-        `;
-        },
-        renderAnalytics: async () => {
-          const { getDb: getDb2, getState: getState2 } = await getUiDeps();
-          const db2 = getDb2();
-          const state2 = getState2();
-          const variants = analytics.getVariants(db2);
-          const selected = state2.analyticsExerciseKey || variants[0]?.exercise_key || null;
-          const bounds = analytics.periodBounds(state2.analyticsPeriod, db2.seasons);
-          const metrics = analytics.summarize(db2, selected, bounds);
-          const activeSeason = Object.values(db2.seasons || {}).find((season) => !season.end_date);
-          const display = (value, suffix = "") => value === null || value === void 0 ? "\u2014" : `${value}${suffix}`;
-          const periods = [["active_season", "Temporada", !activeSeason], ["last_30_days", "\xDAltimo mes"], ["last_3_months", "3 meses"], ["last_6_months", "6 meses"], ["last_year", "1 a\xF1o"], ["all_time", "Toda la vida"], ...Object.values(db2.seasons || {}).filter((season) => season.end_date).sort((a, b) => b.start_date.localeCompare(a.start_date)).map((season) => [`season:${season.season_id}`, season.name])];
-          const performance = analytics.movingTrend(metrics.exposures);
-          const values = performance.map((item) => item.adjusted_e1rm);
-          const y = (value) => 90 - (value - Math.min(...values)) / (Math.max(...values) - Math.min(...values) || 1) * 70;
-          const x = (index) => performance.length === 1 ? 150 : 10 + index * 280 / (performance.length - 1);
-          const polyline = performance.length > 1 ? performance.map((item, index) => `${x(index)},${y(item.adjusted_e1rm)}`).join(" ") : "";
-          const trendLine = performance.length > 1 ? performance.map((item, index) => `${x(index)},${y(item.trend)}`).join(" ") : "";
-          const weekly = analytics.weeklyLoad(db2, selected, bounds);
-          const intensity = analytics.intensityDistribution(db2, selected, bounds);
-          const comparable = analytics.comparableRir(db2, selected, bounds);
-          const maxLoad = Math.max(...weekly.map((item) => item.tonnage), 1);
-          const selectedSeasonId = state2.analyticsPeriod?.startsWith("season:") ? state2.analyticsPeriod.slice(7) : null;
-          const seasonReport = selectedSeasonId ? (await Promise.resolve().then(() => (init_seasons(), seasons_exports))).seasons.summary(db2, selectedSeasonId) : null;
-          ui.app.innerHTML = `
-            <header><button type="button" class="ghost" data-action="goHome">\u2190 Inicio</button><h3>An\xE1lisis de Esfuerzo</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button></header>
+        `,_.bindTimerBar()},renderAnalytics:async()=>{let{getDb:e,getState:t}=await F(),a=e(),s=t(),n=y.getVariants(a),o=s.analyticsExerciseKey||n[0]?.exercise_key||null,i=Object.values(a.seasons||{}).find(f=>!f.end_date),c=(f,M="")=>f==null?"\u2014":`${f}${M}`,d=[["active_season","Temporada",!i],["last_30_days","\xDAltimo mes"],["last_3_months","3 meses"],["last_6_months","6 meses"],["last_year","1 a\xF1o"],["all_time","Toda la vida"],...Object.values(a.seasons||{}).filter(f=>f.end_date).sort((f,M)=>M.start_date.localeCompare(f.start_date)).map(f=>[`season:${f.season_id}`,f.name])],l=s.analyticsPeriod?.startsWith("season:")?s.analyticsPeriod.slice(7):null,u=`${s.analyticsPeriod??""}|${o??""}`,p=a?.modified_at||"",b=We.db===a&&We.modifiedAt===p&&We.key===u?We.value:null;if(!b){let f=y.periodBounds(s.analyticsPeriod,a.seasons),M=y.summarize(a,o,f),j=l?(await Promise.resolve().then(()=>(le(),ce))).seasons.summary(a,l):null;b={metrics:M,performance:y.movingTrend(M.exposures),weekly:y.weeklyLoad(a,o,f),intensity:y.intensityDistribution(a,o,f),comparable:y.comparableRir(a,o,f),seasonReport:j},We={db:a,modifiedAt:p,key:u,value:b}}let{metrics:w,performance:m,weekly:S,intensity:I,comparable:z,seasonReport:C}=b,O=m.map(f=>f.adjusted_e1rm),q=O.length?Math.min(...O):0,K=O.length?Math.max(...O):0,ae=f=>90-(f-q)/(K-q||1)*70,J=f=>m.length===1?150:10+f*280/(m.length-1),N=m.length>1?m.map((f,M)=>`${J(M)},${ae(f.adjusted_e1rm)}`).join(" "):"",$=m.length>1?m.map((f,M)=>`${J(M)},${ae(f.trend)}`).join(" "):"",L=Math.max(...S.map(f=>f.tonnage),1);_.app.innerHTML=`
+            <header><button type="button" class="ghost" data-action="goHome">\u2190 Inicio</button><h3>An\xE1lisis de Esfuerzo</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme">${_.getThemeIcon()}</button></header>
             <main class="container analytics-view">
-                <section class="card"><div class="flex justify-between align-center"><strong>${activeSeason ? utils.esc(activeSeason.name) : "Sin temporada activa"}</strong><div class="flex gap-s"><button type="button" class="secondary small" data-action="createSeason">${activeSeason ? "Nueva" : "Crear"} temporada</button>${activeSeason ? '<button type="button" class="ghost small" data-action="closeActiveSeason">Cerrar</button>' : ""}<button type="button" class="ghost small" data-action="manageSeasons">Gestionar</button></div></div>${activeSeason ? `<button type="button" class="ghost small mt-m" data-action="exportSeasonJSON" data-season-id="${utils.esc(activeSeason.season_id)}">Exportar resumen</button>` : ""}</section>
-                <label class="text-small text-muted">Periodo<select data-change-action="selectAnalyticsPeriod">${periods.map(([id, label, disabled]) => `<option value="${utils.esc(id)}" ${disabled ? "disabled" : ""} ${id === state2.analyticsPeriod && !disabled ? "selected" : ""}>${utils.esc(label)}${disabled ? " (crea una temporada)" : ""}</option>`).join("")}</select></label>
-                <label class="text-small text-muted">Variante<select data-change-action="selectAnalyticsVariant">${variants.length ? variants.map((item) => `<option value="${utils.esc(item.exercise_key)}" ${item.exercise_key === selected ? "selected" : ""}>${utils.esc(item.display_name)}${item.equipment_name !== "General" ? ` (${utils.esc(item.equipment_name)})` : ""}</option>`).join("") : "<option>Sin series completadas</option>"}</select></label>
+                <section class="card"><div class="flex justify-between align-center"><strong>${i?r.esc(i.name):"Sin temporada activa"}</strong><div class="flex gap-s"><button type="button" class="secondary small" data-action="createSeason">${i?"Nueva":"Crear"} temporada</button>${i?'<button type="button" class="ghost small" data-action="closeActiveSeason">Cerrar</button>':""}<button type="button" class="ghost small" data-action="manageSeasons">Gestionar</button></div></div>${i?`<button type="button" class="ghost small mt-m" data-action="exportSeasonJSON" data-season-id="${r.esc(i.season_id)}">Exportar resumen</button>`:""}</section>
+                <label class="text-small text-muted">Periodo<select data-change-action="selectAnalyticsPeriod">${d.map(([f,M,j])=>`<option value="${r.esc(f)}" ${j?"disabled":""} ${f===s.analyticsPeriod&&!j?"selected":""}>${r.esc(M)}${j?" (crea una temporada)":""}</option>`).join("")}</select></label>
+                <label class="text-small text-muted">Variante<select data-change-action="selectAnalyticsVariant">${n.length?n.map(f=>`<option value="${r.esc(f.exercise_key)}" ${f.exercise_key===o?"selected":""}>${r.esc(f.display_name)}${f.equipment_name!=="General"?` (${r.esc(f.equipment_name)})`:""}</option>`).join(""):"<option>Sin series completadas</option>"}</select></label>
                 <section class="analytics-grid" aria-label="Resumen del periodo">
-                    <article class="card"><span class="text-small text-muted">e1RM referencia</span><strong>${display(metrics.reference_e1rm, " kg")}</strong></article>
-                    <article class="card"><span class="text-small text-muted">Cambio</span><strong>${display(metrics.change, " kg")}</strong></article>
-                    <article class="card"><span class="text-small text-muted">Tonelaje</span><strong>${display(metrics.tonnage, " kg")}</strong></article>
-                    <article class="card"><span class="text-small text-muted">Series duras / RIR</span><strong>${metrics.hard_sets} / ${display(metrics.average_rir)}</strong></article>
-                    <article class="card"><span class="text-small text-muted">Adherencia</span><strong>${display(metrics.adherence, "%")}</strong><small>${metrics.completed_sessions}/${metrics.planned_sessions} sesiones</small></article>
+                    <article class="card"><span class="text-small text-muted">e1RM referencia</span><strong>${c(w.reference_e1rm," kg")}</strong></article>
+                    <article class="card"><span class="text-small text-muted">Cambio</span><strong>${c(w.change," kg")}</strong></article>
+                    <article class="card"><span class="text-small text-muted">Tonelaje</span><strong>${c(w.tonnage," kg")}</strong></article>
+                    <article class="card"><span class="text-small text-muted">Series duras / RIR</span><strong>${w.hard_sets} / ${c(w.average_rir)}</strong></article>
+                    <article class="card"><span class="text-small text-muted">Adherencia</span><strong>${c(w.adherence,"%")}</strong><small>${w.completed_sessions}/${w.planned_sessions} sesiones</small></article>
                 </section>
-                <section class="card"><h3>Rendimiento</h3>${performance.length ? `<svg class="analytics-chart" viewBox="0 0 300 100" role="img" aria-label="Evoluci\xF3n por mejor e1RM de cada sesi\xF3n">${polyline ? `<polyline fill="none" stroke="var(--accent)" stroke-width="3" points="${polyline}"/>` : ""}${trendLine ? `<polyline fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="4" points="${trendLine}"/>` : ""}${performance.map((item, index) => `<circle cx="${x(index)}" cy="${y(item.adjusted_e1rm)}" r="4" fill="var(--accent)"><title>${utils.esc(`${item.date}: ${item.load} kg \xD7 ${item.reps}, RIR ${item.rir}, e1RM ${item.adjusted_e1rm} kg`)}</title></circle>`).join("")}</svg><div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Serie</th><th>e1RM</th><th>Tendencia</th></tr></thead><tbody>${performance.map((item) => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} \xD7 ${item.reps} @${item.rir}</td><td>${item.adjusted_e1rm} kg</td><td>${item.consolidated ? `${item.trend} kg` : "En formaci\xF3n"}</td></tr>`).join("")}</tbody></table></div>` : '<p class="text-muted">A\xFAn no hay exposiciones de alta confianza.</p>'}<p class="text-small text-muted">Cada punto es la mejor serie v\xE1lida de una sesi\xF3n. La l\xEDnea discontinua es la media de las tres \xFAltimas exposiciones.</p></section>
-                <section class="card"><h3>Volumen semanal</h3>${weekly.length ? `<div class="bar-chart" role="img" aria-label="Tonelaje y series duras por semana">${weekly.map((item) => `<div><div class="bar" style="height:${item.tonnage ? Math.max(3, item.tonnage / maxLoad * 100) : 0}px"></div><small>${utils.esc(item.week.slice(5))}</small></div>`).join("")}</div><div class="table-scroll"><table class="progress-table"><thead><tr><th>Semana</th><th>Tonelaje</th><th>Series duras</th><th>Reps</th></tr></thead><tbody>${weekly.map((item) => `<tr><td>${utils.esc(item.week)}</td><td>${item.tonnage} kg</td><td>${item.hard_sets}</td><td>${item.reps}</td></tr>`).join("")}</tbody></table></div>` : '<p class="text-muted">No hay volumen registrado en este periodo.</p>'}<p class="text-small text-muted">Las semanas sin carga conservan su espacio y se muestran con cero.</p></section>
-                <section class="card"><h3>Distribuci\xF3n de intensidad</h3>${intensity.some((item) => item.reps) ? `<ul class="metric-list">${intensity.map((item) => `<li>${item.label}: <strong>${item.reps} reps</strong></li>`).join("")}</ul>` : '<p class="text-muted">No hay e1RM de referencia suficiente para clasificar intensidad.</p>'}</section>
-                <section class="card"><h3>RIR a carga comparable</h3>${comparable ? `<p>${comparable.load} kg: RIR medio <strong>${comparable.average_rir}</strong> (${comparable.observations.length} series exactas)</p>` : '<p class="text-muted">A\xFAn no hay suficientes series comparables.</p>'}</section>
-                ${seasonReport ? `<section class="card"><h3>Comparativa de temporada</h3><p class="text-small text-muted">${utils.esc(seasonReport.season.objective)} \xB7 ${utils.esc(seasonReport.season.start_date)} a ${utils.esc(seasonReport.season.end_date || "")}</p>${seasonReport.exercises.length ? `<ul class="metric-list">${seasonReport.exercises.map((item) => `<li><span>${utils.esc(item.exercise_key)}</span><span>${display(item.metrics.best_e1rm, " kg")} ${item.previous?.best_e1rm !== null && item.previous?.best_e1rm !== void 0 ? `vs ${item.previous.best_e1rm} kg` : ""}</span></li>`).join("")}</ul>` : '<p class="text-muted">Esta temporada no tiene variantes prioritarias.</p>'}</section>` : ""}
-                <section class="card"><h3>Hist\xF3rico del periodo</h3>${metrics.observations.length ? `<div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Carga</th><th>RIR</th><th>e1RM</th><th>Confianza</th></tr></thead><tbody>${metrics.observations.map((item) => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} \xD7 ${item.reps}</td><td>${item.rir_is_open_ended ? "4+" : item.rir ?? "\u2014"}</td><td>${display(item.adjusted_e1rm, " kg")}</td><td>${utils.esc(item.confidence)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="text-muted">No hay series completadas para este periodo.</p>'}</section>
-            </main>`;
-        },
-        renderHistory: async () => {
-          const exercises = analytics.getAllExercises();
-          const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-          ui.app.innerHTML = `
+                <section class="card"><h3>Rendimiento</h3>${m.length?`<svg class="analytics-chart" viewBox="0 0 300 100" role="img" aria-label="Evoluci\xF3n por mejor e1RM de cada sesi\xF3n">${N?`<polyline fill="none" stroke="var(--accent)" stroke-width="3" points="${N}"/>`:""}${$?`<polyline fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="4" points="${$}"/>`:""}${m.map((f,M)=>`<circle cx="${J(M)}" cy="${ae(f.adjusted_e1rm)}" r="4" fill="var(--accent)"><title>${r.esc(`${f.date}: ${f.load} kg \xD7 ${f.reps}, RIR ${f.rir}, e1RM ${f.adjusted_e1rm} kg`)}</title></circle>`).join("")}</svg><div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Serie</th><th>e1RM</th><th>Tendencia</th></tr></thead><tbody>${m.map(f=>`<tr><td>${r.esc(f.date)}</td><td>${f.load} \xD7 ${f.reps} @${f.rir}</td><td>${f.adjusted_e1rm} kg</td><td>${f.consolidated?`${f.trend} kg`:"En formaci\xF3n"}</td></tr>`).join("")}</tbody></table></div>`:'<p class="text-muted">A\xFAn no hay exposiciones de alta confianza.</p>'}<p class="text-small text-muted">Cada punto es la mejor serie v\xE1lida de una sesi\xF3n. La l\xEDnea discontinua es la media de las tres \xFAltimas exposiciones.</p></section>
+                <section class="card"><h3>Volumen semanal</h3>${S.length?`<div class="bar-chart" role="img" aria-label="Tonelaje y series duras por semana">${S.map(f=>`<div><div class="bar" style="height:${f.tonnage?Math.max(3,f.tonnage/L*100):0}px"></div><small>${r.esc(f.week.slice(5))}</small></div>`).join("")}</div><div class="table-scroll"><table class="progress-table"><thead><tr><th>Semana</th><th>Tonelaje</th><th>Series duras</th><th>Reps</th></tr></thead><tbody>${S.map(f=>`<tr><td>${r.esc(f.week)}</td><td>${f.tonnage} kg</td><td>${f.hard_sets}</td><td>${f.reps}</td></tr>`).join("")}</tbody></table></div>`:'<p class="text-muted">No hay volumen registrado en este periodo.</p>'}<p class="text-small text-muted">Las semanas sin carga conservan su espacio y se muestran con cero.</p></section>
+                <section class="card"><h3>Distribuci\xF3n de intensidad</h3>${I.some(f=>f.reps)?`<ul class="metric-list">${I.map(f=>`<li>${f.label}: <strong>${f.reps} reps</strong></li>`).join("")}</ul>`:'<p class="text-muted">No hay e1RM de referencia suficiente para clasificar intensidad.</p>'}</section>
+                <section class="card"><h3>RIR a carga comparable</h3>${z?`<p>${z.load} kg: RIR medio <strong>${z.average_rir}</strong> (${z.observations.length} series exactas)</p>`:'<p class="text-muted">A\xFAn no hay suficientes series comparables.</p>'}</section>
+                ${C?`<section class="card"><h3>Comparativa de temporada</h3><p class="text-small text-muted">${r.esc(C.season.objective)} \xB7 ${r.esc(C.season.start_date)} a ${r.esc(C.season.end_date||"")}</p>${C.exercises.length?`<ul class="metric-list">${C.exercises.map(f=>`<li><span>${r.esc(f.exercise_key)}</span><span>${c(f.metrics.best_e1rm," kg")} ${f.previous?.best_e1rm!==null&&f.previous?.best_e1rm!==void 0?`vs ${f.previous.best_e1rm} kg`:""}</span></li>`).join("")}</ul>`:'<p class="text-muted">Esta temporada no tiene variantes prioritarias.</p>'}</section>`:""}
+                <section class="card"><h3>Hist\xF3rico del periodo</h3>${w.observations.length?(()=>{let f=s.analyticsObsPage||0,M=w.observations.slice(0,(f+1)*Oe),j=w.observations.length-M.length;return`<div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Carga</th><th>RIR</th><th>e1RM</th><th>Confianza</th></tr></thead><tbody>${M.map(se=>`<tr><td>${r.esc(se.date)}</td><td>${se.load} \xD7 ${se.reps}</td><td>${se.rir_is_open_ended?"4+":se.rir??"\u2014"}</td><td>${c(se.adjusted_e1rm," kg")}</td><td>${r.esc(se.confidence)}</td></tr>`).join("")}</tbody></table></div>${j>0?`<button type="button" class="secondary w-full mt-m" data-action="loadMoreObservations">Ver m\xE1s (${j} restantes)</button>`:""}`})():'<p class="text-muted">No hay series completadas para este periodo.</p>'}</section>
+            </main>`},renderHistory:async()=>{let{getState:e}=await F(),t=e(),a=y.getAllExercises(),s=String(t.historyQuery||"").trim().toLowerCase(),n=s?a.filter(d=>_.exerciseSearchText(d).includes(s)):a,o=t.historyPage||0,i=n.slice(0,(o+1)*Oe),c=n.length-i.length;_.app.innerHTML=`
             <header>
                 <button type="button" class="ghost" data-action="goHome">\u2190 Volver</button>
                 <h3>Historial</h3>
-                <button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button>
+                <button type="button" class="icon-btn ghost" data-action="toggleTheme">${_.getThemeIcon()}</button>
             </header>
             <div class="container">
                 <div class="flex justify-between align-center mb-m">
                     <h2 class="mb-m">Progreso</h2>
                     <button type="button" class="secondary small" data-action="exportAllRMs">\u{1F4E5} Exportar Todo</button>
                 </div>
-                ${exercises.length === 0 ? `
-                    <div class="card text-center text-muted">
+                ${a.length>Oe?`<input type="search" class="list-search" placeholder="Buscar ejercicio..." data-input-action="filterHistory" aria-label="Buscar ejercicio" value="${r.esc(t.historyQuery||"")}" style="width:100%; margin-bottom:12px;">`:""}
+                ${n.length===0?s?`<div class="card text-center text-muted">Ning\xFAn ejercicio coincide con \xAB${r.esc(t.historyQuery)}\xBB.</div>`:`<div class="card text-center text-muted">
                         No hay datos de ejercicios completados.
-                    </div>
-                ` : ""}
-                ${exercises.map((variant) => {
-            const best1RM = analytics.getBest1RM(variant.exercise_key);
-            const history = analytics.getExerciseHistory(variant.exercise_key);
-            const lastSession = history[0];
-            return `
-                        <div class="card" data-action="openExerciseHistory" data-ex-key="${utils.esc(variant.exercise_key)}" role="button" tabindex="0">
+                    </div>`:""}
+                ${i.map(d=>{let l=y.getExerciseCardSummary(d.exercise_key),u=l.best1RM,p=l.last,b=l.count;return`
+                        <div class="card" data-action="openExerciseHistory" data-ex-key="${r.esc(d.exercise_key)}" role="button" tabindex="0">
                             <div class="flex justify-between align-center mb-m">
-                                <h3>${utils.esc(variant.display_name)}${variant.equipment_name !== "General" ? ` (${utils.esc(variant.equipment_name)})` : ""}</h3>
-                                ${best1RM ? `<span class="rm-badge">${utils.esc(best1RM)} kg</span>` : ""}
+                                <h3>${r.esc(d.display_name)}${d.equipment_name!=="General"?` (${r.esc(d.equipment_name)})`:""}</h3>
+                                ${u?`<span class="rm-badge">${r.esc(u)} kg</span>`:""}
                             </div>
                             <div class="text-small text-muted">
-                                ${lastSession ? `\xDAltimo: ${utils.formatDate(lastSession.date)} - ${utils.esc(lastSession.load)}kg \xD7 ${utils.esc(lastSession.reps)}` : "Sin datos"}
+                                ${p?`\xDAltimo: ${r.formatDate(p.date)} - ${r.esc(p.load)}kg \xD7 ${r.esc(p.reps)}`:"Sin datos"}
                             </div>
                             <div class="text-small text-muted mt-m">
-                                ${history.length} ${history.length === 1 ? "serie" : "series"} registradas
+                                ${b} ${b===1?"serie":"series"} registradas
                             </div>
                         </div>
-                    `;
-          }).join("")}
+                    `}).join("")}
+                ${c>0?`<button type="button" class="secondary w-full mt-m" data-action="loadMoreHistory">Ver m\xE1s (${c} restantes)</button>`:""}
             </div>
-        `;
-        },
-        renderExerciseHistory: async () => {
-          const { getState: getState2 } = await getUiDeps();
-          const state2 = getState2();
-          const exName = state2.historyExercise;
-          const variant = analytics.getVariants().find((item) => item.exercise_key === exName);
-          const records = analytics.get1RMRecords(exName);
-          const monthlySummary = analytics.get1RMMonthlySummary(exName);
-          const recentSets = analytics.getRecentSets(exName, 30);
-          const best1RM = analytics.getBest1RM(exName);
-          const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-          ui.app.innerHTML = `
+        `},renderExerciseHistory:async()=>{let{getState:e}=await F(),t=e(),a=t.historyExercise,s=y.getVariants().find(p=>p.exercise_key===a),n=y.get1RMRecords(a),o=t.recordsPage||0,i=n.slice(0,(o+1)*Oe),c=n.length-i.length,d=y.get1RMMonthlySummary(a),l=y.getRecentSets(a,30),u=y.getBest1RM(a);_.app.innerHTML=`
             <header>
                 <button type="button" class="ghost" data-action="openHistory">\u2190 Historial</button>
                 <h3>Progreso</h3>
-                <button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button>
+                <button type="button" class="icon-btn ghost" data-action="toggleTheme">${_.getThemeIcon()}</button>
             </header>
             <div class="container">
                 <div class="card">
-                    <h2 class="mb-m">${utils.esc(variant ? `${variant.display_name} (${variant.equipment_name})` : exName)}</h2>
-                    ${best1RM ? `
+                    <h2 class="mb-m">${r.esc(s?`${s.display_name} (${s.equipment_name})`:a)}</h2>
+                    ${u?`
                         <div class="flex justify-between align-center mb-m">
                             <span class="text-small text-muted">Mejor 1RM Estimado</span>
-                            <span class="rm-badge" style="font-size: 1.1rem;">${utils.esc(best1RM)} kg</span>
+                            <span class="rm-badge" style="font-size: 1.1rem;">${r.esc(u)} kg</span>
                         </div>
-                    ` : ""}
+                    `:""}
                 </div>
                 
                 <details class="mb-m" open>
                     <summary>\u{1F4C8} Evoluci\xF3n de 1RM (R\xE9cords)</summary>
                     <div class="card mt-m">
-                        ${records.length === 0 ? '<p class="text-small text-muted text-center">Sin r\xE9cords a\xFAn</p>' : ""}
-                        ${records.map((r, idx) => `
-                            <div class="flex justify-between align-center" style="padding: 12px 0; ${idx < records.length - 1 ? "border-bottom: 1px solid var(--border);" : ""}">
+                        ${n.length===0?'<p class="text-small text-muted text-center">Sin r\xE9cords a\xFAn</p>':""}
+                        ${i.map((p,b)=>`
+                            <div class="flex justify-between align-center" style="padding: 12px 0; ${b<i.length-1?"border-bottom: 1px solid var(--border);":""}">
                                 <div>
-                                    <div class="font-bold">${utils.esc(r.value)} kg</div>
-                                    <div class="text-small text-muted">${utils.formatDate(r.date)}</div>
+                                    <div class="font-bold">${r.esc(p.value)} kg</div>
+                                    <div class="text-small text-muted">${r.formatDate(p.date)}</div>
                                 </div>
                                 <div class="text-small">
-                                    ${utils.esc(r.load)}kg \xD7 ${utils.esc(r.reps)}
-                                    ${r.improvement > 0 ? `<span style="color: var(--accent)"> (+${utils.esc(r.improvement.toFixed(1))})</span>` : ""}
+                                    ${r.esc(p.load)}kg \xD7 ${r.esc(p.reps)}
+                                    ${p.improvement>0?`<span style="color: var(--accent)"> (+${r.esc(p.improvement.toFixed(1))})</span>`:""}
                                 </div>
                             </div>
                         `).join("")}
+                        ${c>0?`<button type="button" class="secondary w-full mt-m" data-action="loadMoreRecords">Ver m\xE1s (${c} restantes)</button>`:""}
                     </div>
                 </details>
                 
                 <details class="mb-m">
                     <summary>\u{1F4C5} Resumen Mensual (Mejor 1RM)</summary>
                     <div class="card mt-m">
-                        ${monthlySummary.length === 0 ? '<p class="text-small text-muted text-center">Sin datos mensuales</p>' : ""}
-                        ${monthlySummary.map((m, idx) => `
-                            <div class="flex justify-between align-center" style="padding: 12px 0; ${idx < monthlySummary.length - 1 ? "border-bottom: 1px solid var(--border);" : ""}">
+                        ${d.length===0?'<p class="text-small text-muted text-center">Sin datos mensuales</p>':""}
+                        ${d.map((p,b)=>`
+                            <div class="flex justify-between align-center" style="padding: 12px 0; ${b<d.length-1?"border-bottom: 1px solid var(--border);":""}">
                                 <div>
-                                    <div class="font-bold">${utils.formatMonth(m.month)}</div>
-                                    <div class="text-small text-muted">${utils.formatDate(m.date)}</div>
+                                    <div class="font-bold">${r.formatMonth(p.month)}</div>
+                                    <div class="text-small text-muted">${r.formatDate(p.date)}</div>
                                 </div>
                                 <div class="text-small">
-                                    <span class="rm-badge">${utils.esc(m.value)} kg</span>
-                                    <div class="text-muted">${utils.esc(m.load)}kg \xD7 ${utils.esc(m.reps)}</div>
+                                    <span class="rm-badge">${r.esc(p.value)} kg</span>
+                                    <div class="text-muted">${r.esc(p.load)}kg \xD7 ${r.esc(p.reps)}</div>
                                 </div>
                             </div>
                         `).join("")}
@@ -2017,7 +662,7 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                 <details class="mb-m" open>
                     <summary>\u{1F5D3}\uFE0F Sets Recientes (\xFAltimo mes)</summary>
                     <div class="card mt-m">
-                        ${recentSets.length === 0 ? '<p class="text-small text-muted text-center">Sin sets recientes</p>' : ""}
+                        ${l.length===0?'<p class="text-small text-muted text-center">Sin sets recientes</p>':""}
                         <table class="progress-table">
                             <thead>
                                 <tr>
@@ -2030,14 +675,14 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                                 </tr>
                             </thead>
                             <tbody>
-                                ${recentSets.map((h) => `
+                                ${l.map(p=>`
                                     <tr>
-                                        <td class="text-small">${utils.formatDate(h.date)}</td>
-                                        <td>${utils.esc(h.setIndex)}</td>
-                                        <td><strong>${utils.esc(h.reps)}</strong></td>
-                                        <td><strong>${utils.esc(h.load)}</strong></td>
-                                        <td class="text-small text-muted">${utils.esc(h.estimated1RM || "-")}</td>
-                                        <td class="text-small">${h.rir !== null ? utils.esc(h.rir_is_open_ended ? "4+" : h.rir === 4 ? "4 (hist\xF3rico)" : h.rir) : "-"}</td>
+                                        <td class="text-small">${r.formatDate(p.date)}</td>
+                                        <td>${r.esc(p.setIndex)}</td>
+                                        <td><strong>${r.esc(p.reps)}</strong></td>
+                                        <td><strong>${r.esc(p.load)}</strong></td>
+                                        <td class="text-small text-muted">${r.esc(p.estimated1RM||"-")}</td>
+                                        <td class="text-small">${p.rir!==null?r.esc(p.rir_is_open_ended?"4+":p.rir===4?"4 (hist\xF3rico)":p.rir):"-"}</td>
                                     </tr>
                                 `).join("")}
                             </tbody>
@@ -2048,46 +693,45 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                 <div class="card">
                     <h3 class="mb-m">Exportar Hist\xF3rico Completo</h3>
                     <div class="export-row">
-                        <button class="secondary" data-action="exportExerciseCSV" data-ex-key="${utils.esc(exName)}">
+                        <button class="secondary" data-action="exportExerciseCSV" data-ex-key="${r.esc(a)}">
                             \u{1F4CA} CSV
                         </button>
-                        <button class="secondary" data-action="exportExerciseJSON" data-ex-key="${utils.esc(exName)}">
+                        <button class="secondary" data-action="exportExerciseJSON" data-ex-key="${r.esc(a)}">
                             \u{1F4C4} JSON
                         </button>
                     </div>
                 </div>
             </div>
-        `;
-        },
-        renderModal: async () => {
-          const { getState: getState2 } = await getUiDeps();
-          const state2 = getState2();
-          const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-          if (state2.modal === "season_form") {
-            const { getDb: getDb2 } = await getUiDeps();
-            const variants = analytics.getVariants(getDb2());
-            const now = /* @__PURE__ */ new Date();
-            const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-            ui.app.innerHTML = `<div class="modal-overlay"><form class="modal-content" role="dialog" aria-modal="true" aria-labelledby="season_form_title" data-submit-action="submitSeasonForm"><h3 id="season_form_title">Crear temporada</h3><label>Nombre<input id="season_name" required maxlength="80"></label><label>Inicio<input id="season_start" type="date" value="${today}" required></label><label>Objetivo<select id="season_objective"><option value="strength">Fuerza</option><option value="hypertrophy">Hipertrofia</option><option value="maintenance">Mantenimiento</option><option value="return">Vuelta</option></select></label><fieldset><legend>Variantes prioritarias</legend>${variants.map((item) => `<label><input type="checkbox" name="season_priority" value="${utils.esc(item.exercise_key)}"> ${utils.esc(item.display_name)} (${utils.esc(item.equipment_name)})</label>`).join("")}</fieldset><label>Notas<textarea id="season_notes" maxlength="500"></textarea></label><div class="flex gap-s"><button class="primary" type="submit">Crear y activar</button><button class="ghost" type="button" data-action="closeModal">Cancelar</button></div></form></div>`;
-            document.getElementById("season_name")?.focus();
-            return;
-          }
-          if (state2.modal === "season_confirm") {
-            const prepared = state2.seasonPrepared;
-            ui.app.innerHTML = `<div class="modal-overlay"><div class="modal-content" role="dialog" aria-modal="true"><h3>Confirmar cierre</h3><p>Se cerrar\xE1 ${utils.esc(prepared.activeSeason.name)} el ${utils.esc(prepared.proposedCloseDate)} antes de crear ${utils.esc(prepared.season.name)}.</p><div class="flex gap-s"><button type="button" class="primary" data-action="confirmSeasonCreate">Confirmar</button><button type="button" class="ghost" data-action="closeModal">Cancelar</button></div></div></div>`;
-            return;
-          }
-          if (state2.modal === "season_manage") {
-            const { getDb: getDb2 } = await getUiDeps();
-            const { seasons: seasons2 } = await Promise.resolve().then(() => (init_seasons(), seasons_exports));
-            const list = seasons2.list(getDb2());
-            ui.app.innerHTML = `<div class="modal-overlay"><div class="modal-content" role="dialog" aria-modal="true"><h3>Gestionar temporadas</h3>${list.map((season) => `<article class="card"><strong>${utils.esc(season.name)}</strong><p class="text-small">${utils.esc(season.start_date)}${season.end_date ? ` \u2013 ${utils.esc(season.end_date)}` : " \xB7 activa"}</p><button type="button" class="secondary" data-action="exportSeasonJSON" data-season-id="${utils.esc(season.season_id)}">Exportar</button><button type="button" class="danger" data-action="deleteSeasonFromManage" data-season-id="${utils.esc(season.season_id)}">Borrar metadatos</button></article>`).join("") || "<p>Sin temporadas.</p>"}<button type="button" class="ghost" data-action="closeModal">Cerrar</button></div></div>`;
-            return;
-          }
-          const { backup: backup2 } = await Promise.resolve().then(() => (init_backup(), backup_exports));
-          if (state2.modal === "help") {
-            const { LLM_PROMPT_TEMPLATE: LLM_PROMPT_TEMPLATE2 } = await Promise.resolve().then(() => (init_config(), config_exports));
-            ui.app.innerHTML = `
+        `},renderModal:async()=>{let{getState:e}=await F(),t=e(),{actions:a}=await Promise.resolve().then(()=>(Y(),Q));if(t.modal==="confirm"&&t.dialog){_.app.innerHTML=_.renderConfirmDialog(t.dialog);return}if(t.modal==="form"&&t.form){_.app.innerHTML=_.renderFormDialog(t.form),document.getElementById(`form_${t.form.fields[0]?.name}`)?.focus();return}if(t.modal==="import_preview"&&t.importPreview){let n=t.importPreview;_.app.innerHTML=`
+                <div class="modal-overlay">
+                    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+                        <h3 id="preview-title">Preview de importaci\xF3n</h3>
+                        <div class="card mt-m">
+                            <div class="flex justify-between mb-s"><span class="text-small text-muted">Semana</span><strong>#${r.esc(n.weekNumber)} \xB7 ${r.esc(n.source)}</strong></div>
+                            <div class="flex justify-between mb-s"><span class="text-small text-muted">Sesiones</span><strong>${r.esc(n.sessions)}</strong></div>
+                            <div class="flex justify-between mb-s"><span class="text-small text-muted">Ejercicios</span><strong>${r.esc(n.exercises)}</strong></div>
+                            <div class="flex justify-between"><span class="text-small text-muted">Series</span><strong>${r.esc(n.sets)}</strong></div>
+                        </div>
+                        ${n.sessionTitles?.length?`<div class="card"><div class="text-small text-muted mb-s">D\xEDas:</div><ul class="metric-list">${n.sessionTitles.map(o=>`<li>${r.esc(o)}</li>`).join("")}</ul></div>`:""}
+                        ${n.warnings?.length?`<div class="card" style="border-color: var(--warning, #f59e0b);"><strong>\u26A0\uFE0F Avisos</strong><ul class="metric-list">${n.warnings.map(o=>`<li>${r.esc(o)}</li>`).join("")}</ul></div>`:""}
+                        <div class="flex gap-s mt-m">
+                            <button type="button" class="primary w-full" data-action="confirmImportPreview">Importar</button>
+                            <button type="button" class="ghost w-full" data-action="discardImport">Cancelar</button>
+                        </div>
+                    </div>
+                </div>`;return}if(t.modal==="ai_output"&&t.aiOutput){let n=t.aiOutput;_.app.innerHTML=`
+                <div class="modal-overlay">
+                    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="ai-output-title">
+                        <h3 id="ai-output-title">${r.esc(n.title||"IA local")}</h3>
+                        ${n.loading?'<p class="text-small text-muted mt-m">Generando en el dispositivo\u2026</p>':""}
+                        ${n.error?`<p class="text-small mt-m" style="color: var(--danger);">${r.esc(n.error)}</p><p class="text-small text-muted">El flujo manual (copiar prompt) sigue disponible en Ayuda.</p>`:""}
+                        ${n.text?`<div class="card mt-m" style="white-space: pre-line;">${r.esc(n.text)}</div>`:""}
+                        <div class="flex gap-s mt-m">
+                            ${n.applyAction&&n.text?`<button type="button" class="primary w-full" data-action="${r.esc(n.applyAction)}">Usar</button>`:""}
+                            <button type="button" class="${n.applyAction&&n.text?"ghost":"primary"} w-full" data-action="closeModal">${n.applyAction&&n.text?"Cerrar":"Entendido"}</button>
+                        </div>
+                    </div>
+                </div>`;return}if(t.modal==="season_form"){let{getDb:n}=await F(),o=y.getVariants(n()),i=new Date,c=`${i.getFullYear()}-${String(i.getMonth()+1).padStart(2,"0")}-${String(i.getDate()).padStart(2,"0")}`;_.app.innerHTML=`<div class="modal-overlay"><form class="modal-content" role="dialog" aria-modal="true" aria-labelledby="season_form_title" data-submit-action="submitSeasonForm"><h3 id="season_form_title">Crear temporada</h3><label>Nombre<input id="season_name" required maxlength="80"></label><label>Inicio<input id="season_start" type="date" value="${c}" required></label><label>Objetivo<select id="season_objective"><option value="strength">Fuerza</option><option value="hypertrophy">Hipertrofia</option><option value="maintenance">Mantenimiento</option><option value="return">Vuelta</option></select></label><fieldset><legend>Variantes prioritarias</legend><input type="search" id="season_priority_search" placeholder="Buscar ejercicio..." data-input-action="filterSeasonPriorities" style="width:100%; margin-bottom:8px;" aria-label="Buscar ejercicio prioritario">${o.map(d=>`<label><input type="checkbox" name="season_priority" value="${r.esc(d.exercise_key)}"> ${r.esc(d.display_name)} (${r.esc(d.equipment_name)})</label>`).join("")}</fieldset><label>Notas<textarea id="season_notes" maxlength="500"></textarea></label><div class="flex gap-s"><button class="primary" type="submit">Crear y activar</button><button class="ghost" type="button" data-action="closeModal">Cancelar</button></div></form></div>`,document.getElementById("season_name")?.focus();return}if(t.modal==="season_confirm"){let n=t.seasonPrepared;_.app.innerHTML=`<div class="modal-overlay"><div class="modal-content" role="dialog" aria-modal="true"><h3>Confirmar cierre</h3><p>Se cerrar\xE1 ${r.esc(n.activeSeason.name)} el ${r.esc(n.proposedCloseDate)} antes de crear ${r.esc(n.season.name)}.</p><div class="flex gap-s"><button type="button" class="primary" data-action="confirmSeasonCreate">Confirmar</button><button type="button" class="ghost" data-action="closeModal">Cancelar</button></div></div></div>`;return}if(t.modal==="season_manage"){let{getDb:n}=await F(),{seasons:o}=await Promise.resolve().then(()=>(le(),ce)),i=o.list(n());_.app.innerHTML=`<div class="modal-overlay"><div class="modal-content" role="dialog" aria-modal="true"><h3>Gestionar temporadas</h3>${i.map(c=>`<article class="card"><strong>${r.esc(c.name)}</strong><p class="text-small">${r.esc(c.start_date)}${c.end_date?` \u2013 ${r.esc(c.end_date)}`:" \xB7 activa"}</p><button type="button" class="secondary" data-action="exportSeasonJSON" data-season-id="${r.esc(c.season_id)}">Exportar</button><button type="button" class="danger" data-action="deleteSeasonFromManage" data-season-id="${r.esc(c.season_id)}">Borrar metadatos</button></article>`).join("")||"<p>Sin temporadas.</p>"}<button type="button" class="ghost" data-action="closeModal">Cerrar</button></div></div>`;return}let{backup:s}=await Promise.resolve().then(()=>(Re(),lt));if(t.modal==="help"){let{LLM_PROMPT_TEMPLATE:n}=await Promise.resolve().then(()=>(oe(),Ve));_.app.innerHTML=`
                 <div class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="help-title">
                     <div class="modal-content">
                         <h2 id="help-title" style="margin-bottom: 12px;">\xBFC\xF3mo usar Strength Tracker?</h2>
@@ -2113,7 +757,7 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                             
                             <details class="mt-m">
                                 <summary class="text-small font-bold" style="cursor: pointer; padding: 6px 0;">Ver estructura JSON</summary>
-                                <pre class="text-small mono" style="background: var(--bg-card); padding: 12px; border-radius: 8px; overflow-x: auto; max-height: 200px; border: 1px solid var(--border); margin-top: 8px; font-size: 0.78rem; line-height: 1.4;">${utils.esc(LLM_PROMPT_TEMPLATE2)}</pre>
+                                <pre class="text-small mono" style="background: var(--bg-card); padding: 12px; border-radius: 8px; overflow-x: auto; max-height: 200px; border: 1px solid var(--border); margin-top: 8px; font-size: 0.78rem; line-height: 1.4;">${r.esc(n)}</pre>
                             </details>
                         </div>
 
@@ -2121,11 +765,7 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                         <button type="button" class="secondary w-full mt-m" data-action="closeModal" aria-label="Cerrar ayuda">Entendido</button>
                     </div>
                 </div>
-            `;
-            return;
-          }
-          if (state2.modal === "import") {
-            ui.app.innerHTML = `
+            `;return}if(t.modal==="import"&&(_.app.innerHTML=`
                 <div class="modal-overlay">
                     <div class="modal-content">
                         <h3>Importar Plan JSON</h3>
@@ -2144,43 +784,42 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                         <div class="divider">o</div>
                         <div class="file-input-wrapper">
                             <div class="text-small">\u{1F4C2} Seleccionar archivo .json</div>
-                            <input type="file" accept="*/*" id="fileUpload" data-change-action="handleFileSelect">
+                            <input type="file" accept=".json,application/json,text/plain" id="fileUpload" data-change-action="handleFileSelect">
                         </div>
                         <div class="divider">o</div>
-                        <textarea id="jsonInput" rows="4" placeholder='Pegar JSON aqu\xED...'></textarea>
+                        <div class="card mb-s" style="background: var(--accent-light); color: var(--text-main); padding: 10px 12px; font-size: 0.9rem;">
+                            \u{1F447} <strong>Pega aqu\xED</strong> tu JSON (mant\xE9n pulsado \u2192 Pegar, o Ctrl+V / bot\xF3n del teclado).
+                        </div>
+                        <textarea id="jsonInput" rows="12" autofocus placeholder='Mant\xE9n pulsado y elige "Pegar", o usa el atajo del teclado.'></textarea>
                         <div class="flex gap-s mt-m">
                             <button type="button" class="ghost w-full" data-action="closeModal">Cancelar</button>
                             <button type="button" class="primary w-full" data-action="doImport">Importar</button>
                         </div>
                     </div>
-                </div>`;
-          }
-          if (state2.modal === "backups") {
-            const backupList = backup2.list();
-            ui.app.innerHTML = `
+                </div>`),t.modal==="backups"){let n=s.list();_.app.innerHTML=`
                 <div class="modal-overlay">
                     <div class="modal-content">
                         <h3>Gesti\xF3n de Backups</h3>
                         <p class="text-small mb-m">Backups autom\xE1ticos (\xFAltimos 5):</p>
-                        ${backupList.length === 0 ? `
+                        ${n.length===0?`
                             <div class="card text-center text-muted">
                                 No hay backups disponibles.
                             </div>
-                        ` : `
+                        `:`
                             <button type="button" class="secondary w-full mb-m" data-action="downloadAllBackups">
                                 \u{1F4E5} Descargar TODOS los backups
                             </button>
                             <div class="flex-col gap-s mb-m">
-                                ${backupList.map((date) => `
+                                ${n.map(o=>`
                                     <div class="card">
                                         <div class="flex justify-between align-center mb-m">
-                                            <span class="font-bold">${utils.formatDate(date)}</span>
+                                            <span class="font-bold">${r.formatDate(o)}</span>
                                         </div>
                                         <div class="flex gap-s">
-                                            <button class="secondary w-full" data-action="restoreBackup" data-timestamp="${utils.esc(date)}">
+                                            <button class="secondary w-full" data-action="restoreBackup" data-timestamp="${r.esc(o)}">
                                                 Restaurar
                                             </button>
-                                            <button class="primary w-full" data-action="downloadBackup" data-timestamp="${utils.esc(date)}">
+                                            <button class="primary w-full" data-action="downloadBackup" data-timestamp="${r.esc(o)}">
                                                 \u{1F4E5} Bajar
                                             </button>
                                         </div>
@@ -2211,50 +850,38 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                         </div>
                         <button type="button" class="ghost w-full" data-action="closeModal">Cerrar</button>
                     </div>
-                </div>`;
-          }
-          if (state2.modal === "conflict") {
-            const conflict = state2.conflictQueue[state2.currentConflictIndex];
-            const totalConflicts = state2.conflictQueue.length;
-            const currentNum = state2.currentConflictIndex + 1;
-            if (!conflict) {
-              await actions2.finishConflictResolution();
-              return;
-            }
-            const localSets = (conflict.local.exercises || []).reduce((acc, e) => acc + (e.execution?.sets?.filter((s) => s.reps > 0).length || 0), 0);
-            const incomingSets = (conflict.incoming.exercises || []).reduce((acc, e) => acc + (e.execution?.sets?.filter((s) => s.reps > 0).length || 0), 0);
-            ui.app.innerHTML = `
+                </div>`}if(t.modal==="conflict"){let n=t.conflictQueue[t.currentConflictIndex],o=t.conflictQueue.length,i=t.currentConflictIndex+1;if(!n){await a.finishConflictResolution();return}let c=(n.local.exercises||[]).reduce((l,u)=>l+(u.execution?.sets?.filter(p=>p.reps>0).length||0),0),d=(n.incoming.exercises||[]).reduce((l,u)=>l+(u.execution?.sets?.filter(p=>p.reps>0).length||0),0);_.app.innerHTML=`
                 <div class="modal-overlay">
                     <div class="modal-content">
                         <div class="flex justify-between align-center mb-m">
-                            <h3>\u26A0\uFE0F Conflicto (${currentNum} de ${totalConflicts})</h3>
+                            <h3>\u26A0\uFE0F Conflicto (${i} de ${o})</h3>
                             <span class="badge warning">Divergencia</span>
                         </div>
                         <p class="text-small mb-m">
-                            Existe informaci\xF3n diferente para <strong>Semana ${utils.esc(conflict.weekNumber)} \u2014 ${utils.esc(conflict.sessionId)} (${utils.esc(conflict.local.title || "Sesi\xF3n")})</strong>:
+                            Existe informaci\xF3n diferente para <strong>Semana ${r.esc(n.weekNumber)} \u2014 ${r.esc(n.sessionId)} (${r.esc(n.local.title||"Sesi\xF3n")})</strong>:
                         </p>
                         
                         <div class="comparison-box">
                             <div class="flex justify-between align-center mb-m">
                                 <strong>\u{1F3E0} En este dispositivo (Local)</strong>
-                                <span class="badge ${conflict.local.session_completion.status}">${utils.esc(conflict.local.session_completion.status)}</span>
+                                <span class="badge ${n.local.session_completion.status}">${r.esc(n.local.session_completion.status)}</span>
                             </div>
                             <div class="text-small text-muted">
-                                \u2022 Series completadas: <strong>${localSets}</strong><br>
-                                \u2022 Modificado: ${utils.formatDate(conflict.local.modified_at)}<br>
-                                \u2022 Notas: ${utils.esc(conflict.local.session_notes || "Sin notas")}
+                                \u2022 Series completadas: <strong>${c}</strong><br>
+                                \u2022 Modificado: ${r.formatDate(n.local.modified_at)}<br>
+                                \u2022 Notas: ${r.esc(n.local.session_notes||"Sin notas")}
                             </div>
                         </div>
 
                         <div class="comparison-box">
                             <div class="flex justify-between align-center mb-m">
                                 <strong>\u{1F4E5} Archivo importado</strong>
-                                <span class="badge ${conflict.incoming.session_completion.status}">${utils.esc(conflict.incoming.session_completion.status)}</span>
+                                <span class="badge ${n.incoming.session_completion.status}">${r.esc(n.incoming.session_completion.status)}</span>
                             </div>
                             <div class="text-small text-muted">
-                                \u2022 Series completadas: <strong>${incomingSets}</strong><br>
-                                \u2022 Modificado: ${utils.formatDate(conflict.incoming.modified_at)}<br>
-                                \u2022 Notas: ${utils.esc(conflict.incoming.session_notes || "Sin notas")}
+                                \u2022 Series completadas: <strong>${d}</strong><br>
+                                \u2022 Modificado: ${r.formatDate(n.incoming.modified_at)}<br>
+                                \u2022 Notas: ${r.esc(n.incoming.session_notes||"Sin notas")}
                             </div>
                         </div>
 
@@ -2271,25 +898,22 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                             </button>
                         </div>
                         
-                        ${totalConflicts > 1 ? `
+                        ${o>1?`
                             <div class="divider">aplicar a todos</div>
                             <div class="flex gap-s">
                                 <button type="button" class="ghost small w-full" data-action="resolveAllConflicts" data-choice="local">Todas Local</button>
                                 <button type="button" class="ghost small w-full" data-action="resolveAllConflicts" data-choice="incoming">Todas Importada</button>
                             </div>
-                        ` : ""}
+                        `:""}
+                        <button type="button" class="ghost w-full mt-m" data-action="discardImport">
+                            \u2716 Descartar importaci\xF3n
+                        </button>
                     </div>
-                </div>`;
-          }
-          if (state2.modal === "export_all_rms") {
-            const exercises = analytics.getAllExercises();
-            const totalExercises = exercises.length;
-            const { actions: actions3 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-            ui.app.innerHTML = `
+                </div>`}if(t.modal==="export_all_rms"){let o=y.getAllExercises().length;_.app.innerHTML=`
                 <div class="modal-overlay">
                     <div class="modal-content">
                         <h3>Exportar Todos los 1RM</h3>
-                        <p class="text-small mb-m">${totalExercises} ejercicios encontrados</p>
+                        <p class="text-small mb-m">${o} ejercicios encontrados</p>
                         <div class="card">
                             <h3 class="mb-m">Formato</h3>
                             <div class="flex-col gap-s">
@@ -2311,55 +935,35 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                             Cancelar
                         </button>
                     </div>
-                </div>`;
-          }
-        },
-        renderSetModal: async () => {
-          const { getState: getState2 } = await getUiDeps();
-          const state2 = getState2();
-          const { wId, sId, exId, setIndex, currentReps, currentLoad } = state2.setModal;
-          const ex = await logic.getExercise(wId, sId, exId);
-          if (!ex) {
-            const { actions: actions3 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-            actions3.closeSetModal();
-            return;
-          }
-          const set = ex.execution.sets[setIndex] || { reps: null, load: null, rir: null, notes: "" };
-          const planArr = logic.getResolvedPlan(ex);
-          const totalSets = planArr.length;
-          const reps = currentReps !== void 0 ? currentReps : set.reps || "";
-          const load = currentLoad !== void 0 ? currentLoad : set.load || "";
-          const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-          const { getState: gs } = await getUiDeps();
-          const s = gs();
-          const selectedRIR = s.selectedRIR;
-          const selectedRIRIsOpenEnded = s.selectedRIRIsOpenEnded;
-          ui.app.innerHTML = `
+                </div>`}},renderSetModal:async()=>{let{getState:e}=await F(),t=e(),{wId:a,sId:s,exId:n,setIndex:o,currentReps:i,currentLoad:c}=t.setModal,d=await v.getExercise(a,s,n);if(!d){let{actions:z}=await Promise.resolve().then(()=>(Y(),Q));z.closeSetModal();return}let l=d.execution.sets[o]||{reps:null,load:null,rir:null,notes:""},u=v.getResolvedPlan(d),p=Math.max(u.length,d.execution.sets.length),b=i!==void 0?i:l.reps||"",w=c!==void 0?c:l.load||"",m=t.selectedRIR,S=t.selectedRIRIsOpenEnded,I=`
             <div class="modal-overlay" data-action="closeSetModalOnOverlay">
                 <div class="modal-content">
-                    <h3>\u2713 Guardar Set ${setIndex + 1} de ${totalSets}</h3>
+                    <h3>\u2713 Guardar Set ${o+1} de ${p}</h3>
                     <div class="card mt-m">
                         <div class="flex gap-s mb-m">
                             <div class="flex-col w-full">
                                 <label class="text-small text-muted mb-m">Reps</label>
-                                <input id="modal_reps" type="number" inputmode="numeric" value="${utils.esc(reps)}">
+                                <input id="modal_reps" type="number" inputmode="numeric" value="${r.esc(b)}">
                             </div>
                             <div class="flex-col w-full">
                                 <label class="text-small text-muted mb-m">Carga (kg)</label>
-                                <input id="modal_load" type="number" inputmode="decimal" step="0.5" value="${utils.esc(load)}">
+                                <div class="flex gap-s">
+                                    <input id="modal_load" type="number" inputmode="decimal" step="0.5" value="${r.esc(w)}">
+                                    <button type="button" class="icon-btn ghost ai-btn" data-action="aiSuggestLoad" title="Sugerir carga con IA local" aria-label="Sugerir carga con IA local">\u2728</button>
+                                </div>
                             </div>
                         </div>
                     </div>
                     <div class="card">
                         <label class="text-small text-muted mb-m display-block">\xBFCu\xE1ntas repeticiones te quedaban? (RIR)</label>
                         <div class="rir-selector">
-                            <button type="button" class="rir-btn ${set.rir !== null && set.rir !== void 0 ? set.rir === 0 && !set.rir_is_open_ended ? "selected" : "" : selectedRIR === 0 && !selectedRIRIsOpenEnded ? "selected" : ""}" data-action="selectRIR" data-rir="0">0</button>
-                            <button type="button" class="rir-btn ${set.rir !== null && set.rir !== void 0 ? set.rir === 1 ? "selected" : "" : selectedRIR === 1 ? "selected" : ""}" data-action="selectRIR" data-rir="1">1</button>
-                            <button type="button" class="rir-btn ${set.rir !== null && set.rir !== void 0 ? set.rir === 2 ? "selected" : "" : selectedRIR === 2 ? "selected" : ""}" data-action="selectRIR" data-rir="2">2</button>
-                            <button type="button" class="rir-btn ${set.rir !== null && set.rir !== void 0 ? set.rir === 3 ? "selected" : "" : selectedRIR === 3 ? "selected" : ""}" data-action="selectRIR" data-rir="3">3</button>
-                            <button type="button" class="rir-btn ${set.rir_is_open_ended || (set.rir === null || set.rir === void 0) && selectedRIR === 4 && selectedRIRIsOpenEnded ? "selected" : ""}" data-action="selectRIR" data-rir="4" data-rir-open-ended="true">4+</button>
+                            <button type="button" class="rir-btn ${l.rir!==null&&l.rir!==void 0?l.rir===0&&!l.rir_is_open_ended?"selected":"":m===0&&!S?"selected":""}" data-action="selectRIR" data-rir="0">0</button>
+                            <button type="button" class="rir-btn ${l.rir!==null&&l.rir!==void 0?l.rir===1?"selected":"":m===1?"selected":""}" data-action="selectRIR" data-rir="1">1</button>
+                            <button type="button" class="rir-btn ${l.rir!==null&&l.rir!==void 0?l.rir===2?"selected":"":m===2?"selected":""}" data-action="selectRIR" data-rir="2">2</button>
+                            <button type="button" class="rir-btn ${l.rir!==null&&l.rir!==void 0?l.rir===3?"selected":"":m===3?"selected":""}" data-action="selectRIR" data-rir="3">3</button>
+                            <button type="button" class="rir-btn ${l.rir_is_open_ended||(l.rir===null||l.rir===void 0)&&m===4&&S?"selected":""}" data-action="selectRIR" data-rir="4" data-rir-open-ended="true">4+</button>
                         </div>
-                        ${set.rir === 4 && !set.rir_is_open_ended ? '<p class="text-small text-muted">RIR 4 (hist\xF3rico). Pulsa 4+ solo si deseas cambiar su significado.</p>' : ""}
+                        ${l.rir===4&&!l.rir_is_open_ended?'<p class="text-small text-muted">RIR 4 (hist\xF3rico). Pulsa 4+ solo si deseas cambiar su significado.</p>':""}
                         <div class="flex justify-between text-small text-muted" style="margin-top: 8px;">
                             <span>Fallo</span>
                             <span>Reserva</span>
@@ -2367,7 +971,7 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                     </div>
                     <div class="card">
                         <label class="text-small text-muted mb-m display-block">Nota (opcional)</label>
-                        <textarea id="modal_notes" rows="2" placeholder="T\xE9cnica, sensaciones...">${utils.esc(set.notes || "")}</textarea>
+                        <textarea id="modal_notes" rows="2" placeholder="T\xE9cnica, sensaciones...">${r.esc(l.notes||"")}</textarea>
                     </div>
                     <div class="flex-col gap-s mt-m">
                         <button type="button" class="primary w-full" data-action="saveSetWithRIR">
@@ -2379,1029 +983,10 @@ ${analytics.getVariants(db2).map((item) => `"${item.exercise_key.replace(/"/g, '
                     </div>
                 </div>
             </div>
-        `;
-        },
-        /**
-         * Sistema de delegated listeners para evitar XSS por atributos inline (onclick).
-         * Los datos del usuario se pasan como data-attributes (escapados) y se leen
-         * en el handler, eliminando la necesidad de interpolar JS en atributos HTML.
-         */
-        bindDelegated: () => {
-          if (ui._delegatedBound) return;
-          ui._delegatedBound = true;
-          document.addEventListener?.("keydown", async (event) => {
-            const { getState: getState2 } = await getUiDeps();
-            const state2 = getState2();
-            if (!state2.modal && !state2.setModal) return;
-            if (event.key === "Escape") {
-              const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-              actions2.closeModal();
-              actions2.closeSetModal();
-              return;
-            }
-            if (event.key !== "Tab") return;
-            const focusable = [...document.querySelectorAll(".modal-content button, .modal-content input, .modal-content select, .modal-content textarea")].filter((element) => !element.disabled);
-            if (!focusable.length) return;
-            const first = focusable[0];
-            const last = focusable.at(-1);
-            if (event.shiftKey && document.activeElement === first) {
-              event.preventDefault();
-              last.focus();
-            } else if (!event.shiftKey && document.activeElement === last) {
-              event.preventDefault();
-              first.focus();
-            }
-          });
-          ui.app.addEventListener("keydown", (event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            const target = event.target.closest('[role="button"][data-action]');
-            if (!target) return;
-            event.preventDefault();
-            target.click();
-          });
-          ui.app.addEventListener("click", async (e) => {
-            const target = e.target.closest("[data-action]");
-            if (!target) return;
-            const action = target.getAttribute("data-action");
-            const get = (name) => {
-              const attribute = `data-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
-              const v = target.getAttribute(attribute);
-              return v === null ? null : v;
-            };
-            const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-            const { backup: backup2 } = await Promise.resolve().then(() => (init_backup(), backup_exports));
-            switch (action) {
-              case "goHome":
-                actions2.goHome();
-                break;
-              case "toggleTheme":
-                utils.toggleTheme();
-                break;
-              case "openHelp":
-                actions2.openHelp();
-                break;
-              case "openPlanes":
-                actions2.openPlanes();
-                break;
-              case "openHistory":
-                actions2.openHistory();
-                break;
-              case "openAnalytics":
-                actions2.openAnalytics();
-                break;
-              case "openBackups":
-                actions2.openBackups();
-                break;
-              case "openImport":
-                actions2.openImport();
-                break;
-              case "closeModal":
-                actions2.closeModal();
-                break;
-              case "confirmSeasonCreate":
-                actions2.confirmSeasonCreate();
-                break;
-              case "deleteSeasonFromManage":
-                actions2.deleteSeasonFromManage(get("seasonId"));
-                break;
-              case "copyLLMPrompt":
-                actions2.copyLLMPrompt();
-                break;
-              case "pasteFromClipboard":
-                actions2.pasteFromClipboard();
-                break;
-              case "doImport":
-                actions2.doImport();
-                break;
-              case "downloadAllBackups":
-                backup2.downloadAll();
-                break;
-              case "pasteBackupFromClipboard":
-                actions2.pasteBackupFromClipboard();
-                break;
-              case "restoreFromBackupJSON":
-                actions2.restoreFromBackupJSON(get("mode"));
-                break;
-              case "applyFlatOverride":
-                logic.applyFlatOverride(get("weekId"), get("sessionId"), get("exerciseId"), document.getElementById("ov_sets")?.value, document.getElementById("ov_reps")?.value, document.getElementById("ov_load")?.value);
-                break;
-              case "downloadAll1RMsJSON":
-                actions2.downloadAll1RMsJSON();
-                break;
-              case "downloadAll1RMsCSV":
-                actions2.downloadAll1RMsCSV();
-                break;
-              case "createManualWeek":
-                logic.createManualWeek();
-                break;
-              case "createSeason":
-                actions2.createSeason();
-                break;
-              case "closeActiveSeason":
-                actions2.closeActiveSeason();
-                break;
-              case "manageSeasons":
-                actions2.manageSeasons();
-                break;
-              case "exportSeasonJSON":
-                actions2.exportSeasonJSON(get("seasonId"));
-                break;
-              case "viewReport":
-                actions2.viewReport();
-                break;
-              case "finishSession":
-                actions2.finishSession();
-                break;
-              case "exportAllRMs":
-                actions2.exportAllRMs();
-                break;
-              case "selectRIR":
-                actions2.selectRIR(parseInt(get("rir"), 10), get("rirOpenEnded") === "true", target);
-                break;
-              case "saveSetWithRIR":
-                actions2.saveSetWithRIR();
-                break;
-              case "saveSetWithoutRIR":
-                actions2.saveSetWithoutRIR();
-                break;
-              case "closeSetModalOnOverlay":
-                if (e.target === target) actions2.closeSetModal();
-                break;
-              case "openWeek":
-                actions2.openWeek(get("weekId"));
-                break;
-              case "openSession":
-                actions2.openSession(get("sessionId"));
-                break;
-              case "openExercise":
-                actions2.openExercise(get("exerciseId"));
-                break;
-              case "openExerciseHistory":
-                actions2.openExerciseHistory(get("exKey") || get("exName"));
-                break;
-              case "deleteWeek":
-                logic.deleteWeek(get("weekId"));
-                break;
-              case "addSessionToWeek":
-                logic.addSessionToWeek(get("weekId"));
-                break;
-              case "addNewExerciseToSession":
-                logic.addNewExerciseToSession(get("weekId"), get("sessionId"));
-                break;
-              case "toggleComplete":
-                logic.toggleComplete(get("weekId"), get("sessionId"), get("exerciseId"));
-                break;
-              case "addSet":
-                logic.addSet(get("weekId"), get("sessionId"), get("exerciseId"));
-                break;
-              case "openSetModal":
-                actions2.openSetModal(get("weekId"), get("sessionId"), get("exerciseId"), parseInt(get("setIdx"), 10));
-                break;
-              case "exportWeek":
-                actions2.exportWeek();
-                break;
-              case "exportExerciseCSV":
-                actions2.exportExerciseCSV(get("exKey") || get("exName"));
-                break;
-              case "exportExerciseJSON":
-                actions2.exportExerciseJSON(get("exKey") || get("exName"));
-                break;
-              case "resolveConflictChoice":
-                actions2.resolveConflictChoice(get("choice"));
-                break;
-              case "resolveAllConflicts":
-                actions2.resolveAllConflicts(get("choice"));
-                break;
-              case "restoreBackup":
-                backup2.restore(get("timestamp"), actions2, ui.toast);
-                break;
-              case "downloadBackup":
-                backup2.download(get("timestamp"), ui.toast);
-                break;
-              default:
-                break;
-            }
-          });
-          ui.app.addEventListener("change", async (e) => {
-            const target = e.target.closest("[data-change-action]");
-            if (!target) return;
-            const action = target.getAttribute("data-change-action");
-            const get = (name) => {
-              const attribute = `data-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
-              return target.getAttribute(attribute);
-            };
-            const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-            switch (action) {
-              case "selectAnalyticsPeriod":
-                actions2.selectAnalyticsPeriod(target.value);
-                break;
-              case "selectAnalyticsVariant":
-                actions2.selectAnalyticsVariant(target.value);
-                break;
-              case "updateScheduledDate":
-                actions2.updateScheduledDate(target.value);
-                break;
-              case "handleFileSelect":
-                actions2.handleFileSelect(target);
-                break;
-              case "handleBackupFileSelect":
-                actions2.handleBackupFileSelect(target);
-                break;
-              case "updateSessionNote":
-                logic.updateSessionNote(get("weekId"), get("sessionId"), target.value);
-                break;
-              case "updateExerciseNote":
-                logic.updateExerciseNote(get("weekId"), get("sessionId"), get("exerciseId"), target.value);
-                break;
-              case "updateSetReps":
-                logic.updateSet(get("weekId"), get("sessionId"), get("exerciseId"), parseInt(get("setIdx"), 10), { reps: target.value });
-                break;
-              case "updateSetLoad":
-                logic.updateSet(get("weekId"), get("sessionId"), get("exerciseId"), parseInt(get("setIdx"), 10), { load: target.value });
-                break;
-              default:
-                break;
-            }
-          });
-          ui.app.addEventListener("submit", async (e) => {
-            const form = e.target.closest("[data-submit-action]");
-            if (!form) return;
-            e.preventDefault();
-            if (form.getAttribute("data-submit-action") === "submitSeasonForm") {
-              const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-              await actions2.submitSeasonForm();
-            }
-          });
-        }
-      };
-    }
-  });
+        `;typeof _.app.insertAdjacentHTML=="function"?_.app.insertAdjacentHTML("beforeend",I):_.app.innerHTML=I},bindDelegated:()=>{_._delegatedBound||(_._delegatedBound=!0,document.addEventListener?.("paste",e=>{let t=e.target,a=t&&t.id;a!=="jsonInput"&&a!=="backupJsonInput"||setTimeout(()=>{let s=String(t.value||"").trim();s.length>0&&_.toast(`\u2713 Pegado (${s.length} caracteres) \xB7 pulsa Importar`)},0)}),document.addEventListener?.("keydown",async e=>{let{getState:t}=await F(),a=t();if(!a.modal&&!a.setModal)return;if(e.key==="Escape"){let{actions:i}=await Promise.resolve().then(()=>(Y(),Q));if(a.setModal){i.closeSetModal();return}if(a.modal){if(a.modal==="confirm"){_.resolveConfirm(!1);return}i.closeModal()}return}if(e.key!=="Tab")return;let s=[...document.querySelectorAll(".modal-content button, .modal-content input, .modal-content select, .modal-content textarea")].filter(i=>!i.disabled);if(!s.length)return;let n=s[0],o=s[s.length-1];e.shiftKey&&document.activeElement===n?(e.preventDefault(),o.focus()):!e.shiftKey&&document.activeElement===o&&(e.preventDefault(),n.focus())}),_.app.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;let t=e.target.closest('[role="button"][data-action]');t&&(e.preventDefault(),t.click())}),_.app.addEventListener("click",async e=>{let t=e.target.closest("[data-action]");if(!t)return;let a=t.getAttribute("data-action"),s=i=>{let c=`data-${i.replace(/[A-Z]/g,l=>`-${l.toLowerCase()}`)}`,d=t.getAttribute(c);return d===null?null:d},{actions:n}=await Promise.resolve().then(()=>(Y(),Q)),{backup:o}=await Promise.resolve().then(()=>(Re(),lt));switch(a){case"goHome":n.goHome();break;case"toggleTheme":r.toggleTheme(),_.render();break;case"openHelp":n.openHelp();break;case"openPlanes":n.openPlanes();break;case"openHistory":n.openHistory();break;case"openAnalytics":n.openAnalytics();break;case"openBackups":n.openBackups();break;case"openImport":n.openImport();break;case"closeModal":n.closeModal();break;case"discardImport":n.discardImport();break;case"confirmSeasonCreate":n.confirmSeasonCreate();break;case"deleteSeasonFromManage":n.deleteSeasonFromManage(s("seasonId"));break;case"copyLLMPrompt":n.copyLLMPrompt();break;case"pasteFromClipboard":n.pasteFromClipboard();break;case"doImport":n.doImport();break;case"downloadAllBackups":o.downloadAll();break;case"pasteBackupFromClipboard":n.pasteBackupFromClipboard();break;case"restoreFromBackupJSON":n.restoreFromBackupJSON(s("mode"));break;case"applyFlatOverride":v.applyFlatOverride(s("weekId"),s("sessionId"),s("exerciseId"),document.getElementById("ov_sets")?.value,document.getElementById("ov_reps")?.value,document.getElementById("ov_load")?.value);break;case"downloadAll1RMsJSON":n.downloadAll1RMsJSON();break;case"downloadAll1RMsCSV":n.downloadAll1RMsCSV();break;case"createManualWeek":v.createManualWeek();break;case"createSeason":n.createSeason();break;case"closeActiveSeason":n.closeActiveSeason();break;case"manageSeasons":n.manageSeasons();break;case"exportSeasonJSON":n.exportSeasonJSON(s("seasonId"));break;case"viewReport":n.viewReport();break;case"finishSession":n.finishSession();break;case"exportAllRMs":n.exportAllRMs();break;case"selectRIR":n.selectRIR(parseInt(s("rir"),10),s("rirOpenEnded")==="true",t);break;case"saveSetWithRIR":n.saveSetWithRIR();break;case"saveSetWithoutRIR":n.saveSetWithoutRIR();break;case"closeSetModalOnOverlay":e.target===t&&n.closeSetModal();break;case"openWeek":n.openWeek(s("weekId"));break;case"openSession":n.openSession(s("sessionId"));break;case"openExercise":n.openExercise(s("exerciseId"));break;case"openExerciseHistory":n.openExerciseHistory(s("exKey")||s("exName"));break;case"deleteWeek":v.deleteWeek(s("weekId"));break;case"addSessionToWeek":v.addSessionToWeek(s("weekId"));break;case"addNewExerciseToSession":v.addNewExerciseToSession(s("weekId"),s("sessionId"));break;case"toggleComplete":v.toggleComplete(s("weekId"),s("sessionId"),s("exerciseId"));break;case"addSet":v.addSet(s("weekId"),s("sessionId"),s("exerciseId"));break;case"openSetModal":n.openSetModal(s("weekId"),s("sessionId"),s("exerciseId"),parseInt(s("setIdx"),10));break;case"exportWeek":n.exportWeek();break;case"exportExerciseCSV":n.exportExerciseCSV(s("exKey")||s("exName"));break;case"exportExerciseJSON":n.exportExerciseJSON(s("exKey")||s("exName"));break;case"loadMorePlanes":n.loadMorePlanes();break;case"loadMoreHistory":n.loadMoreHistory();break;case"loadMoreObservations":n.loadMoreObservations();break;case"loadMoreRecords":n.loadMoreRecords();break;case"resolveConflictChoice":n.resolveConflictChoice(s("choice"));break;case"resolveAllConflicts":n.resolveAllConflicts(s("choice"));break;case"restoreBackup":n.restoreBackup(s("timestamp"));break;case"downloadBackup":o.download(s("timestamp"),_.toast);break;case"confirmDialogYes":_.resolveConfirm(!0);break;case"confirmDialogNo":_.resolveConfirm(!1);break;case"closeForm":_.closeForm();break;case"confirmImportPreview":n.confirmImportPreview();break;case"editSession":n.editSession();break;case"editExercise":n.editExercise();break;case"deleteExercise":n.deleteExercise();break;case"duplicateSet":v.duplicateSet(s("weekId"),s("sessionId"),s("exerciseId"),parseInt(s("setIdx"),10));break;case"useLastValidSet":n.useLastValidSet();break;case"restTimerStart":n.startRestTimer(parseInt(s("seconds"),10));break;case"restTimerToggle":n.toggleRestTimer();break;case"restTimerCancel":n.cancelRestTimer();break;case"aiDownload":n.aiDownload();break;case"aiSuggestLoad":n.aiSuggestLoad();break;case"aiRecommend":n.aiRecommend();break;case"aiApplyRecommend":n.aiApplyRecommend();break;case"aiInsight":n.aiInsight();break;case"aiGenerateRoutine":n.aiGenerateRoutine();break;default:break}}),_.app.addEventListener("change",async e=>{let t=e.target.closest("[data-change-action]");if(!t)return;let a=t.getAttribute("data-change-action"),s=o=>{let i=`data-${o.replace(/[A-Z]/g,c=>`-${c.toLowerCase()}`)}`;return t.getAttribute(i)},{actions:n}=await Promise.resolve().then(()=>(Y(),Q));switch(a){case"selectAnalyticsPeriod":n.selectAnalyticsPeriod(t.value);break;case"selectAnalyticsVariant":n.selectAnalyticsVariant(t.value);break;case"updateScheduledDate":n.updateScheduledDate(t.value);break;case"handleFileSelect":n.handleFileSelect(t);break;case"handleBackupFileSelect":n.handleBackupFileSelect(t);break;case"updateSessionNote":v.updateSessionNote(s("weekId"),s("sessionId"),t.value);break;case"updateExerciseNote":v.updateExerciseNote(s("weekId"),s("sessionId"),s("exerciseId"),t.value);break;case"updateExerciseRecommendations":v.updateExerciseRecommendations(s("weekId"),s("sessionId"),s("exerciseId"),t.value);break;case"updateSetReps":{let o=parseInt(s("setIdx"),10);v.updateSet(s("weekId"),s("sessionId"),s("exerciseId"),o,{reps:t.value});let i=parseFloat(t.value);_.patchSetRow(o,{reps:t.value,isDone:!Number.isNaN(i)&&i>0});break}case"updateSetLoad":{let o=parseInt(s("setIdx"),10);v.updateSet(s("weekId"),s("sessionId"),s("exerciseId"),o,{load:t.value}),_.patchSetRow(o,{load:t.value});break}default:break}}),_.app.addEventListener?.("input",async e=>{let t=e.target.closest?.("[data-input-action]");if(!t)return;let a=t.getAttribute("data-input-action");a==="filterSeasonPriorities"?_.filterSeasonPriorities(t):a==="filterPlanes"?_.setListQuery("planesQuery",t.value,"filterPlanes"):a==="filterHistory"&&_.setListQuery("historyQuery",t.value,"filterHistory")}),_.app.addEventListener("submit",async e=>{let t=e.target.closest("[data-submit-action]");if(!t)return;e.preventDefault();let a=t.getAttribute("data-submit-action");if(a==="submitSeasonForm"){let{actions:s}=await Promise.resolve().then(()=>(Y(),Q));await s.submitSeasonForm()}else a==="submitGenericForm"&&await _.submitForm()}))}}});var Yt,Ia,Ra,Ca,Ma,he,Rt,tt,ue,Ee,Xt,Zt,ea,ja,r,re=H(()=>{oe();Je();Yt=()=>new Promise(e=>setTimeout(e,0)),Ia=400,Ra=3e4,Ca=3*1024*1024,Ma=15e3,he=null,Rt=null,tt=!1,ue=null,Ee=null,Xt=0,Zt=0,ea=0,ja=3e4,r={esc:e=>e==null?"":String(e).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/`/g,"&#96;"),quotaCheck:async(e=!0)=>{try{let t=0,a=Object.keys(localStorage),s=a.filter(c=>c.startsWith(de)).sort(),n=50;for(let c=0;c<a.length;c++){let d=localStorage.getItem(a[c]);d!==null&&(t+=d.length*2),c%n===0&&c>0&&await Yt()}if(t<4194304)return{ok:!0,used:t,freed:0};await Yt();let o=0;if(e&&s.length>2){let c=s.slice(0,s.length-2);for(let d of c){let l=localStorage.getItem(d);l!==null&&(o+=l.length*2),localStorage.removeItem(d)}}let i=t-o;return{ok:i<5242880,used:i,freed:o,total:t}}catch(t){return console.warn("quotaCheck error:",t),{ok:!1,used:0,freed:0,error:t.message}}},encodeParam:e=>encodeURIComponent(String(e??"")).replace(/'/g,"%27").replace(/"/g,"%22").replace(/\\/g,"%5C"),decodeParam:e=>{try{return decodeURIComponent(e||"")}catch(t){return console.warn("Error al decodificar par\xE1metro:",t),e||""}},uuid:()=>Date.now().toString(36)+Math.random().toString(36).substring(2,10),isoNow:()=>new Date().toISOString(),haptic:(e=15)=>{try{typeof navigator<"u"&&typeof navigator.vibrate=="function"&&navigator.vibrate(e)}catch{}},formatDate:e=>{if(!e)return"-";try{let t=new Date(e);return isNaN(t.getTime())?"-":t.toLocaleDateString("es-ES",{day:"2-digit",month:"short",year:"numeric"})}catch(t){return console.warn("Error al formatear fecha:",t),"-"}},formatMonth:e=>{try{if(!e||typeof e!="string")return"-";let[t,a]=e.split("-"),s=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"],n=parseInt(a,10)-1;return n>=0&&n<12?`${s[n]} ${t}`:e}catch(t){return console.warn("Error formateando mes:",t),e||"-"}},writeNow:(e,t=!1)=>{ne.begin("save");try{let a=JSON.stringify(e);return Xt=a.length*2,!t&&Xt>=Ca&&Date.now()-Zt>=Ma&&(Zt=Date.now(),r.quotaCheck(!0).then(s=>{s.ok||console.warn("Cuota de localStorage casi agotada; se limpiaron backups antiguos.")}).catch(()=>{})),localStorage.setItem(pe,a),r.scheduleBackup(),!0}catch(a){console.error("Error al guardar en localStorage:",a);try{let s=Object.keys(localStorage).filter(n=>n.startsWith(de)).sort();return s.length>2&&s.slice(0,s.length-2).forEach(n=>localStorage.removeItem(n)),localStorage.setItem(pe,JSON.stringify(e)),r.scheduleBackup(),!0}catch(s){return console.error("Reintento de guardado fallido:",s),r.notifySaveError(),!1}}finally{ne.end("save")}},notifySaveError:()=>{let e=Date.now();e-ea<ja||(ea=e,Promise.resolve().then(()=>(g(),h)).then(({ui:t})=>t.toast("\u26A0\uFE0F No se pudo guardar: almacenamiento lleno")).catch(()=>{}))},scheduleBackup:()=>{tt&&(Ee&&clearTimeout(Ee),Ee=setTimeout(()=>{Ee=null,r.flushBackup()},Ra))},flushBackup:(e={})=>{if(Ee&&(clearTimeout(Ee),Ee=null),!tt)return;tt=!1;let t=Rt;if(Rt=null,t)try{let a=t({sync:!!e.sync});a&&typeof a.catch=="function"&&a.catch(()=>{})}catch(a){console.error("Error en backup pendiente:",a)}},flushSave:(e={})=>{ue&&(clearTimeout(ue),ue=null);let t=he;he=null;let a=!0;return t&&(a=r.writeNow(t,!1),!a&&!he&&(he=t)),e.final&&r.flushBackup({sync:!0}),a},save:(e,t,a=!1)=>{try{return e.schema_version=3,e.modified_at=r.isoNow(),t&&(Rt=t,tt=!0),a?(ue&&(clearTimeout(ue),ue=null),he=null,r.writeNow(e,!0)):(he=e,ue&&clearTimeout(ue),ue=setTimeout(()=>{ue=null;let s=he;he=null,s&&r.writeNow(s,!1)},Ia),!0)}catch(s){return console.error("Error al programar guardado:",s),!1}},load:()=>{let e=localStorage.getItem(pe);if(!e)return{schema_version:3,weeks:{},seasons:{},created_at:r.isoNow(),modified_at:r.isoNow()};try{let t=JSON.parse(e);return r.migrateSchema(t)}catch(t){console.error("Datos corruptos en localStorage:",t);try{localStorage.setItem(`${pe}__recover__${r.isoNow()}`,e),localStorage.removeItem(pe)}catch{}return{schema_version:3,weeks:{},seasons:{},created_at:r.isoNow(),modified_at:r.isoNow()}}},migrateSchema:e=>{if(!e||typeof e!="object")return{schema_version:3,weeks:{},seasons:{},created_at:r.isoNow(),modified_at:r.isoNow()};if((!e.weeks||typeof e.weeks!="object")&&(e.weeks={}),!e.schema_version||e.schema_version<2){e.schema_version=2,e.created_at=e.created_at||r.isoNow(),e.modified_at=r.isoNow(),Object.values(e.weeks).forEach(s=>{s.week||(s.week={week_id:r.uuid(),week_number:1}),s.week.modified_at=s.week.modified_at||s.generated_at||r.isoNow(),Array.isArray(s.sessions)||(s.sessions=[]),s.sessions.forEach(n=>{n.modified_at=n.modified_at||r.isoNow(),Array.isArray(n.exercises)||(n.exercises=[]),n.exercises.forEach(o=>{o.modified_at=o.modified_at||r.isoNow(),o.execution||(o.execution={sets:[]}),Array.isArray(o.execution.sets)||(o.execution.sets=[])})})});try{localStorage.setItem(pe,JSON.stringify(e))}catch(s){console.warn("No se pudo guardar la migraci\xF3n inmediatamente:",s)}}let t=e.schema_version<3;e.seasons=e.seasons&&typeof e.seasons=="object"?e.seasons:{};let a=Object.values(e.seasons).filter(s=>s&&!s.end_date).sort((s,n)=>{let o=i=>Number.isNaN(new Date(i).getTime())?-1/0:new Date(i).getTime();return o(n.modified_at)-o(s.modified_at)||o(n.created_at)-o(s.created_at)||String(n.season_id).localeCompare(String(s.season_id))});if(a.length>1){let s=a[0];a.slice(1).forEach(n=>{let o=new Date(`${s.start_date}T12:00:00`);o.setDate(o.getDate()-1);let i=`${o.getFullYear()}-${String(o.getMonth()+1).padStart(2,"0")}-${String(o.getDate()).padStart(2,"0")}`;n.end_date=i>=n.start_date?i:n.start_date})}if(Object.values(e.weeks).forEach(s=>(s.sessions||[]).forEach(n=>{n.scheduled_date===void 0&&(n.scheduled_date=null),(n.exercises||[]).forEach(o=>(o.execution?.sets||[]).forEach(i=>{i.rir_is_open_ended===void 0&&(i.rir_is_open_ended=!1),i.rir!==4&&(i.rir_is_open_ended=!1)}))})),t){e.schema_version=3,e.modified_at=r.isoNow();try{localStorage.setItem(pe,JSON.stringify(e))}catch(s){console.warn("No se pudo guardar la migraci\xF3n v3:",s)}}return(!e.seasons||typeof e.seasons!="object")&&(e.seasons={}),e},download:async(e,t)=>{let a=JSON.stringify(e,null,2);if(window.Capacitor&&Capacitor.isNativePlatform()){let{Filesystem:s,Share:n}=Capacitor.Plugins;try{await s.writeFile({path:t,data:a,directory:"CACHE",encoding:"utf8"});let o=await s.getUri({directory:"CACHE",path:t});await n.share({title:"Backup Strength Tracker",files:[o.uri]})}catch(o){console.warn("Error en Filesystem/Share nativo:",o),navigator.clipboard.writeText(a)}}else{let s=new Blob([a],{type:"application/json"}),n=URL.createObjectURL(s),o=document.createElement("a");o.href=n,o.download=t,document.body.appendChild(o),o.click(),document.body.removeChild(o),URL.revokeObjectURL(n)}},downloadCSV:async(e,t)=>{if(window.Capacitor&&Capacitor.isNativePlatform()){let{Filesystem:a,Share:s}=Capacitor.Plugins;try{await a.writeFile({path:t,data:e,directory:"CACHE",encoding:"utf8"});let n=await a.getUri({directory:"CACHE",path:t});await s.share({title:"Exportar CSV",files:[n.uri]})}catch(n){console.warn("Error al exportar CSV nativo:",n)}}else{let a=new Blob([e],{type:"text/csv;charset=utf-8;"}),s=URL.createObjectURL(a),n=document.createElement("a");n.href=s,n.download=t,document.body.appendChild(n),n.click(),document.body.removeChild(n),URL.revokeObjectURL(s)}},applyThemeColor:e=>{try{let t=document.querySelector('meta[name="theme-color"]');t&&t.setAttribute("content",e==="dark"?"#0d2521":"#f2efe8")}catch{}},initTheme:()=>{let e=localStorage.getItem("strength_app_theme"),t="dark";e?t=e:window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches&&(t="light"),document.body.className=t,r.applyThemeColor(t)},toggleTheme:()=>{let t=document.body.className==="dark"?"light":"dark";document.body.className=t,localStorage.setItem("strength_app_theme",t),r.applyThemeColor(t)}}});re();var ta=async()=>{let e=window.Capacitor?.Plugins?.App;if(!e?.addListener)return;let{getState:t}=await Promise.resolve().then(()=>(U(),te)),{actions:a}=await Promise.resolve().then(()=>(Y(),Q));await e.addListener("backButton",async()=>{let s=t();if(s.modal==="confirm"){let{ui:n}=await Promise.resolve().then(()=>(g(),h));n.resolveConfirm(!1);return}if(s.setModal||s.modal){await a.goBack();return}if(s.view==="home"){e.exitApp?.();return}await a.goBack()})};g();var Aa=()=>{typeof window>"u"||typeof window.addEventListener!="function"||window.addEventListener("unhandledrejection",e=>{let t=e?e.reason:null,a=t&&t.message||"Error inesperado";console.error("Operaci\xF3n fallida:",t),e&&typeof e.preventDefault=="function"&&e.preventDefault(),Promise.all([Promise.resolve().then(()=>(g(),h)).catch(()=>null),Promise.resolve().then(()=>(U(),te)).catch(()=>null)]).then(([s,n])=>{if(s&&n)try{let o=n.getState();o.aiOutput&&o.aiOutput.loading&&n.setState({...o,aiOutput:{...o.aiOutput,loading:!1,text:"",error:a}})}catch{}s&&(s.ui.render(),s.ui.toast(`\u26A0\uFE0F ${a}`))}).catch(()=>{})})},Oa=async()=>{Aa();try{await ta()}catch(e){console.error("No se pudo inicializar la integraci\xF3n nativa:",e)}r.initTheme(),_.bindDelegated();try{if(typeof document<"u"&&typeof document.addEventListener=="function"&&document.addEventListener("visibilitychange",()=>{document.visibilityState==="hidden"?r.flushSave({final:!0}):document.visibilityState==="visible"&&Promise.resolve().then(()=>(Ye(),Ht)).then(({restTimer:e})=>{e.isActive()&&Promise.resolve().then(()=>(oe(),Ve)).then(({wakeLock:t})=>t.request()).catch(()=>{})}).catch(()=>{})}),typeof window<"u"&&typeof window.addEventListener=="function"&&window.addEventListener("pagehide",()=>r.flushSave({final:!0})),typeof document<"u"&&typeof document.addEventListener=="function"){let e=0,t=0,a=!1,s=24,n=70;document.addEventListener("touchstart",o=>{let i=o.touches[0];if(!i||i.clientX>s){a=!1;return}e=i.clientX,t=i.clientY,a=!0},{passive:!0}),document.addEventListener("touchend",o=>{if(!a)return;a=!1;let i=o.changedTouches[0];if(!i)return;let c=i.clientX-e,d=Math.abs(i.clientY-t);c>=n&&d<60&&Promise.resolve().then(()=>(Y(),Q)).then(({actions:l})=>l.goBack()).catch(()=>{})},{passive:!0})}}catch{}await _.render();try{let{ai:e}=await Promise.resolve().then(()=>(be(),me)),t=await e.init();(t==="available"||t==="downloadable")&&_.render()}catch{}console.log("%c Strength Tracker v6.7 (Integridad + Fusi\xF3n Segura)","background: #10b981; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;")},Na=e=>{let t=e&&e.message||String(e);console.error("Error fatal al arrancar la aplicaci\xF3n:",e);try{document.body.innerHTML=['<div style="padding:24px;text-align:center;font-family:system-ui,sans-serif">','<h1 style="margin:0 0 8px">\u26A0\uFE0F</h1>','<p style="margin:0 0 12px">No se pudo iniciar Strength Tracker.</p>','<pre id="boot-error-detail" style="white-space:pre-wrap;text-align:left;font-size:12px;background:rgba(0,0,0,.06);padding:8px;border-radius:6px"></pre>','<button type="button" id="boot-retry" style="margin-top:16px;padding:10px 20px">Reintentar</button>',"</div>"].join(""),document.getElementById("boot-error-detail").textContent=t,document.getElementById("boot-retry").addEventListener("click",()=>{window.location.reload()})}catch{}};Oa().catch(Na);})();
+/*! Bundled license information:
 
-  // www/js/merge.js
-  var merge_exports = {};
-  __export(merge_exports, {
-    mergeEngine: () => mergeEngine
-  });
-  var TIMESTAMP_TOLERANCE_MS, mergeEngine;
-  var init_merge = __esm({
-    "www/js/merge.js"() {
-      init_utils();
-      init_data();
-      init_ui();
-      init_backup();
-      TIMESTAMP_TOLERANCE_MS = 5e3;
-      mergeEngine = {
-        /**
-         * Devuelve true si hay un conflicto real entre local e incoming.
-         * Si ambos tienen modified_at válidos y la diferencia supera el margen,
-         * la versión más reciente gana (no hay conflicto).
-         */
-        detectSessionConflict: (localS, incomingS) => {
-          if (!localS || !incomingS) return false;
-          const localSetsDone = (localS.exercises || []).reduce((acc, e) => acc + (e.execution?.sets?.filter((s) => s.reps > 0).length || 0), 0);
-          const incomingSetsDone = (incomingS.exercises || []).reduce((acc, e) => acc + (e.execution?.sets?.filter((s) => s.reps > 0).length || 0), 0);
-          if (localSetsDone === 0 && incomingSetsDone > 0) return false;
-          if (incomingSetsDone === 0 && localSetsDone > 0) return false;
-          if (localSetsDone === 0 && incomingSetsDone === 0) return false;
-          const localTs = localS.modified_at ? new Date(localS.modified_at).getTime() : NaN;
-          const incomingTs = incomingS.modified_at ? new Date(incomingS.modified_at).getTime() : NaN;
-          if (!isNaN(localTs) && !isNaN(incomingTs)) {
-            const diff = Math.abs(localTs - incomingTs);
-            if (diff > TIMESTAMP_TOLERANCE_MS) return false;
-          }
-          const localJSON = JSON.stringify(localS.exercises || []);
-          const incomingJSON = JSON.stringify(incomingS.exercises || []);
-          return localJSON !== incomingJSON;
-        },
-        /**
-         * Devuelve la versión "ganadora" de una sessions según modified_at (latest wins).
-         * Si no se puede decidir, devuelve null (usa la lógica actual).
-         */
-        pickLatest: (localS, incomingS) => {
-          const localTs = localS?.modified_at ? new Date(localS.modified_at).getTime() : NaN;
-          const incomingTs = incomingS?.modified_at ? new Date(incomingS.modified_at).getTime() : NaN;
-          if (!isNaN(localTs) && !isNaN(incomingTs)) {
-            return incomingTs >= localTs ? incomingS : localS;
-          }
-          return null;
-        },
-        startDataMerge: async (importedData, actions2, toastFn) => {
-          backup.auto();
-          const currentData = utils.load();
-          const conflicts = [];
-          const mergedWeeks = { ...currentData.weeks };
-          const mergedSeasons = { ...currentData.seasons };
-          Object.values(importedData.seasons || {}).forEach((incomingSeason) => {
-            const localSeason = mergedSeasons[incomingSeason.season_id];
-            if (!localSeason || new Date(incomingSeason.modified_at).getTime() >= new Date(localSeason.modified_at).getTime()) {
-              mergedSeasons[incomingSeason.season_id] = incomingSeason;
-            }
-          });
-          Object.values(importedData.weeks || {}).forEach((incomingWeek) => {
-            const weekId = incomingWeek.week.week_id;
-            const existingWeek = mergedWeeks[weekId];
-            if (!existingWeek) {
-              mergedWeeks[weekId] = incomingWeek;
-            } else {
-              const mergedSessions = [...existingWeek.sessions];
-              const existingSessionMap = /* @__PURE__ */ new Map();
-              mergedSessions.forEach((s, idx) => existingSessionMap.set(s.session_id, { session: s, index: idx }));
-              incomingWeek.sessions.forEach((incomingSession) => {
-                const existing = existingSessionMap.get(incomingSession.session_id);
-                if (!existing) {
-                  mergedSessions.push(incomingSession);
-                } else {
-                  const isConflict = mergeEngine.detectSessionConflict(existing.session, incomingSession);
-                  if (isConflict) {
-                    conflicts.push({
-                      type: "session",
-                      weekId,
-                      weekNumber: existingWeek.week.week_number,
-                      sessionId: incomingSession.session_id,
-                      local: existing.session,
-                      incoming: incomingSession
-                    });
-                  } else {
-                    const incomingSets = (incomingSession.exercises || []).reduce((acc, e) => acc + (e.execution?.sets?.filter((s) => s.reps > 0).length || 0), 0);
-                    const localSets = (existing.session.exercises || []).reduce((acc, e) => acc + (e.execution?.sets?.filter((s) => s.reps > 0).length || 0), 0);
-                    if (localSets === 0 && incomingSets > 0) {
-                      mergedSessions[existing.index] = incomingSession;
-                    } else if (incomingSets === 0 && localSets > 0) {
-                      mergedSessions[existing.index] = existing.session;
-                    } else {
-                      const latest = mergeEngine.pickLatest(existing.session, incomingSession);
-                      if (latest) {
-                        mergedSessions[existing.index] = latest;
-                      } else if (incomingSets >= localSets) {
-                        mergedSessions[existing.index] = incomingSession;
-                      }
-                    }
-                  }
-                }
-              });
-              mergedWeeks[weekId] = {
-                ...existingWeek,
-                sessions: mergedSessions,
-                modified_at: utils.isoNow()
-              };
-            }
-          });
-          if (conflicts.length > 0) {
-            const state2 = getState();
-            setState({
-              ...state2,
-              pendingMergeData: mergedWeeks,
-              pendingMergeSeasons: mergedSeasons,
-              conflictQueue: conflicts,
-              currentConflictIndex: 0,
-              modal: "conflict"
-            });
-            await ui.render();
-          } else {
-            currentData.weeks = mergedWeeks;
-            currentData.seasons = mergedSeasons;
-            utils.save(currentData, backup.auto);
-            setDb(currentData);
-            toastFn("\u2713 Datos fusionados sin conflictos");
-            const state2 = getState();
-            setState({ ...state2, modal: null });
-            await actions2.goHome();
-          }
-        }
-      };
-    }
-  });
-
-  // www/js/actions.js
-  var actions_exports = {};
-  __export(actions_exports, {
-    actions: () => actions
-  });
-  var lastRIR2, actions;
-  var init_actions = __esm({
-    "www/js/actions.js"() {
-      init_config();
-      init_utils();
-      init_validate();
-      init_backup();
-      init_analytics();
-      init_merge();
-      init_logic();
-      init_data();
-      lastRIR2 = null;
-      actions = {
-        goHome: async () => {
-          const state2 = getState();
-          setState({
-            ...state2,
-            view: "home",
-            activeWeekId: null,
-            activeSessionId: null,
-            activeExerciseId: null
-          });
-          await wakeLock.release();
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openWeek: async (id) => {
-          const state2 = getState();
-          setState({
-            ...state2,
-            activeWeekId: id,
-            view: "week"
-          });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openSession: async (id) => {
-          const state2 = getState();
-          setState({
-            ...state2,
-            activeSessionId: id,
-            view: "session"
-          });
-          await logic.startSession(state2.activeWeekId, id);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openExercise: async (id) => {
-          const state2 = getState();
-          setState({
-            ...state2,
-            activeExerciseId: id,
-            view: "exercise"
-          });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openPlanes: async () => {
-          const state2 = getState();
-          setState({ ...state2, activeWeekId: null, view: "planes" });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openAnalytics: async () => {
-          const state2 = getState();
-          setState({ ...state2, view: "analytics" });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        selectAnalyticsPeriod: async (period) => {
-          const state2 = getState();
-          setState({ ...state2, analyticsPeriod: period });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        selectAnalyticsVariant: async (exerciseKey) => {
-          const state2 = getState();
-          setState({ ...state2, analyticsExerciseKey: exerciseKey || null });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        updateScheduledDate: async (date) => {
-          const state2 = getState();
-          try {
-            await logic.updateScheduledDate(state2.activeWeekId, state2.activeSessionId, date);
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast("\u2713 Fecha programada actualizada");
-          } catch (error) {
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast(`\u26A0\uFE0F ${error.message}`);
-          }
-        },
-        createSeason: async () => {
-          const state2 = getState();
-          setState({ ...state2, modal: "season_form", seasonForm: null });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        submitSeasonForm: async () => {
-          const name = document.getElementById("season_name")?.value;
-          const start_date = document.getElementById("season_start")?.value;
-          const objective = document.getElementById("season_objective")?.value;
-          const notes = document.getElementById("season_notes")?.value;
-          const priority_exercise_keys = [...document.querySelectorAll('[name="season_priority"]:checked')].map((input) => input.value);
-          try {
-            const prepared = await logic.prepareSeasonCreate({ name, start_date, objective, notes, priority_exercise_keys });
-            if (prepared.requiresConfirmation) {
-              const state3 = getState();
-              setState({ ...state3, seasonPrepared: prepared, modal: "season_confirm" });
-              const { ui: ui3 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-              ui3.render();
-              return;
-            }
-            await logic.applySeasonCreate(prepared);
-            const state2 = getState();
-            setState({ ...state2, analyticsPeriod: "active_season", modal: null, seasonPrepared: null });
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast("\u2713 Temporada creada y activada");
-            ui2.render();
-          } catch (error) {
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast(`\u26A0\uFE0F ${error.message}`);
-          }
-        },
-        confirmSeasonCreate: async () => {
-          const state2 = getState();
-          if (!state2.seasonPrepared) return;
-          await logic.applySeasonCreate(state2.seasonPrepared);
-          setState({ ...state2, analyticsPeriod: "active_season", modal: null, seasonPrepared: null });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 Temporada creada y activada");
-          ui2.render();
-        },
-        closeActiveSeason: async () => {
-          const { getDb: getDb2 } = await Promise.resolve().then(() => (init_data(), data_exports));
-          const { seasons: seasons2 } = await Promise.resolve().then(() => (init_seasons(), seasons_exports));
-          const active = seasons2.active(getDb2());
-          if (!active || !confirm(`\xBFCerrar ${active.name}?`)) return;
-          const now = /* @__PURE__ */ new Date();
-          const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-          await logic.closeSeason(active.season_id, today);
-          const state2 = getState();
-          setState({ ...state2, analyticsPeriod: `season:${active.season_id}`, analyticsSeasonId: active.season_id });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 Temporada cerrada");
-          ui2.render();
-        },
-        manageSeasons: async () => {
-          const state2 = getState();
-          setState({ ...state2, modal: "season_manage" });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openHelp: async () => {
-          const state2 = getState();
-          setState({ ...state2, modal: "help" });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        copyLLMPrompt: async () => {
-          const { LLM_PROMPT_TEMPLATE: LLM_PROMPT_TEMPLATE2 } = await Promise.resolve().then(() => (init_config(), config_exports));
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(LLM_PROMPT_TEMPLATE2);
-              ui2.toast("\u2713 Prompt copiado al portapapeles");
-            } else {
-              const ta = document.createElement("textarea");
-              ta.value = LLM_PROMPT_TEMPLATE2;
-              ta.style.position = "fixed";
-              ta.style.opacity = "0";
-              document.body.appendChild(ta);
-              ta.select();
-              document.execCommand("copy");
-              document.body.removeChild(ta);
-              ui2.toast("\u2713 Prompt copiado al portapapeles");
-            }
-          } catch (_e) {
-            ui2.toast("\u26A0\uFE0F No se pudo acceder al portapapeles");
-          }
-        },
-        openHistory: async () => {
-          const state2 = getState();
-          setState({ ...state2, view: "history" });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openExerciseHistory: async (exerciseKey) => {
-          const state2 = getState();
-          setState({
-            ...state2,
-            historyExercise: exerciseKey,
-            view: "exercise_history"
-          });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openImport: async () => {
-          const state2 = getState();
-          setState({ ...state2, modal: "import" });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openBackups: async () => {
-          const state2 = getState();
-          setState({ ...state2, modal: "backups" });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        closeModal: async () => {
-          const state2 = getState();
-          setState({ ...state2, modal: null });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        openSetModal: async (wId, sId, exId, setIndex) => {
-          const repsInput = document.getElementById(`reps_${setIndex}`);
-          const loadInput = document.getElementById(`load_${setIndex}`);
-          const currentReps = repsInput ? repsInput.value : void 0;
-          const currentLoad = loadInput ? loadInput.value : void 0;
-          const exercise = await logic.getExercise(wId, sId, exId);
-          const set = exercise?.execution?.sets?.[setIndex];
-          const selectedRIR = set?.rir === null || set?.rir === void 0 ? null : set.rir;
-          const selectedRIRIsOpenEnded = Boolean(set?.rir_is_open_ended);
-          const state2 = getState();
-          setState({
-            ...state2,
-            setModal: { wId, sId, exId, setIndex, currentReps, currentLoad },
-            selectedRIR,
-            selectedRIRIsOpenEnded
-          });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        closeSetModal: async () => {
-          const state2 = getState();
-          setState({ ...state2, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        selectRIR: async (value, isOpenEnded = false, source = null) => {
-          document.querySelectorAll(".rir-btn").forEach((btn) => btn.classList.remove("selected"));
-          if (source) source.classList.add("selected");
-          const state2 = getState();
-          setState({ ...state2, selectedRIR: value, selectedRIRIsOpenEnded: isOpenEnded });
-          lastRIR2 = value;
-        },
-        saveSetWithoutRIR: async () => {
-          const state2 = getState();
-          const { wId, sId, exId, setIndex } = state2.setModal;
-          const reps = document.getElementById("modal_reps").value;
-          const load = document.getElementById("modal_load").value;
-          const notes = document.getElementById("modal_notes").value;
-          if (!reps || !load) {
-            const { ui: ui3 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui3.toast("\u26A0\uFE0F Completa reps y carga");
-            return;
-          }
-          await logic.updateSet(wId, sId, exId, setIndex, {
-            reps: parseFloat(reps),
-            load: parseFloat(load),
-            rir: null,
-            rir_is_open_ended: false,
-            notes
-          });
-          setState({ ...state2, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 Set guardado");
-          ui2.render();
-        },
-        saveSetWithRIR: async () => {
-          const state2 = getState();
-          const { wId, sId, exId, setIndex } = state2.setModal;
-          const reps = document.getElementById("modal_reps").value;
-          const load = document.getElementById("modal_load").value;
-          const notes = document.getElementById("modal_notes").value;
-          const rir = state2.selectedRIR;
-          if (!reps || !load) {
-            const { ui: ui3 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui3.toast("\u26A0\uFE0F Completa reps y carga");
-            return;
-          }
-          if (rir === null || rir === void 0) {
-            const { ui: ui3 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui3.toast("\u26A0\uFE0F Selecciona RIR o usa \u201CGuardar sin RIR\u201D");
-            return;
-          }
-          await logic.updateSet(wId, sId, exId, setIndex, {
-            reps: parseFloat(reps),
-            load: parseFloat(load),
-            rir,
-            rir_is_open_ended: Boolean(state2.selectedRIRIsOpenEnded),
-            notes
-          });
-          setState({ ...state2, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 Set guardado");
-          ui2.render();
-        },
-        pasteFromClipboard: async () => {
-          try {
-            const text = await navigator.clipboard.readText();
-            if (!text || text.trim() === "") {
-              const { ui: ui3 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-              ui3.toast("\u26A0\uFE0F Portapapeles vac\xEDo");
-              return;
-            }
-            document.getElementById("jsonInput").value = text;
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast("\u2713 Pegado");
-          } catch (err) {
-            console.warn("Error al leer portapapeles:", err);
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast("\u26A0\uFE0F No se pudo acceder al portapapeles");
-          }
-        },
-        pasteBackupFromClipboard: async () => {
-          try {
-            const text = await navigator.clipboard.readText();
-            if (!text || text.trim() === "") {
-              const { ui: ui3 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-              ui3.toast("\u26A0\uFE0F Portapapeles vac\xEDo");
-              return;
-            }
-            document.getElementById("backupJsonInput").value = text;
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast("\u2713 Pegado");
-          } catch (err) {
-            console.warn("Error al leer portapapeles:", err);
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast("\u26A0\uFE0F No se pudo acceder al portapapeles");
-          }
-        },
-        handleFileSelect: async (input) => {
-          const file = input.files[0];
-          if (!file) return;
-          if (file.size > MAX_IMPORT_BYTES) {
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast(`\u26A0\uFE0F El archivo excede el tama\xF1o m\xE1ximo (${(file.size / 1024 / 1024).toFixed(1)} MB)`);
-            return;
-          }
-          const reader = new FileReader();
-          return new Promise((resolve, reject) => {
-            reader.onload = async (e) => {
-              document.getElementById("jsonInput").value = e.target.result;
-              const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-              ui2.toast("\u2713 Archivo cargado");
-              resolve();
-            };
-            reader.onerror = async () => {
-              const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-              ui2.toast("\u26A0\uFE0F Error al leer archivo");
-              reject();
-            };
-            reader.readAsText(file);
-          });
-        },
-        handleBackupFileSelect: async (input) => {
-          const file = input.files[0];
-          if (!file) return;
-          if (file.size > MAX_IMPORT_BYTES * 2) {
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast(`\u26A0\uFE0F El archivo de backup excede el tama\xF1o m\xE1ximo (${(file.size / 1024 / 1024).toFixed(1)} MB)`);
-            return;
-          }
-          const reader = new FileReader();
-          return new Promise((resolve, reject) => {
-            reader.onload = async (e) => {
-              document.getElementById("backupJsonInput").value = e.target.result;
-              const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-              ui2.toast("\u2713 Archivo cargado");
-              resolve();
-            };
-            reader.onerror = async () => {
-              const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-              ui2.toast("\u26A0\uFE0F Error al leer archivo");
-              reject();
-            };
-            reader.readAsText(file);
-          });
-        },
-        doImport: async () => {
-          try {
-            const val = document.getElementById("jsonInput").value;
-            if (!val || !val.trim()) {
-              const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-              ui2.toast("\u26A0\uFE0F Contenido vac\xEDo");
-              return;
-            }
-            const cleanWeek = validate.json(val);
-            await logic.createWeekFromImport(cleanWeek, actions);
-            const state2 = getState();
-            if (!state2.modal) {
-            }
-          } catch (e) {
-            console.error("Error durante importaci\xF3n:", e);
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.toast(`\u26A0\uFE0F ${e.message}`);
-          }
-        },
-        restoreFromBackupJSON: async (mode) => {
-          const val = document.getElementById("backupJsonInput").value;
-          if (!val || !val.trim()) {
-            const { ui: ui3 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui3.toast("\u26A0\uFE0F Contenido vac\xEDo");
-            return;
-          }
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          const { setDb: setDb2 } = await Promise.resolve().then(() => (init_data(), data_exports));
-          try {
-            const data = validate.backupJSON(val);
-            if (mode === "replace") {
-              if (!confirm(`\u26A0\uFE0F ALERTA DE BORRADO
-
-Vas a reemplazar TODA la base de datos con este backup. Se perder\xE1n los datos actuales no guardados.
-
-\xBFContinuar?`)) return;
-              backup.auto();
-              utils.save(data);
-              const newDb = utils.load();
-              setDb2(newDb);
-              ui2.toast("\u2713 Base de datos reemplazada");
-              await actions.goHome();
-            } else {
-              await mergeEngine.startDataMerge(data, actions, (msg) => ui2.toast(msg));
-            }
-          } catch (e) {
-            console.error("Error restaurando backup:", e);
-            ui2.toast(`\u26A0\uFE0F ${e.message}`);
-          }
-        },
-        resolveConflictChoice: async (choice) => {
-          const state2 = getState();
-          const conflict = state2.conflictQueue[state2.currentConflictIndex];
-          if (!conflict) return;
-          const week = state2.pendingMergeData[conflict.weekId];
-          if (week) {
-            const sessionIdx = week.sessions.findIndex((s) => s.session_id === conflict.sessionId);
-            if (choice === "incoming" && sessionIdx !== -1) {
-              week.sessions[sessionIdx] = conflict.incoming;
-            } else if (choice === "both") {
-              const copySession = {
-                ...conflict.incoming,
-                session_id: `${conflict.incoming.session_id} (Importada)`,
-                title: `${conflict.incoming.title} (Copia)`,
-                modified_at: utils.isoNow()
-              };
-              week.sessions.push(copySession);
-            }
-          }
-          const newIndex = state2.currentConflictIndex + 1;
-          if (newIndex >= state2.conflictQueue.length) {
-            await actions.finishConflictResolution();
-          } else {
-            setState({ ...state2, currentConflictIndex: newIndex });
-            const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui2.render();
-          }
-        },
-        resolveAllConflicts: async (choice) => {
-          while (true) {
-            const state2 = getState();
-            if (state2.currentConflictIndex >= state2.conflictQueue.length) break;
-            await actions.resolveConflictChoice(choice);
-          }
-        },
-        finishConflictResolution: async () => {
-          const state2 = getState();
-          const { setDb: setDb2 } = await Promise.resolve().then(() => (init_data(), data_exports));
-          const currentData = utils.load();
-          currentData.weeks = state2.pendingMergeData;
-          currentData.seasons = state2.pendingMergeSeasons || currentData.seasons;
-          utils.save(currentData, backup.auto);
-          setDb2(currentData);
-          setState({
-            ...state2,
-            conflictQueue: [],
-            currentConflictIndex: 0,
-            pendingMergeData: null,
-            pendingMergeSeasons: null,
-            modal: null
-          });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 Fusi\xF3n completada con tus decisiones");
-          await actions.goHome();
-        },
-        finishSession: async () => {
-          const state2 = getState();
-          const s = await logic.getSession(state2.activeWeekId, state2.activeSessionId);
-          if (!s) return;
-          const incomplete = s.exercises.filter((e) => e.completion.status !== "completed");
-          if (incomplete.length > 0) {
-            if (!confirm(`\u26A0\uFE0F Hay ${incomplete.length} ejercicio(s) sin completar.
-
-\xBFFinalizar?`)) return;
-          }
-          if (confirm("\u2713 \xBFFinalizar sesi\xF3n?")) {
-            await logic.finishSession(state2.activeWeekId, state2.activeSessionId);
-            await actions.viewReport();
-          }
-        },
-        viewReport: async () => {
-          const state2 = getState();
-          const data = await logic.generateReport(state2.activeWeekId, state2.activeSessionId);
-          await utils.download(data, `report_${state2.activeSessionId}_${(/* @__PURE__ */ new Date()).toISOString().split("T")[0]}.json`);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 Reporte descargado");
-          await actions.goHome();
-        },
-        exportWeek: async () => {
-          const state2 = getState();
-          const w = await logic.getWeek(state2.activeWeekId);
-          if (!w) return;
-          await utils.download(w, `week_${w.week.week_number}_${(/* @__PURE__ */ new Date()).toISOString().split("T")[0]}.json`);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 Semana exportada");
-        },
-        exportExerciseCSV: async (exerciseKey) => {
-          const csv = analytics.exportToCSV(exerciseKey);
-          if (!csv) {
-            const { ui: ui3 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-            ui3.toast("\u26A0\uFE0F No hay datos para exportar");
-            return;
-          }
-          await utils.downloadCSV(csv, `${exerciseKey.replace(/\s+/g, "_")}_history.csv`);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 CSV exportado");
-        },
-        exportExerciseJSON: async (exerciseKey) => {
-          const data = analytics.exportToJSON(exerciseKey);
-          await utils.download(data, `${exerciseKey.replace(/\s+/g, "_")}_history.json`);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 JSON exportado");
-        },
-        exportSeasonJSON: async (seasonId) => {
-          const { getDb: getDb2 } = await Promise.resolve().then(() => (init_data(), data_exports));
-          const { seasons: seasons2 } = await Promise.resolve().then(() => (init_seasons(), seasons_exports));
-          const report = seasons2.summary(getDb2(), seasonId);
-          if (report) await utils.download({ export_type: "season_summary", exported_at: utils.isoNow(), ...report }, `season_${seasonId}.json`);
-        },
-        deleteSeasonFromManage: async (seasonId) => {
-          if (!confirm("\xBFBorrar solo los metadatos de esta temporada?")) return;
-          await logic.deleteSeason(seasonId);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        exportAllRMs: async () => {
-          const state2 = getState();
-          setState({ ...state2, modal: "export_all_rms" });
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.render();
-        },
-        downloadAll1RMsJSON: async () => {
-          const data = analytics.exportAll1RMs();
-          const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
-          await utils.download(data, `all_1RMs_${today}.json`);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast(`\u2713 ${data.total_exercises} ejercicios exportados`);
-          await actions.closeModal();
-        },
-        downloadAll1RMsCSV: async () => {
-          const csv = analytics.exportAll1RMsCSV();
-          const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
-          await utils.downloadCSV(csv, `all_1RMs_summary_${today}.csv`);
-          const { ui: ui2 } = await Promise.resolve().then(() => (init_ui(), ui_exports));
-          ui2.toast("\u2713 CSV exportado");
-          await actions.closeModal();
-        }
-      };
-    }
-  });
-
-  // www/js/app.js
-  init_config();
-  init_utils();
-
-  // www/js/capacitor-adapter.js
-  init_config();
-  var initAppListeners = async () => {
-    const appPlugin = window.Capacitor?.Plugins?.App;
-    if (!appPlugin?.addListener) return;
-    const { getState: getState2 } = await Promise.resolve().then(() => (init_data(), data_exports));
-    const { actions: actions2 } = await Promise.resolve().then(() => (init_actions(), actions_exports));
-    await appPlugin.addListener("backButton", () => {
-      const state2 = getState2();
-      if (state2.modal || state2.setModal) {
-        actions2.closeModal();
-        actions2.closeSetModal();
-        return;
-      }
-      switch (state2.view) {
-        case "exercise":
-          actions2.openSession(state2.activeSessionId);
-          break;
-        case "session":
-          actions2.openWeek(state2.activeWeekId);
-          break;
-        case "week":
-        case "history":
-          actions2.goHome();
-          break;
-        case "home":
-          appPlugin.exitApp?.();
-          break;
-        default:
-          actions2.goHome();
-      }
-    });
-  };
-
-  // www/js/app.js
-  init_ui();
-  init_actions();
-  init_logic();
-  init_backup();
-  var init = async () => {
-    try {
-      await initAppListeners();
-    } catch (error) {
-      console.error("No se pudo inicializar la integraci\xF3n nativa:", error);
-    }
-    utils.initTheme();
-    ui.bindDelegated();
-    await ui.render();
-    console.log("%c Strength Tracker v6.7 (Integridad + Fusi\xF3n Segura)", "background: #10b981; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;");
-  };
-  init();
-})();
+@capacitor/core/dist/index.js:
+  (*! Capacitor: https://capacitorjs.com/ - MIT License *)
+*/
+//# sourceMappingURL=app.js.map

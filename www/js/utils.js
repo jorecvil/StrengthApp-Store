@@ -12,6 +12,26 @@ import {
     LOCALSTORAGE_QUOTA_WARN,
     LOCALSTORAGE_QUOTA_MAX
 } from './config.js';
+import { perf } from './perf.js';
+
+const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
+
+const SAVE_DEBOUNCE_MS = 400;
+const BACKUP_IDLE_MS = 30000;
+const QUOTA_CHECK_MIN_BYTES = 3 * 1024 * 1024;
+const QUOTA_CHECK_MIN_MS = 15000;
+
+let pendingData = null;
+let pendingBackupFn = null;
+let backupNeeded = false;
+let saveTimer = null;
+let backupTimer = null;
+let lastStoreBytes = 0;
+let lastQuotaCheckAt = 0;
+// [D.5] Aviso de fallo de guardado con throttling: sin esto el usuario pierde
+// datos en silencio cuando la cuota de localStorage se llena.
+let lastSaveErrorToastAt = 0;
+const SAVE_ERROR_TOAST_MS = 30000;
 
 export const utils = {
     esc: (str) => {
@@ -28,20 +48,23 @@ export const utils = {
      * Estima el consumo de localStorage y limpia backups antiguos si se acerca al límite.
      * Devuelve { ok, used, freed } para que el llamador pueda actuar.
      */
-    quotaCheck: (cleanupBackups = true) => {
+    quotaCheck: async (cleanupBackups = true) => {
         try {
             let total = 0;
             const keys = Object.keys(localStorage);
             const backupKeys = keys.filter(k => k.startsWith(BACKUP_PREFIX)).sort();
-            for (const k of keys) {
-                const v = localStorage.getItem(k);
-                if (v !== null) total += v.length * 2; // approx bytes (UTF-16)
+            const BATCH_SIZE = 50;
+            for (let i = 0; i < keys.length; i++) {
+                const v = localStorage.getItem(keys[i]);
+                if (v !== null) total += v.length * 2;
+                if (i % BATCH_SIZE === 0 && i > 0) await yieldToMain();
             }
 
             if (total < LOCALSTORAGE_QUOTA_WARN) {
                 return { ok: true, used: total, freed: 0 };
             }
 
+            await yieldToMain();
             let freed = 0;
             if (cleanupBackups && backupKeys.length > 2) {
                 const toRemove = backupKeys.slice(0, backupKeys.length - 2);
@@ -80,6 +103,11 @@ export const utils = {
     },
     uuid: () => Date.now().toString(36) + Math.random().toString(36).substring(2, 10),
     isoNow: () => new Date().toISOString(),
+    haptic: (pattern = 15) => {
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+        } catch (_e) { /* noop */ }
+    },
     formatDate: (isoString) => {
         if (!isoString) return '-';
         try {
@@ -106,19 +134,19 @@ export const utils = {
             return monthKey || '-';
         }
     },
-    save: (data, backupAuto) => {
+    writeNow: (data, skipQuotaCheck = false) => {
+        perf.begin('save');
         try {
-            data.schema_version = DB_SCHEMA_VERSION;
-            data.modified_at = utils.isoNow();
-
-            // Control de cuota antes de escribir (evita fallos silenciosos en quota agotada)
-            const quota = utils.quotaCheck(true);
-            if (!quota.ok) {
-                console.warn('Cuota de localStorage casi agotada; se limpiaron backups antiguos.');
+            const json = JSON.stringify(data);
+            lastStoreBytes = json.length * 2;
+            if (!skipQuotaCheck && lastStoreBytes >= QUOTA_CHECK_MIN_BYTES && Date.now() - lastQuotaCheckAt >= QUOTA_CHECK_MIN_MS) {
+                lastQuotaCheckAt = Date.now();
+                utils.quotaCheck(true).then(quota => {
+                    if (!quota.ok) console.warn('Cuota de localStorage casi agotada; se limpiaron backups antiguos.');
+                }).catch(() => {});
             }
-
-            localStorage.setItem(STORE_KEY, JSON.stringify(data));
-            if (backupAuto) backupAuto();
+            localStorage.setItem(STORE_KEY, json);
+            utils.scheduleBackup();
             return true;
         } catch (e) {
             console.error('Error al guardar en localStorage:', e);
@@ -128,11 +156,103 @@ export const utils = {
                     keys.slice(0, keys.length - 2).forEach(k => localStorage.removeItem(k));
                 }
                 localStorage.setItem(STORE_KEY, JSON.stringify(data));
+                utils.scheduleBackup();
                 return true;
             } catch (retryErr) {
                 console.error('Reintento de guardado fallido:', retryErr);
+                utils.notifySaveError();
                 return false;
             }
+        } finally {
+            perf.end('save');
+        }
+    },
+    /**
+     * [D.5] Aviso throttled de que el guardado definitivo falló.
+     * `import()` diferido para no crear el ciclo utils.js ↔ ui.js.
+     */
+    notifySaveError: () => {
+        const now = Date.now();
+        if (now - lastSaveErrorToastAt < SAVE_ERROR_TOAST_MS) return;
+        lastSaveErrorToastAt = now;
+        import('./ui.js')
+            .then(({ ui }) => ui.toast('⚠️ No se pudo guardar: almacenamiento lleno'))
+            .catch(() => { /* noop */ });
+    },
+    scheduleBackup: () => {
+        if (!backupNeeded) return;
+        if (backupTimer) clearTimeout(backupTimer);
+        backupTimer = setTimeout(() => {
+            backupTimer = null;
+            utils.flushBackup();
+        }, BACKUP_IDLE_MS);
+    },
+    flushBackup: (opts = {}) => {
+        if (backupTimer) {
+            clearTimeout(backupTimer);
+            backupTimer = null;
+        }
+        if (!backupNeeded) return;
+        backupNeeded = false;
+        const fn = pendingBackupFn;
+        pendingBackupFn = null;
+        if (fn) {
+            try {
+                const result = fn({ sync: Boolean(opts.sync) });
+                if (result && typeof result.catch === 'function') result.catch(() => {});
+            } catch (e) {
+                console.error('Error en backup pendiente:', e);
+            }
+        }
+    },
+    flushSave: (opts = {}) => {
+        if (saveTimer) {
+            clearTimeout(saveTimer);
+            saveTimer = null;
+        }
+        const data = pendingData;
+        pendingData = null;
+        let ok = true;
+        if (data) {
+            ok = utils.writeNow(data, false);
+            // Si la escritura falló (p. ej. cuota llena) no se tira el cambio:
+            // se recola para el siguiente intento en lugar de perderlo en silencio.
+            if (!ok && !pendingData) pendingData = data;
+        }
+        if (opts.final) utils.flushBackup({ sync: true });
+        return ok;
+    },
+    save: (data, backupAuto, skipQuotaCheck = false) => {
+        try {
+            data.schema_version = DB_SCHEMA_VERSION;
+            data.modified_at = utils.isoNow();
+
+            if (backupAuto) {
+                pendingBackupFn = backupAuto;
+                backupNeeded = true;
+            }
+
+            if (skipQuotaCheck) {
+                if (saveTimer) {
+                    clearTimeout(saveTimer);
+                    saveTimer = null;
+                }
+                pendingData = null;
+                return utils.writeNow(data, true);
+            }
+
+            pendingData = data;
+            if (saveTimer) clearTimeout(saveTimer);
+            saveTimer = setTimeout(() => {
+                saveTimer = null;
+                const d = pendingData;
+                pendingData = null;
+                if (d) utils.writeNow(d, false);
+            }, SAVE_DEBOUNCE_MS);
+            return true;
+        } catch (e) {
+            console.error('Error al programar guardado:', e);
+            return false;
         }
     },
     load: () => {
@@ -145,6 +265,15 @@ export const utils = {
             return utils.migrateSchema(data);
         } catch (e) {
             console.error('Datos corruptos en localStorage:', e);
+            // FIX [H1]: Antes de devolver una BD vacía (que pisaría el blob
+            // corrupto en el próximo `save`), preservamos los bytes crudos
+            // bajo un prefijo distinto al de backups para no contaminar
+            // `backup.list()`. El load siguiente partirá de BD vacía y la
+            // copia de recuperación queda accesible manualmente.
+            try {
+                localStorage.setItem(`${STORE_KEY}__recover__${utils.isoNow()}`, raw);
+                localStorage.removeItem(STORE_KEY);
+            } catch (_recoverErr) { /* sin cuota ni para la copia: noop */ }
             return { schema_version: DB_SCHEMA_VERSION, weeks: {}, seasons: {}, created_at: utils.isoNow(), modified_at: utils.isoNow() };
         }
     },
@@ -255,16 +384,25 @@ export const utils = {
             URL.revokeObjectURL(url);
         }
     },
+    applyThemeColor: (theme) => {
+        try {
+            const meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', theme === 'dark' ? '#0d2521' : '#f2efe8');
+        } catch (_e) { /* noop */ }
+    },
     initTheme: () => {
         const saved = localStorage.getItem('strength_app_theme');
-        if (saved) { document.body.className = saved; }
-        else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) { document.body.className = 'light'; }
-        else { document.body.className = 'dark'; }
+        let theme = 'dark';
+        if (saved) { theme = saved; }
+        else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) { theme = 'light'; }
+        document.body.className = theme;
+        utils.applyThemeColor(theme);
     },
     toggleTheme: () => {
         const current = document.body.className;
         const next = current === 'dark' ? 'light' : 'dark';
         document.body.className = next;
         localStorage.setItem('strength_app_theme', next);
+        utils.applyThemeColor(next);
     }
 };

@@ -7,6 +7,9 @@
 
 import { MAX_IMPORT_BYTES, ID_PATTERN, MAX_ID_LENGTH, DB_SCHEMA_VERSION } from './config.js';
 import { utils } from './utils.js';
+import { normalizeExerciseId, normalizeEquipmentCsv } from './exerciseCatalog.js';
+
+const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
 
 export const validate = {
     /**
@@ -16,7 +19,7 @@ export const validate = {
      */
     id: (value, name = 'id', defaultVal = null) => {
         const str = validate.string(value, MAX_ID_LENGTH, name, '');
-        if (str === '') return defaultVal || utils.uuid();
+        if (str === '') return defaultVal ?? utils.uuid();
         if (ID_PATTERN.test(str)) return str;
         console.warn(`[SEC-04] ID "${str.slice(0, 40)}" de "${name}" tiene formato inseguro; reemplazado por UUID seguro.`);
         return utils.uuid();
@@ -27,7 +30,7 @@ export const validate = {
         if (num < min || num > max) throw new Error(`${name} debe estar entre ${min} y ${max}`);
         return num;
     },
-    string: (value, maxLength = 500, name = 'Campo', defaultVal = '') => {
+    string: (value, maxLength = 500, _name = 'Campo', defaultVal = '') => {
         if (value === null || value === undefined) return defaultVal;
         const str = String(value)
             .replace(/\[span_\d+\]\((?:start_span|end_span)\)/g, '')
@@ -69,7 +72,7 @@ export const validate = {
             schema_version: schemaVersion
         });
     },
-    backupJSON: (str) => {
+    backupJSON: async (str) => {
         if (!str || typeof str !== 'string') throw new Error("Entrada de backup vacía");
         if (str.length > MAX_IMPORT_BYTES * 2) throw new Error("El archivo de backup supera el límite permitido");
         
@@ -79,6 +82,7 @@ export const validate = {
         } catch(e) {
             throw new Error(`Backup JSON malformado: ${e.message}`, { cause: e });
         }
+        await yieldToMain();
         
         if (!obj || typeof obj !== 'object') throw new Error("Formato de backup inválido");
         
@@ -96,21 +100,43 @@ export const validate = {
         }
         
         const cleanWeeks = {};
-        Object.entries(extractedData.weeks).forEach(([key, w]) => {
+        const weekEntries = Object.entries(extractedData.weeks);
+        let skipped = 0;
+        for (let i = 0; i < weekEntries.length; i++) {
+            const [key, w] = weekEntries[i];
             if (w && typeof w === 'object') {
                 try {
                     const cleanWeek = validate.sanitizeWeekObject(w);
-                    cleanWeeks[cleanWeek.week.week_id] = cleanWeek;
+                    const weekId = cleanWeek.week.week_id;
+                    // [B.5] ID_PATTERN admite `__proto__`/`constructor`: asignarlos
+                    // a un objeto literal cambia su prototipo en vez de crear una
+                    // propiedad, y entonces `weeks.algo` empieza a resolverse
+                    // contra la semana. Se descartan como inválidos.
+                    if (weekId === '__proto__' || weekId === 'constructor' || weekId === 'prototype') {
+                        throw new Error(`week_id reservado: ${weekId}`);
+                    }
+                    cleanWeeks[weekId] = cleanWeek;
                 } catch (err) {
+                    skipped += 1;
                     console.warn(`Semana ignorada por error de validación: ${key}`, err);
                 }
+            } else {
+                skipped += 1;
             }
-        });
-        
+            if (i % 5 === 0 && i > 0) await yieldToMain();
+        }
+
+        // Si el archivo traía semanas y ninguna sobrevivió, rechazarlo:
+        // un restore "sustituir" con weeks vacío borraría toda la base.
+        if (weekEntries.length > 0 && Object.keys(cleanWeeks).length === 0) {
+            throw new Error(`Ninguna semana del backup es válida (${skipped} ignoradas)`);
+        }
+
         return {
             schema_version: DB_SCHEMA_VERSION,
             weeks: cleanWeeks,
             seasons: validate.sanitizeSeasons(extractedData.seasons),
+            skipped_weeks: skipped,
             modified_at: utils.isoNow()
         };
     },
@@ -136,7 +162,8 @@ export const validate = {
 
             const rawExercises = Array.isArray(s.exercises) ? s.exercises : [];
             const cleanExercises = rawExercises.slice(0, 50).map((e, eIdx) => {
-                const exId = validate.id(e.exercise_id, 'exercise_id');
+                const rawExId = validate.id(e.exercise_id, 'exercise_id');
+                const exId = normalizeExerciseId(rawExId);
                 const exName = validate.string(e.name, 100, 'name', `Ejercicio ${eIdx + 1}`);
 
                 let baseline = null;
@@ -144,7 +171,7 @@ export const validate = {
                     if (Array.isArray(e.baseline.set_plan)) {
                         baseline = {
                             set_plan: e.baseline.set_plan.slice(0, 50).map((sp, spIdx) => ({
-                                set_index: parseInt(sp.set_index, 10) || (spIdx + 1),
+                                set_index: Number.isFinite(parseInt(sp.set_index, 10)) ? parseInt(sp.set_index, 10) : (spIdx + 1),
                                 reps: Math.min(200, Math.max(1, parseInt(sp.reps, 10) || 10)),
                                 load: Math.min(2000, Math.max(0, parseFloat(sp.load) || 0)),
                                 unit: validate.string(sp.unit, 10, 'unit', 'kg')
@@ -205,7 +232,7 @@ export const validate = {
                     exercise_id: exId,
                     name: exName,
                     machine_name: validate.string(e.machine_name || e.equipment_csv_name, 100, 'machine_name', 'General'),
-                    equipment_csv_name: validate.string(e.equipment_csv_name, 100, 'equipment_csv_name', ''),
+                    equipment_csv_name: normalizeEquipmentCsv(validate.string(e.equipment_csv_name, 100, 'equipment_csv_name', '')),
                     recommendations: validate.string(e.recommendations, 500, 'recommendations', ''),
                     baseline: baseline,
                     override: override,

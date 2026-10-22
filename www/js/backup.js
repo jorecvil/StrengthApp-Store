@@ -8,16 +8,23 @@
 import { DB_SCHEMA_VERSION, BACKUP_PREFIX, BACKUP_KEEP_COUNT } from './config.js';
 import { utils } from './utils.js';
 
+const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
+
 export const backup = {
-    auto: () => {
+    auto: async (opts = {}) => {
         try {
             const data = utils.load();
+            // En el cierre de la página (pagehide) no hay garantía de que un
+            // setTimeout llegue a ejecutarse: en modo síncrono se escribe ya.
+            if (!opts.sync) await yieldToMain();
             const ts = utils.isoNow();
             const backupKey = `${BACKUP_PREFIX}${ts}`;
             localStorage.setItem(backupKey, JSON.stringify(data));
             const allKeys = Object.keys(localStorage);
             const backupKeys = allKeys.filter(k => k.startsWith(BACKUP_PREFIX)).sort().reverse();
-            backupKeys.slice(BACKUP_KEEP_COUNT).forEach(k => localStorage.removeItem(k));
+            if (backupKeys.length > BACKUP_KEEP_COUNT) {
+                backupKeys.slice(BACKUP_KEEP_COUNT).forEach(k => localStorage.removeItem(k));
+            }
         } catch(e) {
             console.error('Error backup:', e);
         }
@@ -42,10 +49,6 @@ export const backup = {
         if (timestamps.length === 0) return null;
         return backup.get(timestamps[0]);
     },
-    /**
-     * Valida la integridad de un backup antes de restaurarlo.
-     * Lanza error si el backup es corrupto o no tiene schema_version válido.
-     */
     validateIntegrity: (data) => {
         if (!data || typeof data !== 'object') throw new Error('Backup corrupto: no es un objeto');
         if (!data.weeks || typeof data.weeks !== 'object') throw new Error('Backup corrupto: falta weeks');
@@ -53,9 +56,14 @@ export const backup = {
         if (isNaN(schemaVersion) || schemaVersion < 1) throw new Error('Backup corrupto: schema_version inválido');
         return true;
     },
-    download: async (timestamp) => {
+    download: async (timestamp, toastFn) => {
         const data = backup.get(timestamp);
-        if (!data) return false;
+        if (!data) {
+            // FIX [H5]: el dispatcher ignora el retorno; sin toast el usuario
+            // no sabe por qué no se descargó nada.
+            if (toastFn) toastFn('⚠️ Backup no encontrado');
+            return false;
+        }
         const backupFile = { backup_meta: { timestamp: timestamp, created_at: new Date().toISOString(), version: String(DB_SCHEMA_VERSION) }, data: data };
         await utils.download(backupFile, `strength_backup_${timestamp.replace(/[:.]/g, '-')}.json`);
         return true;
@@ -71,7 +79,6 @@ export const backup = {
     restore: async (timestamp, actions, toastFn) => {
         const data = backup.get(timestamp);
         if (!data) { toastFn('⚠️ Backup no encontrado'); return false; }
-        if (!confirm(`¿Restaurar backup del ${utils.formatDate(timestamp)}?`)) return false;
 
         try {
             backup.validateIntegrity(data);
@@ -80,9 +87,24 @@ export const backup = {
             return false;
         }
 
+        toastFn('⏳ Restaurando...');
+        await yieldToMain();
+
+        // Copia de seguridad PREVIA al reemplazo: si el backup elegido era el
+        // equivocado, la copia recién creada permite volver atrás.
+        utils.flushSave();
+        await backup.auto();
+
         const { setDb } = await import('./data.js');
-        backup.auto();
-        utils.save(data);
+        // FIX [H2]: `utils.save` puede devolver false si la cuota se agota
+        // incluso tras podar backups. Sin este chequeo el usuario veía
+        // "✓ Backup restaurado" sin que la BD hubiera cambiado.
+        const saved = utils.save(data, null, true);
+        if (!saved) {
+            toastFn('⚠️ No se pudo restaurar: almacenamiento lleno');
+            return false;
+        }
+        await yieldToMain();
         const newDb = utils.load();
         setDb(newDb);
         toastFn('✓ Backup restaurado');

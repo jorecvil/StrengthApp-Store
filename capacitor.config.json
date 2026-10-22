@@ -2,7 +2,7 @@
   "appId": "com.strength.app",
   "appName": "Strength Tracker",
   "webDir": "www",
-  "backgroundColor": "#0f172a",
+  "backgroundColor": "#0d2521",
   "android": {
     "allowMixedContent": false,
     "captureInput": true,

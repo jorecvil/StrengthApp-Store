@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { pathToFileURL } from 'node:url';
 
 const storage = Object.create(null);
 Object.defineProperties(storage, {
@@ -124,10 +123,10 @@ await test('prioriza una sesión con series registradas frente a una vacía', ()
     assert.equal(mergeEngine.detectSessionConflict(completed, empty), false);
 });
 
-await test('crea backups con timestamp completo y valida su integridad', () => {
+await test('crea backups con timestamp completo y valida su integridad', async () => {
     storage.clear();
     storage.strength_app_v6_data = JSON.stringify({ schema_version: 2, weeks: {} });
-    backup.auto();
+    await backup.auto();
     const timestamps = backup.list();
     assert.equal(timestamps.length, 1);
     assert.match(timestamps[0], /^\d{4}-\d{2}-\d{2}T/);
@@ -140,12 +139,12 @@ await test('ignora backups corruptos sin interrumpir la restauración', () => {
     assert.equal(backup.get('corrupt'), null);
 });
 
-await test('libera backups antiguos cuando el almacenamiento supera el umbral', () => {
+await test('libera backups antiguos cuando el almacenamiento supera el umbral', async () => {
     storage.clear();
     storage.strength_app_backup_2026_01_01 = 'x'.repeat(2_100_000);
     storage.strength_app_backup_2026_01_02 = 'x'.repeat(2_100_000);
     storage.strength_app_backup_2026_01_03 = 'x'.repeat(2_100_000);
-    const result = utils.quotaCheck(true);
+    const result = await utils.quotaCheck(true);
     assert.equal(result.freed > 0, true);
     assert.equal(Object.keys(storage).filter((key) => key.startsWith('strength_app_backup_')).length, 2);
 });

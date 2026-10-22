@@ -5,8 +5,6 @@
  * ============================================================================
  */
 
-import { wakeLock } from './config.js';
-
 export const initAppListeners = async () => {
     const appPlugin = window.Capacitor?.Plugins?.App;
     if (!appPlugin?.addListener) return;
@@ -14,19 +12,21 @@ export const initAppListeners = async () => {
     const { getState } = await import('./data.js');
     const { actions } = await import('./actions.js');
 
-    await appPlugin.addListener('backButton', () => {
+    await appPlugin.addListener('backButton', async () => {
         const state = getState();
-        if (state.modal || state.setModal) {
-            actions.closeModal();
-            actions.closeSetModal();
+        if (state.modal === 'confirm') {
+            const { ui } = await import('./ui.js');
+            ui.resolveConfirm(false);
             return;
         }
-        switch (state.view) {
-            case 'exercise': actions.openSession(state.activeSessionId); break;
-            case 'session': actions.openWeek(state.activeWeekId); break;
-            case 'week': case 'history': actions.goHome(); break;
-            case 'home': appPlugin.exitApp?.(); break;
-            default: actions.goHome();
+        if (state.setModal || state.modal) {
+            await actions.goBack();
+            return;
         }
+        if (state.view === 'home') {
+            appPlugin.exitApp?.();
+            return;
+        }
+        await actions.goBack();
     });
 };

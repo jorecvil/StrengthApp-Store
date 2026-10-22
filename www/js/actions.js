@@ -13,10 +13,461 @@ import { analytics } from './analytics.js';
 import { mergeEngine } from './merge.js';
 import { logic } from './logic.js';
 import { getState, setState } from './data.js';
+import { restTimer } from './restTimer.js';
 
-let lastRIR = null;
+let pendingImportWeek = null;
+
+// Helper para los flujos de pegado: si la Web Clipboard API falla o el
+// portapapeles está vacío, llevamos al usuario al textarea para que use
+// el menú "Pegar" del sistema (mantener pulsado).
+const ui_focusAndGuide = async (ta, message) => {
+    const { ui } = await import('./ui.js');
+    ui.toast(message);
+    if (ta) {
+        try { ta.focus({ preventScroll: true }); } catch (_e) { ta.focus(); }
+        try { ta.select(); } catch (_e) { /* noop */ }
+    }
+};
 
 export const actions = {
+    goBack: async () => {
+        const state = getState();
+        if (state.setModal) {
+            actions.closeSetModal();
+            return;
+        }
+        if (state.modal === 'confirm') {
+            const { ui } = await import('./ui.js');
+            ui.resolveConfirm(false);
+            return;
+        }
+        if (state.modal) {
+            actions.closeModal();
+            return;
+        }
+        switch (state.view) {
+            case 'exercise': await actions.openSession(state.activeSessionId); break;
+            case 'session': await actions.openWeek(state.activeWeekId); break;
+            case 'week': case 'history': case 'analytics': case 'exercise_history': await actions.goHome(); break;
+            case 'planes': await actions.goHome(); break;
+            default: await actions.goHome();
+        }
+    },
+    startRestTimer: async (seconds) => {
+        restTimer.start(seconds);
+        const { ui } = await import('./ui.js');
+        ui.bindTimerBar();
+        ui.toast(`⏱ Descanso ${restTimer.format(Math.max(10, Math.min(600, seconds || 90)))}`);
+    },
+    toggleRestTimer: async () => restTimer.toggle(),
+    cancelRestTimer: async () => restTimer.stop(),
+    submitForm: async (formId, values) => {
+        try {
+            if (formId === 'add_exercise') {
+                await logic.addNewExerciseToSession(values.weekId, values.sessionId, values.name);
+            } else if (formId === 'edit_session') {
+                await logic.editSession(values.weekId, values.sessionId, values);
+            } else if (formId === 'edit_exercise') {
+                await logic.editExercise(values.weekId, values.sessionId, values.exerciseId, values);
+            } else if (formId === 'delete_exercise') {
+                await logic.deleteExercise(values.weekId, values.sessionId, values.exerciseId);
+            } else if (formId === 'ai_routine') {
+                await actions.generateRoutineFromAI(values);
+                return;
+            }
+            const { ui } = await import('./ui.js');
+            ui.toast('✓ Guardado');
+        } catch (error) {
+            const { ui } = await import('./ui.js');
+            // [D.2] Si la generación con IA lanza, el modal no puede quedarse
+            // en "Generando…": se descarga el spinner y se muestra el error.
+            try {
+                const current = getState();
+                if (current.aiOutput && current.aiOutput.loading) {
+                    setState({
+                        ...current,
+                        aiOutput: { ...current.aiOutput, loading: false, text: '', error: error.message }
+                    });
+                    ui.render();
+                }
+            } catch (_e) { /* noop */ }
+            ui.toast(`⚠️ ${error.message}`);
+        }
+    },
+    editSession: async () => {
+        const state = getState();
+        const session = await logic.getSession(state.activeWeekId, state.activeSessionId);
+        if (!session) return;
+        const { ui } = await import('./ui.js');
+        await ui.openForm({
+            formId: 'edit_session',
+            title: 'Editar sesión',
+            submitLabel: 'Guardar',
+            fields: [
+                { name: 'weekId', type: 'text', value: state.activeWeekId, hidden: true },
+                { name: 'sessionId', type: 'text', value: state.activeSessionId, hidden: true },
+                { name: 'title', label: 'Título', type: 'text', required: true, maxLength: 100, value: session.title || '' },
+                { name: 'goal_summary', label: 'Objetivo', type: 'text', maxLength: 500, value: session.goal_summary || '' },
+                { name: 'scheduled_date', label: 'Fecha programada', type: 'date', value: session.scheduled_date || '' },
+                { name: 'estimated_duration_min', label: 'Duración (min)', type: 'number', min: 1, max: 600, value: String(session.estimated_duration_min || 45) }
+            ]
+        });
+    },
+    editExercise: async () => {
+        const state = getState();
+        const ex = await logic.getExercise(state.activeWeekId, state.activeSessionId, state.activeExerciseId);
+        if (!ex) return;
+        const { ui } = await import('./ui.js');
+        await ui.openForm({
+            formId: 'edit_exercise',
+            title: 'Editar ejercicio',
+            submitLabel: 'Guardar',
+            fields: [
+                { name: 'weekId', type: 'text', value: state.activeWeekId, hidden: true },
+                { name: 'sessionId', type: 'text', value: state.activeSessionId, hidden: true },
+                { name: 'exerciseId', type: 'text', value: state.activeExerciseId, hidden: true },
+                { name: 'name', label: 'Nombre', type: 'text', required: true, maxLength: 100, value: ex.name || '' },
+                { name: 'recommendations', label: 'Recomendaciones', type: 'textarea', maxLength: 500, value: ex.recommendations || '' }
+            ]
+        });
+    },
+    deleteExercise: async () => {
+        const state = getState();
+        const { ui } = await import('./ui.js');
+        const ex = await logic.getExercise(state.activeWeekId, state.activeSessionId, state.activeExerciseId);
+        if (!ex) return;
+        const ok = await ui.confirm({
+            title: 'Eliminar ejercicio',
+            message: `¿Eliminar "${ex.name}" de esta sesión?\nSus series registradas también se borrarán.`,
+            confirmText: 'Eliminar',
+            danger: true
+        });
+        if (!ok) return;
+        await logic.deleteExercise(state.activeWeekId, state.activeSessionId, state.activeExerciseId);
+        await actions.openSession(state.activeSessionId);
+        ui.toast('✓ Ejercicio eliminado');
+    },
+    useLastValidSet: async () => {
+        const state = getState();
+        const wId = state.activeWeekId;
+        const sId = state.activeSessionId;
+        const exId = state.activeExerciseId;
+        const ex = await logic.getExercise(wId, sId, exId);
+        if (!ex) return;
+        const { analytics: an } = await import('./analytics.js');
+        const key = an.exerciseKey(ex);
+        const history = an.getExerciseHistory(key).filter(item => item.reps > 0 && item.load > 0);
+        const last = history[0];
+        if (!last) {
+            const { ui } = await import('./ui.js');
+            ui.toast('⚠️ Sin sets válidos en el historial');
+            return;
+        }
+        const targetIdx = ex.execution.sets.findIndex(s => s.reps === null || s.reps === '' || s.reps === undefined);
+        const idx = targetIdx === -1 ? ex.execution.sets.length : targetIdx;
+        await logic.updateSet(wId, sId, exId, idx, { reps: last.reps, load: last.load });
+        const { ui } = await import('./ui.js');
+        // [C.2] Si la serie no existía en el DOM, updateSet la crea pero
+        // patchSetRow no encuentra ningún nodo: se guardaba sin verse nada.
+        if (document.getElementById(`reps_${idx}`)) {
+            ui.patchSetRow(idx, { reps: last.reps, load: last.load, isDone: true });
+        } else {
+            await ui.render();
+        }
+        ui.toast(`✓ Set ${idx + 1}: ${last.reps} × ${last.load} kg`);
+    },
+    restoreBackup: async (timestamp) => {
+        const { ui } = await import('./ui.js');
+        const ok = await ui.confirm({
+            title: 'Restaurar backup',
+            message: `¿Restaurar el backup del ${utils.formatDate(timestamp)}?\nSe reemplazarán los datos actuales.`,
+            confirmText: 'Restaurar',
+            danger: true
+        });
+        if (!ok) return;
+        await backup.restore(timestamp, actions, ui.toast);
+    },
+    confirmImportPreview: async () => {
+        if (!pendingImportWeek) return;
+        const week = pendingImportWeek;
+        const preview = getState().importPreview;
+        setState({ ...getState(), modal: null, importPreview: null });
+        try {
+            await logic.createWeekFromImport(week, actions);
+            pendingImportWeek = null;
+        } catch (e) {
+            // [B.3] El payload sólo se consume cuando la importación termina:
+            // si algo falla, la previsualización vuelve para reintentar o cancelar.
+            console.error('Error importando la semana:', e);
+            pendingImportWeek = week;
+            const after = getState();
+            if (!after.modal) setState({ ...after, modal: 'import_preview', importPreview: preview });
+            const { ui } = await import('./ui.js');
+            ui.toast(`⚠️ No se pudo importar: ${e.message}`);
+            await ui.render();
+        }
+    },
+    aiDownload: async () => {
+        const { ai } = await import('./ai.js');
+        const { ui } = await import('./ui.js');
+        ui.toast('⬇ Descargando modelo de IA…');
+        const ok = await ai.download();
+        if (ok) {
+            await ai.init();
+            ui.render();
+            ui.toast('✓ IA local lista');
+        } else {
+            ui.toast('⚠️ No se pudo descargar la IA');
+        }
+    },
+    aiSuggestLoad: async () => {
+        const state = getState();
+        const { ai } = await import('./ai.js');
+        const { ui } = await import('./ui.js');
+        if (!state.setModal) return;
+        const { wId, sId, exId, setIndex } = state.setModal;
+        const ex = await logic.getExercise(wId, sId, exId);
+        if (!ex) return;
+        const history = analytics.getExerciseHistory(analytics.exerciseKey(ex))
+            .slice(0, 6)
+            .map((item) => ({ reps: item.reps, load: item.load, rir: item.rir }));
+        const planArr = logic.getResolvedPlan(ex);
+        const plan = planArr[setIndex] || planArr[planArr.length - 1] || { reps: 8 };
+        const targetRir = 2;
+        const result = await ai.suggestLoad({
+            exerciseName: ex.name,
+            history,
+            targetReps: plan.reps || 8,
+            targetRir
+        });
+        const input = document.getElementById('modal_load');
+        if (!result.ok) {
+            if (input) input.focus();
+            ui.toast(`⚠️ ${result.error}`);
+            return;
+        }
+        if (input) {
+            input.value = String(result.value);
+            input.focus();
+        }
+        ui.toast(`✨ Sugerido: ${result.value} kg`);
+    },
+    aiRecommend: async () => {
+        const state = getState();
+        const { ai } = await import('./ai.js');
+        const { ui } = await import('./ui.js');
+        const ex = await logic.getExercise(state.activeWeekId, state.activeSessionId, state.activeExerciseId);
+        if (!ex) return;
+        setState({ ...state, modal: 'ai_output', aiOutput: { title: '✨ Recomendación', loading: true, text: '', applyAction: 'aiApplyRecommend' } });
+        ui.render();
+        // [D.2] Si algo lanza (analytics malformado, etc.) el modal no puede
+        // quedarse en "Generando…" para siempre.
+        try {
+            const key = analytics.exerciseKey(ex);
+            const history = analytics.getExerciseHistory(key).slice(0, 6);
+            const recent = history.map((item) => `${item.reps}rep x ${item.load}kg RIR ${item.rir ?? '-'}`).join(' | ');
+            const result = await ai.recommend({
+                exerciseId: key,
+                name: ex.name,
+                goal: state.seasonObjective || 'fuerza',
+                metrics: recent || 'sin datos'
+            });
+            const current = getState();
+            if (!result.ok) {
+                setState({ ...current, aiOutput: { title: '✨ Recomendación', loading: false, text: '', error: result.error } });
+            } else {
+                setState({ ...current, aiOutput: { title: '✨ Recomendación', loading: false, text: result.value, applyAction: 'aiApplyRecommend' } });
+            }
+        } catch (error) {
+            console.error('Recomendación IA falló:', error);
+            setState({
+                ...getState(),
+                aiOutput: { title: '✨ Recomendación', loading: false, text: '', error: error.message }
+            });
+        }
+        ui.render();
+    },
+    aiApplyRecommend: async () => {
+        const state = getState();
+        const text = state.aiOutput?.text || '';
+        if (!text) return;
+        await logic.updateExerciseRecommendations(state.activeWeekId, state.activeSessionId, state.activeExerciseId, text);
+        setState({ ...state, modal: null, aiOutput: null });
+        const { ui } = await import('./ui.js');
+        ui.render();
+        ui.toast('✓ Recomendación guardada');
+    },
+    aiInsight: async () => {
+        const state = getState();
+        const { ai } = await import('./ai.js');
+        const { ui } = await import('./ui.js');
+        const db = (await import('./data.js')).getDb();
+        const bounds = analytics.periodBounds('last_30_days', db.seasons);
+        const metrics = analytics.summarize(db, null, bounds);
+        const payload = {
+            tonelaje_kg: metrics.tonnage,
+            series_registradas: metrics.registered_sets,
+            series_duras: metrics.hard_sets,
+            sesiones_completadas: metrics.completed_sessions,
+            sesiones_previstas: metrics.planned_sessions,
+            adhesion_pct: metrics.adherence,
+            e1rm_referencia: metrics.reference_e1rm,
+            variacion_pct: metrics.change_percent
+        };
+        setState({ ...state, modal: 'ai_output', aiOutput: { title: '✨ Insight (últimos 30 días)', loading: true, text: '' } });
+        ui.render();
+        try {
+            const result = await ai.insight(payload);
+            const current = getState();
+            if (!result.ok) {
+                setState({ ...current, aiOutput: { title: '✨ Insight (últimos 30 días)', loading: false, text: '', error: result.error } });
+            } else {
+                setState({ ...current, aiOutput: { title: '✨ Insight (últimos 30 días)', loading: false, text: result.value } });
+            }
+        } catch (error) {
+            console.error('Insight IA falló:', error);
+            setState({
+                ...getState(),
+                aiOutput: { title: '✨ Insight (últimos 30 días)', loading: false, text: '', error: error.message }
+            });
+        }
+        ui.render();
+    },
+    aiGenerateRoutine: async () => {
+        const { ui } = await import('./ui.js');
+        await ui.openForm({
+            formId: 'ai_routine',
+            title: 'Generar rutina con IA local',
+            submitLabel: 'Generar',
+            fields: [
+                { name: 'goal', label: 'Objetivo (ej: fuerza, hipertrofia)', type: 'text', required: true, maxLength: 60, value: 'fuerza' },
+                { name: 'sessionCount', label: 'Sesiones (1-6)', type: 'number', required: true, min: 1, max: 6, value: '3' }
+            ]
+        });
+    },
+    /**
+     * F5 — Genera la rutina sesión a sesión (límite 256 tokens/llamada),
+     * arma la semana completa y la pasa por `validate.json` antes del preview.
+     * Cualquier fallo cae al flujo manual sin bloquear nada.
+     */
+    generateRoutineFromAI: async (values) => {
+        const { ai } = await import('./ai.js');
+        const { validate: validator } = await import('./validate.js');
+        const { ui } = await import('./ui.js');
+        const { getDb } = await import('./data.js');
+        const goal = String(values.goal || 'fuerza');
+        const sessionCount = Math.max(1, Math.min(6, parseInt(values.sessionCount, 10) || 3));
+
+        setState({ ...getState(), modal: 'ai_output', aiOutput: { title: '✨ Generando rutina', loading: true, text: '' } });
+        ui.render();
+
+        const sessions = [];
+        const used = [];
+        let failures = 0;
+        for (let i = 1; i <= sessionCount; i++) {
+            const result = await ai.generateSession({ goal, sessionIndex: i, avoid: [...used] });
+            if (!result.ok || !result.value) {
+                failures += 1;
+                continue;
+            }
+            const generated = result.value;
+            const sessionId = `ia_dia_${i}_${utils.uuid().slice(-6)}`;
+            const exercises = (generated.exercises || []).slice(0, 6).map((item, idx) => {
+                const id = String(item.exercise_id || '').trim();
+                if (id) used.push(id);
+                const plannedSets = Math.max(1, Math.min(10, parseInt(item.planned_sets, 10) || 3));
+                const plannedReps = Math.max(1, Math.min(30, parseInt(item.planned_reps, 10) || 8));
+                const plannedLoad = Math.max(0, Math.min(1000, parseFloat(item.planned_load) || 0));
+                return {
+                    exercise_id: id || `ia_ej_${idx}`,
+                    name: String(item.name || '').slice(0, 100) || `Ejercicio ${idx + 1}`,
+                    machine_name: 'IA local',
+                    equipment_csv_name: '',
+                    recommendations: '',
+                    baseline: { planned_sets: plannedSets, planned_reps: plannedReps, planned_load: plannedLoad },
+                    override: null,
+                    execution: { sets: [] },
+                    completion: { status: 'pending', completed_at: null },
+                    notes: '',
+                    modified_at: utils.isoNow()
+                };
+            });
+            sessions.push({
+                session_id: sessionId,
+                title: String(generated.title || `Día ${i}`).slice(0, 100),
+                goal_summary: goal,
+                estimated_duration_min: 45,
+                session_completion: { status: 'pending', started_at: null, completed_at: null },
+                scheduled_date: null,
+                session_notes: '',
+                exercises,
+                modified_at: utils.isoNow()
+            });
+        }
+
+        const current = getState();
+        if (sessions.length === 0) {
+            setState({
+                ...current,
+                aiOutput: {
+                    title: '✨ Generando rutina',
+                    loading: false,
+                    text: '',
+                    error: failures > 0 ? 'La IA local no pudo generar una rutina válida' : 'Sin salida de la IA'
+                }
+            });
+            ui.render();
+            return;
+        }
+
+        const db = getDb();
+        const weekNum = Object.keys(db.weeks || {}).length + 1;
+        const weekPayload = {
+            week: {
+                week_id: utils.uuid(),
+                week_number: weekNum,
+                source: 'IA local',
+                notes: `Generada con Gemini Nano · objetivo: ${goal}`,
+                modified_at: utils.isoNow()
+            },
+            sessions,
+            generated_at: utils.isoNow(),
+            schema_version: 1
+        };
+
+        let cleanWeek;
+        try {
+            cleanWeek = validator.json(JSON.stringify(weekPayload));
+        } catch (error) {
+            setState({
+                ...current,
+                aiOutput: { title: '✨ Generando rutina', loading: false, text: '', error: `JSON rechazado: ${error.message}` }
+            });
+            ui.render();
+            return;
+        }
+
+        pendingImportWeek = cleanWeek;
+        const warnings = [];
+        if (failures > 0) warnings.push(`${failures} sesión(es) no generadas por la IA; se importan solo las válidas.`);
+        const exercises = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises?.length || 0), 0);
+        const sets = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises || []).reduce((m, ex) => m + (ex.execution?.sets?.length || 0), 0), 0);
+        setState({
+            ...current,
+            modal: 'import_preview',
+            aiOutput: null,
+            importPreview: {
+                weekNumber: cleanWeek.week.week_number,
+                source: 'IA local',
+                sessions: cleanWeek.sessions.length,
+                exercises,
+                sets,
+                sessionTitles: cleanWeek.sessions.map(s => s.title),
+                warnings
+            }
+        });
+        ui.render();
+    },
     goHome: async () => {
         const state = getState();
         setState({
@@ -63,25 +514,49 @@ export const actions = {
     },
     openPlanes: async () => {
         const state = getState();
-        setState({ ...state, activeWeekId: null, view: 'planes' });
+        setState({ ...state, activeWeekId: null, view: 'planes', planesPage: 0, planesQuery: '' });
         const { ui } = await import('./ui.js');
         ui.render();
     },
     openAnalytics: async () => {
         const state = getState();
-        setState({ ...state, view: 'analytics' });
+        setState({ ...state, view: 'analytics', analyticsObsPage: 0 });
         const { ui } = await import('./ui.js');
         ui.render();
     },
     selectAnalyticsPeriod: async (period) => {
         const state = getState();
-        setState({ ...state, analyticsPeriod: period });
+        setState({ ...state, analyticsPeriod: period, analyticsObsPage: 0 });
         const { ui } = await import('./ui.js');
         ui.render();
     },
     selectAnalyticsVariant: async (exerciseKey) => {
         const state = getState();
-        setState({ ...state, analyticsExerciseKey: exerciseKey || null });
+        setState({ ...state, analyticsExerciseKey: exerciseKey || null, analyticsObsPage: 0 });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    loadMorePlanes: async () => {
+        const state = getState();
+        setState({ ...state, planesPage: (state.planesPage || 0) + 1 });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    loadMoreHistory: async () => {
+        const state = getState();
+        setState({ ...state, historyPage: (state.historyPage || 0) + 1 });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    loadMoreObservations: async () => {
+        const state = getState();
+        setState({ ...state, analyticsObsPage: (state.analyticsObsPage || 0) + 1 });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    loadMoreRecords: async () => {
+        const state = getState();
+        setState({ ...state, recordsPage: (state.recordsPage || 0) + 1 });
         const { ui } = await import('./ui.js');
         ui.render();
     },
@@ -141,13 +616,19 @@ export const actions = {
         const { getDb } = await import('./data.js');
         const { seasons } = await import('./seasons.js');
         const active = seasons.active(getDb());
-        if (!active || !confirm(`¿Cerrar ${active.name}?`)) return;
+        if (!active) return;
+        const { ui } = await import('./ui.js');
+        const ok = await ui.confirm({
+            title: 'Cerrar temporada',
+            message: `¿Cerrar "${active.name}"? Podrás seguir viendo su informe.`,
+            confirmText: 'Cerrar temporada'
+        });
+        if (!ok) return;
         const now = new Date();
         const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         await logic.closeSeason(active.season_id, today);
         const state = getState();
         setState({ ...state, analyticsPeriod: `season:${active.season_id}`, analyticsSeasonId: active.season_id });
-        const { ui } = await import('./ui.js');
         ui.toast('✓ Temporada cerrada');
         ui.render();
     },
@@ -187,7 +668,7 @@ export const actions = {
     },
     openHistory: async () => {
         const state = getState();
-        setState({ ...state, view: 'history' });
+        setState({ ...state, view: 'history', historyPage: 0, historyQuery: '' });
         const { ui } = await import('./ui.js');
         ui.render();
     },
@@ -196,7 +677,8 @@ export const actions = {
         setState({
             ...state,
             historyExercise: exerciseKey,
-            view: 'exercise_history'
+            view: 'exercise_history',
+            recordsPage: 0
         });
         const { ui } = await import('./ui.js');
         ui.render();
@@ -215,9 +697,28 @@ export const actions = {
     },
     closeModal: async () => {
         const state = getState();
-        setState({ ...state, modal: null });
+        // [B.4] Al cerrar se descarta también la cola de conflictos y el merge
+        // pendiente: antes quedaban colgando y sin forma de cancelarlos.
+        pendingImportWeek = null;
+        setState({
+            ...state,
+            modal: null,
+            dialog: null,
+            form: null,
+            importPreview: null,
+            conflictQueue: [],
+            currentConflictIndex: 0,
+            pendingMergeData: null,
+            pendingMergeSeasons: null,
+            seasonPrepared: state.modal === 'season_confirm' ? state.seasonPrepared : null
+        });
         const { ui } = await import('./ui.js');
         ui.render();
+    },
+    discardImport: async () => {
+        const { ui } = await import('./ui.js');
+        await actions.closeModal();
+        ui.toast('⚠️ Importación descartada');
     },
     openSetModal: async (wId, sId, exId, setIndex) => {
         const repsInput = document.getElementById(`reps_${setIndex}`);
@@ -243,14 +744,14 @@ export const actions = {
         const state = getState();
         setState({ ...state, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });
         const { ui } = await import('./ui.js');
-        ui.render();
+        ui.closeSetModalOverlay();
+        ui.syncRenderKey();
     },
     selectRIR: async (value, isOpenEnded = false, source = null) => {
         document.querySelectorAll('.rir-btn').forEach(btn => btn.classList.remove('selected'));
         if (source) source.classList.add('selected');
         const state = getState();
         setState({ ...state, selectedRIR: value, selectedRIRIsOpenEnded: isOpenEnded });
-        lastRIR = value; 
     },
     saveSetWithoutRIR: async () => {
         const state = getState();
@@ -264,7 +765,7 @@ export const actions = {
             ui.toast('⚠️ Completa reps y carga');
             return;
         }
-        
+
         await logic.updateSet(wId, sId, exId, setIndex, {
             reps: parseFloat(reps),
             load: parseFloat(load),
@@ -274,8 +775,13 @@ export const actions = {
         });
         setState({ ...state, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });
         const { ui } = await import('./ui.js');
+        ui.closeSetModalOverlay();
+        ui.patchSetRow(setIndex, { reps: parseFloat(reps), load: parseFloat(load), isDone: true });
+        ui.syncRenderKey();
         ui.toast('✓ Set guardado');
-        ui.render();
+        utils.haptic(15);
+        restTimer.start(90);
+        ui.bindTimerBar();
     },
     saveSetWithRIR: async () => {
         const state = getState();
@@ -284,7 +790,7 @@ export const actions = {
         const load = document.getElementById('modal_load').value;
         const notes = document.getElementById('modal_notes').value;
         const rir = state.selectedRIR;
-        
+
         if (!reps || !load) {
             const { ui } = await import('./ui.js');
             ui.toast('⚠️ Completa reps y carga');
@@ -295,7 +801,7 @@ export const actions = {
             ui.toast('⚠️ Selecciona RIR o usa “Guardar sin RIR”');
             return;
         }
-        
+
         await logic.updateSet(wId, sId, exId, setIndex, {
             reps: parseFloat(reps),
             load: parseFloat(load),
@@ -305,41 +811,53 @@ export const actions = {
         });
         setState({ ...state, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });
         const { ui } = await import('./ui.js');
+        ui.closeSetModalOverlay();
+        ui.patchSetRow(setIndex, { reps: parseFloat(reps), load: parseFloat(load), isDone: true });
+        ui.syncRenderKey();
         ui.toast('✓ Set guardado');
-        ui.render();
+        utils.haptic(15);
+        restTimer.start(90);
+        ui.bindTimerBar();
     },
     pasteFromClipboard: async () => {
+        const ta = document.getElementById('jsonInput');
+        const fill = async (text) => {
+            if (!ta) return;
+            ta.value = text;
+            const { ui } = await import('./ui.js');
+            ui.toast('✓ Pegado · revisa y pulsa Importar');
+        };
+        // [Paste-fix] Algunas WebViews se quedan colgadas indefinidamente en
+        // `clipboard.readText()`. Limitamos a 1,5 s con Promise.race y, ante
+        // cualquier fallo, llevamos al usuario al textarea (long-press / Ctrl+V).
+        const clipboardRead = () => navigator.clipboard.readText();
+        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1500));
         try {
-            const text = await navigator.clipboard.readText();
-            if (!text || text.trim() === '') {
-                const { ui } = await import('./ui.js');
-                ui.toast('⚠️ Portapapeles vacío');
-                return;
-            }
-            document.getElementById('jsonInput').value = text;
-            const { ui } = await import('./ui.js');
-            ui.toast('✓ Pegado');
-        } catch(err) {
+            const text = await Promise.race([clipboardRead(), timeout]);
+            if (!text || text.trim() === '') { ui_focusAndGuide(ta, '⚠️ Portapapeles vacío · mantén pulsado el área para pegar'); return; }
+            await fill(text);
+        } catch (err) {
             console.warn('Error al leer portapapeles:', err);
-            const { ui } = await import('./ui.js');
-            ui.toast('⚠️ No se pudo acceder al portapapeles');
+            ui_focusAndGuide(ta, '⚠️ Mantén pulsado el área y elige Pegar');
         }
     },
     pasteBackupFromClipboard: async () => {
+        const ta = document.getElementById('backupJsonInput');
+        const fill = async (text) => {
+            if (!ta) return;
+            ta.value = text;
+            const { ui } = await import('./ui.js');
+            ui.toast('✓ Pegado · revisa y pulsa Importar / Restaurar');
+        };
+        const clipboardRead = () => navigator.clipboard.readText();
+        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1500));
         try {
-            const text = await navigator.clipboard.readText();
-            if (!text || text.trim() === '') {
-                const { ui } = await import('./ui.js');
-                ui.toast('⚠️ Portapapeles vacío');
-                return;
-            }
-            document.getElementById('backupJsonInput').value = text;
-            const { ui } = await import('./ui.js');
-            ui.toast('✓ Pegado');
-        } catch(err) {
+            const text = await Promise.race([clipboardRead(), timeout]);
+            if (!text || text.trim() === '') { ui_focusAndGuide(ta, '⚠️ Portapapeles vacío · mantén pulsado el área para pegar'); return; }
+            await fill(text);
+        } catch (err) {
             console.warn('Error al leer portapapeles:', err);
-            const { ui } = await import('./ui.js');
-            ui.toast('⚠️ No se pudo acceder al portapapeles');
+            ui_focusAndGuide(ta, '⚠️ Mantén pulsado el área y elige Pegar');
         }
     },
     handleFileSelect: async (input) => {
@@ -399,13 +917,35 @@ export const actions = {
                 return;
             }
             const cleanWeek = validate.json(val);
-            await logic.createWeekFromImport(cleanWeek, actions);
+            pendingImportWeek = cleanWeek;
+            const { getDb } = await import('./data.js');
+            const db = getDb();
+            const exists = Boolean(db.weeks?.[cleanWeek.week.week_id]);
+            const sessions = cleanWeek.sessions.length;
+            const exercises = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises?.length || 0), 0);
+            const sets = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises || []).reduce((m, ex) => m + (ex.execution?.sets?.length || 0), 0), 0);
+            const warnings = [];
+            if (exists) warnings.push('Ya existe una semana con este ID; se fusionará con la actual.');
+            if (exercises === 0) warnings.push('La semana no contiene ejercicios.');
             const state = getState();
-            if (!state.modal) {
-                // Navigation will be handled by createWeekFromImport
-            }
+            setState({
+                ...state,
+                modal: 'import_preview',
+                importPreview: {
+                    weekNumber: cleanWeek.week.week_number,
+                    source: cleanWeek.week.source || 'Importado',
+                    sessions,
+                    exercises,
+                    sets,
+                    sessionTitles: cleanWeek.sessions.map(s => s.title || s.session_id),
+                    warnings
+                }
+            });
+            const { ui } = await import('./ui.js');
+            ui.render();
         } catch(e) {
             console.error('Error durante importación:', e);
+            pendingImportWeek = null;
             const { ui } = await import('./ui.js');
             ui.toast(`⚠️ ${e.message}`);
         }
@@ -422,18 +962,35 @@ restoreFromBackupJSON: async (mode) => {
         const { setDb } = await import('./data.js');
 
         try {
-            const data = validate.backupJSON(val);
+            ui.toast('⏳ Procesando...');
+            await new Promise(r => setTimeout(r, 0));
+            const data = await validate.backupJSON(val);
+            // [B.5] Las semanas inválidas ya no se descartan en silencio.
+            const skippedNote = data.skipped_weeks > 0
+                ? `\n\n⚠️ ${data.skipped_weeks} semana(s) del archivo eran inválidas y se descartaron.`
+                : '';
             if (mode === 'replace') {
-                if (!confirm(`⚠️ ALERTA DE BORRADO\n\nVas a reemplazar TODA la base de datos con este backup. Se perderán los datos actuales no guardados.\n\n¿Continuar?`)) return;
-                // Backup pre-destrutivo antes de sobrescribir
+                const okReplace = await ui.confirm({
+                    title: '⚠️ Sobrescribir todo',
+                    message: 'Vas a reemplazar TODA la base de datos con este backup.\nSe perderán los datos actuales no guardados.' + skippedNote + '\n\n¿Continuar?',
+                    confirmText: 'Sobrescribir',
+                    danger: true
+                });
+                if (!okReplace) return;
+                utils.flushSave();
                 backup.auto();
-                utils.save(data);
+                utils.save(data, null, true);
                 const newDb = utils.load();
                 setDb(newDb);
-                ui.toast('✓ Base de datos reemplazada');
+                ui.toast(data.skipped_weeks > 0
+                    ? `✓ BD reemplazada · ${data.skipped_weeks} semana(s) ignorada(s)`
+                    : '✓ Base de datos reemplazada');
                 await actions.goHome();
             } else {
                 await mergeEngine.startDataMerge(data, actions, (msg) => ui.toast(msg));
+                if (data.skipped_weeks > 0) {
+                    ui.toast(`⚠️ ${data.skipped_weeks} semana(s) del backup descartadas por ser inválidas`);
+                }
             }
         } catch(e) {
             console.error('Error restaurando backup:', e);
@@ -471,19 +1028,24 @@ restoreFromBackupJSON: async (mode) => {
         }
     },
     resolveAllConflicts: async (choice) => {
-        while (true) {
-            const state = getState();
-            if (state.currentConflictIndex >= state.conflictQueue.length) break;
+        const state = getState();
+        const total = state.conflictQueue.length;
+        for (let i = 0; i < total; i++) {
+            const current = getState();
+            if (current.currentConflictIndex >= current.conflictQueue.length) break;
             await actions.resolveConflictChoice(choice);
         }
     },
     finishConflictResolution: async () => {
         const state = getState();
-        const { setDb } = await import('./data.js');
-        const currentData = utils.load();
+        const { setDb, getDb } = await import('./data.js');
+        // [B.1] Igual que en startDataMerge: partir de la referencia en memoria
+        // tras volcar el debounce, nunca de una copia de localStorage.
+        utils.flushSave();
+        const currentData = getDb();
         currentData.weeks = state.pendingMergeData;
         currentData.seasons = state.pendingMergeSeasons || currentData.seasons;
-        utils.save(currentData, backup.auto);
+        utils.save(currentData, backup.auto, true);
         setDb(currentData);
         setState({
             ...state,
@@ -502,13 +1064,20 @@ restoreFromBackupJSON: async (mode) => {
         const s = await logic.getSession(state.activeWeekId, state.activeSessionId);
         if (!s) return;
         const incomplete = s.exercises.filter(e => e.completion.status !== 'completed');
+        const { ui } = await import('./ui.js');
+        let message = '¿Finalizar sesión?';
         if (incomplete.length > 0) {
-            if (!confirm(`⚠️ Hay ${incomplete.length} ejercicio(s) sin completar.\n\n¿Finalizar?`)) return;
+            message = `⚠️ Hay ${incomplete.length} ejercicio(s) sin completar.\n\n¿Finalizar sesión de todos modos?`;
         }
-        if(confirm("✓ ¿Finalizar sesión?")) {
-            await logic.finishSession(state.activeWeekId, state.activeSessionId);
-            await actions.viewReport();
-        }
+        const ok = await ui.confirm({
+            title: 'Finalizar sesión',
+            message,
+            confirmText: 'Finalizar'
+        });
+        if (!ok) return;
+        await logic.finishSession(state.activeWeekId, state.activeSessionId);
+        utils.haptic([30, 40, 30]);
+        await actions.viewReport();
     },
     viewReport: async () => {
         const state = getState();
@@ -550,9 +1119,15 @@ restoreFromBackupJSON: async (mode) => {
         if (report) await utils.download({ export_type: 'season_summary', exported_at: utils.isoNow(), ...report }, `season_${seasonId}.json`);
     },
     deleteSeasonFromManage: async (seasonId) => {
-        if (!confirm('¿Borrar solo los metadatos de esta temporada?')) return;
-        await logic.deleteSeason(seasonId);
         const { ui } = await import('./ui.js');
+        const ok = await ui.confirm({
+            title: 'Borrar temporada',
+            message: '¿Borrar solo los metadatos de esta temporada?\nLos entrenamientos no se tocan.',
+            confirmText: 'Borrar',
+            danger: true
+        });
+        if (!ok) return;
+        await logic.deleteSeason(seasonId);
         ui.render();
     },
     exportAllRMs: async () => {

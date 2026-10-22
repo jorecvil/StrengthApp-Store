@@ -1,5 +1,15 @@
 apply plugin: 'com.android.application'
 
+// --- Versión única de verdad: package.json (Fase 4) ---
+// versionCode derivado de semver (mayor*10000 + menor*100 + parche) para que
+// subir de 1.1.0 a 1.2.0 siempre supere al versionCode anterior en Play.
+def packageJson = new groovy.json.JsonSlurper()
+        .parseText(rootProject.file("../package.json").text)
+def semverParts = (packageJson.version ?: "0.0.0").tokenize(".")
+def semverMajor = semverParts.size() > 0 ? (semverParts[0].isInteger() ? semverParts[0].toInteger() : 0) : 0
+def semverMinor = semverParts.size() > 1 ? (semverParts[1].isInteger() ? semverParts[1].toInteger() : 0) : 0
+def semverPatch = semverParts.size() > 2 ? (semverParts[2].isInteger() ? semverParts[2].toInteger() : 0) : 0
+
 // --- Release signing (Google Play) ---
 def keystorePropertiesFile = rootProject.file("keystore.properties")
 def keystoreProperties = new Properties()
@@ -14,8 +24,8 @@ android {
         applicationId "com.strength.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.1.0"
+        versionCode Math.max(1, semverMajor * 10000 + semverMinor * 100 + semverPatch)
+        versionName packageJson.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -34,9 +44,32 @@ android {
         }
     }
     buildTypes {
+        // Instalación paralela para pruebas locales. No sustituye com.strength.app.
+        dev {
+            initWith debug
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
+            matchingFallbacks = ['debug']
+        }
+        // Variante "qa": instala en paralelo (com.strength.app.qa) con la
+        // firma dedicada de android/keystore/strengthapp-test.jks. Mismo
+        // contenido que release pero distinto applicationId para evitar el
+        // diálogo de actualización cuando ya hay otra versión instalada.
+        qa {
+            initWith release
+            applicationIdSuffix ".qa"
+            versionNameSuffix "-qa"
+            matchingFallbacks = ['release']
+            // initWith no siempre propaga minifyEnabled; se fija explícito.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
@@ -61,6 +94,13 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// Inspección para CI: imprime la versión compilada desde package.json.
+tasks.register("printVersion") {
+    doLast {
+        println "APP_VERSION versionCode=${android.defaultConfig.versionCode} versionName=${android.defaultConfig.versionName}"
+    }
+}
 
 try {
     def servicesJSON = file('google-services.json')

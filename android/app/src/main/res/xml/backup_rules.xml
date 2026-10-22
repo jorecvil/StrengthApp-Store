@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Reglas de copia de seguridad para Android 11 e inferiores (API <= 30).
+  Mismas rutas que data_extraction_rules.xml (API 31+): al declarar
+  <include> la lista pasa a ser blanca, así que cache/ y lo externo
+  quedan fuera automáticamente.
+-->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="." />
+    <include domain="file" path="." />
+</full-backup-content>

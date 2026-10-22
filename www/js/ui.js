@@ -8,6 +8,9 @@
 import { utils } from './utils.js';
 import { logic } from './logic.js';
 import { analytics } from './analytics.js';
+import { perf } from './perf.js';
+import { validate } from './validate.js';
+import { restTimer } from './restTimer.js';
 
 let uiModule = null;
 
@@ -24,21 +27,95 @@ async function getUiDeps() {
     return uiModule;
 }
 
+const PAGE_SIZE = 20;
+
+/**
+ * [E.3] Caché del bundle de analítica. Los cálculos caros (summarize,
+ * movingTrend, weeklyLoad, intensityDistribution, comparableRir) sólo dependen
+ * de la BD, el periodo y la variante seleccionada: paginar el histórico o
+ * repintar la vista no debe volver a calcularlos. Se invalida por identidad de
+ * `db` + `db.modified_at` (mismo criterio que `buildIndex`) y por la clave
+ * periodo|variante.
+ */
+let analyticsCache = { db: null, modifiedAt: null, key: null, value: null };
+
+const validateFormField = (field, raw) => {
+    if (field.type === 'number') {
+        if (raw === null || raw === undefined || String(raw).trim() === '') {
+            if (field.required) throw new Error(`${field.label} es obligatorio`);
+            return null;
+        }
+        return validate.number(raw, field.min ?? -Infinity, field.max ?? Infinity, field.label);
+    }
+    if (field.type === 'date') {
+        const clean = validate.date(raw);
+        if (field.required && !clean) throw new Error(`${field.label} debe ser una fecha válida`);
+        return clean;
+    }
+    if (field.type === 'select') {
+        const value = String(raw ?? '');
+        if (field.required && !value) throw new Error(`${field.label} es obligatorio`);
+        if (field.options && !field.options.some(opt => String(opt.value) === value)) throw new Error(`${field.label} inválido`);
+        return value;
+    }
+    const clean = validate.string(raw, field.maxLength ?? 500, field.label, field.default ?? '');
+    if (field.required && !clean) throw new Error(`${field.label} es obligatorio`);
+    return clean;
+};
+
 export const ui = {
-    app: document.getElementById('app'),
+    _app: null,
+    _lastRenderKey: null,
+    _lastBaseKey: null,
+    _depsCache: null,
+    _queryTimer: null,
+    get app() {
+        if (!this._app) this._app = document.getElementById('app');
+        return this._app;
+    },
     toast: (msg) => {
         const t = document.getElementById('toast');
+        if (!t) return;
+        // FIX [H3]: Cada llamada cancela el temporizador anterior para que
+        // un segundo toast no quede visible menos de 3 s por culpa del primero.
+        if (ui._toastTimer) clearTimeout(ui._toastTimer);
         t.innerText = msg;
         t.classList.add('show');
-        setTimeout(() => t.classList.remove('show'), 3000);
+        ui._toastTimer = setTimeout(() => {
+            ui._toastTimer = null;
+            t.classList.remove('show');
+        }, 3000);
     },
     getThemeIcon: () => document.body.className === 'dark' ? '☀️' : '🌙',
-    render: async () => {
-        const { getState } = await getUiDeps();
-        const state = getState();
-        ui.app.innerHTML = '';
-        if (state.setModal) { await ui.renderSetModal(); return; }
-        if (state.modal) { await ui.renderModal(); return; }
+    buildRenderKey: (state, db) => [
+        state.view,
+        state.activeWeekId,
+        state.activeSessionId,
+        state.activeExerciseId,
+        state.historyExercise,
+        state.modal,
+        JSON.stringify(state.setModal),
+        state.analyticsPeriod,
+        state.analyticsExerciseKey,
+        state.planesPage || 0,
+        state.planesQuery || '',
+        state.historyPage || 0,
+        state.historyQuery || '',
+        state.analyticsObsPage || 0,
+        state.recordsPage || 0,
+        state.currentConflictIndex || 0,
+        (state.conflictQueue || []).length,
+        state.seasonPrepared?.season?.season_id || '',
+        state.dialog ? `${state.dialog.title}|${state.dialog.message}` : '',
+        state.form ? `${state.form.formId}|${Object.keys(state.form.errors || {}).join(',')}` : '',
+        state.importPreview ? JSON.stringify(state.importPreview) : '',
+        state.aiSupported ? 'ai1' : 'ai0',
+        state.aiStatus || '',
+        state.aiOutput ? JSON.stringify(state.aiOutput) : '',
+        db?.modified_at || '',
+        document.body.className
+    ].join('|'),
+    renderBaseView: async (state) => {
         switch (state.view) {
             case 'home': await ui.renderHome(); break;
             case 'planes': await ui.renderPlanes(); break;
@@ -51,7 +128,301 @@ export const ui = {
             default: await ui.renderHome();
         }
     },
+    render: async () => {
+        const deps = await getUiDeps();
+        ui._depsCache = deps;
+        const state = deps.getState();
+        const db = deps.getDb();
+        const renderKey = ui.buildRenderKey(state, db);
+        if (renderKey === ui._lastRenderKey) {
+            state.renderCount = (state.renderCount || 0) + 1;
+            return;
+        }
+        perf.begin('render');
+        try {
+            if (state.setModal) {
+                const baseKey = ui.buildRenderKey({ ...state, setModal: null, modal: null }, db);
+                if (baseKey !== ui._lastBaseKey || !ui.app.innerHTML) {
+                    ui.app.innerHTML = '';
+                    await ui.renderBaseView({ ...state, setModal: null, modal: null });
+                    ui._lastBaseKey = baseKey;
+                }
+                await ui.renderSetModal();
+            } else {
+                ui.app.innerHTML = '';
+                if (state.modal) {
+                    await ui.renderModal();
+                } else {
+                    await ui.renderBaseView(state);
+                }
+                ui._lastBaseKey = ui.buildRenderKey({ ...state, setModal: null, modal: null }, db);
+            }
+            ui._lastRenderKey = renderKey;
+        } finally {
+            perf.end('render');
+            state.renderCount = (state.renderCount || 0) + 1;
+        }
+    },
+    syncRenderKey: () => {
+        try {
+            const deps = ui._depsCache;
+            if (deps?.getState && deps?.getDb) {
+                const state = deps.getState();
+                ui._lastRenderKey = ui.buildRenderKey(state, deps.getDb());
+                if (!state.setModal && !state.modal) {
+                    ui._lastBaseKey = ui._lastRenderKey;
+                }
+            } else {
+                ui._lastRenderKey = null;
+            }
+        } catch (_e) {
+            ui._lastRenderKey = null;
+        }
+    },
+    confirm: async (opts = {}) => {
+        const deps = await getUiDeps();
+        ui._depsCache = deps;
+        return new Promise((resolve) => {
+            ui._confirmResolve = resolve;
+            const state = deps.getState();
+            deps.setState({
+                ...state,
+                modal: 'confirm',
+                dialog: {
+                    title: opts.title || 'Confirmar',
+                    message: opts.message || '',
+                    confirmText: opts.confirmText || 'Confirmar',
+                    cancelText: opts.cancelText || 'Cancelar',
+                    danger: Boolean(opts.danger)
+                }
+            });
+            ui._lastRenderKey = null;
+            ui.render();
+        });
+    },
+    resolveConfirm: async (accepted) => {
+        const deps = await getUiDeps();
+        const resolve = ui._confirmResolve;
+        ui._confirmResolve = null;
+        const state = deps.getState();
+        deps.setState({ ...state, modal: null, dialog: null });
+        ui._lastRenderKey = null;
+        await ui.render();
+        if (resolve) resolve(Boolean(accepted));
+    },
+    openForm: async (opts = {}) => {
+        const deps = await getUiDeps();
+        ui._depsCache = deps;
+        const state = deps.getState();
+        deps.setState({
+            ...state,
+            modal: 'form',
+            form: {
+                formId: opts.formId,
+                title: opts.title || 'Editar',
+                submitLabel: opts.submitLabel || 'Guardar',
+                fields: (opts.fields || []).map(field => ({ ...field, value: field.value ?? '' })),
+                errors: {}
+            }
+        });
+        ui._lastRenderKey = null;
+        await ui.render();
+        setTimeout(() => document.getElementById(`form_${opts.fields?.[0]?.name}`)?.focus?.(), 0);
+    },
+    closeForm: async () => {
+        const deps = await getUiDeps();
+        const state = deps.getState();
+        deps.setState({ ...state, modal: null, form: null });
+        ui._lastRenderKey = null;
+        await ui.render();
+    },
+    submitForm: async () => {
+        const deps = await getUiDeps();
+        const state = deps.getState();
+        const form = state.form;
+        if (!form) return;
+        const values = {};
+        const errors = {};
+        for (const field of form.fields) {
+            const el = document.getElementById(`form_${field.name}`);
+            const raw = el ? el.value : field.value;
+            try {
+                values[field.name] = validateFormField(field, raw);
+                field.value = raw;
+            } catch (e) {
+                errors[field.name] = e.message;
+                field.value = raw;
+            }
+        }
+        if (Object.keys(errors).length) {
+            deps.setState({ ...state, form: { ...form, fields: form.fields, errors } });
+            ui._lastRenderKey = null;
+            await ui.render();
+            return;
+        }
+        const formId = form.formId;
+        deps.setState({ ...state, modal: null, form: null });
+        ui._lastRenderKey = null;
+        const { actions } = await import('./actions.js');
+        await actions.submitForm(formId, values);
+    },
+    renderConfirmDialog: (dialog) => `
+        <div class="modal-overlay">
+            <div class="modal-content" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+                <h3 id="confirm-title">${utils.esc(dialog.title)}</h3>
+                <p class="mt-m mb-m" style="white-space: pre-line;">${utils.esc(dialog.message)}</p>
+                <div class="flex gap-s">
+                    <button type="button" class="${dialog.danger ? 'danger' : 'primary'} w-full" data-action="confirmDialogYes">${utils.esc(dialog.confirmText)}</button>
+                    <button type="button" class="ghost w-full" data-action="confirmDialogNo">${utils.esc(dialog.cancelText)}</button>
+                </div>
+            </div>
+        </div>`,
+    renderFormDialog: (form) => `
+        <div class="modal-overlay">
+            <form class="modal-content" role="dialog" aria-modal="true" aria-labelledby="form-title" data-submit-action="submitGenericForm">
+                <h3 id="form-title">${utils.esc(form.title)}</h3>
+                <div class="mt-m">
+                    ${form.fields.map((field) => {
+                        const error = form.errors?.[field.name];
+                        const id = `form_${field.name}`;
+                        const errId = `${id}_error`;
+                        const describedBy = error ? ` aria-describedby="${errId}" aria-invalid="true"` : '';
+                        const control = (() => {
+                            if (field.type === 'textarea') {
+                                return `<textarea id="${id}" rows="${field.rows || 3}" maxlength="${field.maxLength || 500}" placeholder="${utils.esc(field.placeholder || '')}"${describedBy}>${utils.esc(field.value ?? '')}</textarea>`;
+                            }
+                            if (field.type === 'select') {
+                                return `<select id="${id}"${describedBy}>${(field.options || []).map(opt => `<option value="${utils.esc(opt.value)}" ${String(opt.value) === String(field.value) ? 'selected' : ''}>${utils.esc(opt.label)}</option>`).join('')}</select>`;
+                            }
+                            const inputType = field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text';
+                            return `<input id="${id}" type="${inputType}" ${field.type === 'number' ? `min="${field.min ?? ''}" max="${field.max ?? ''}" step="${field.step ?? 'any'}"` : ''} maxlength="${field.maxLength || 500}" value="${utils.esc(field.value ?? '')}" placeholder="${utils.esc(field.placeholder || '')}"${field.required ? ' required' : ''}${describedBy}>`;
+                        })();
+                        return `<label class="form-field${field.hidden ? ' hidden' : ''}" for="${id}">${utils.esc(field.label)}${field.required ? ' <span aria-hidden="true">*</span>' : ''}
+                            ${control}
+                            ${error ? `<span class="field-error" id="${errId}" role="alert">${utils.esc(error)}</span>` : ''}
+                        </label>`;
+                    }).join('')}
+                </div>
+                <div class="flex gap-s mt-m">
+                    <button type="submit" class="primary w-full">${utils.esc(form.submitLabel)}</button>
+                    <button type="button" class="ghost w-full" data-action="closeForm">Cancelar</button>
+                </div>
+            </form>
+        </div>`,
+    closeSetModalOverlay: () => {
+        try {
+            if (typeof ui.app.querySelectorAll === 'function') {
+                ui.app.querySelectorAll('.modal-overlay').forEach(el => el.remove());
+            } else if (typeof ui.app.removeChild === 'function') {
+                while (ui.app.lastElementChild && ui.app.lastElementChild.classList?.contains('modal-overlay')) {
+                    ui.app.removeChild(ui.app.lastElementChild);
+                }
+            }
+        } catch (_e) { /* noop */ }
+    },
+    patchSetRow: (setIndex, { reps, load, isDone } = {}) => {
+        try {
+            const repsInput = document.getElementById(`reps_${setIndex}`);
+            const loadInput = document.getElementById(`load_${setIndex}`);
+            if (reps !== undefined && repsInput) repsInput.value = reps ?? '';
+            if (load !== undefined && loadInput) loadInput.value = load ?? '';
+            const row = repsInput?.closest?.('.set-row') || loadInput?.closest?.('.set-row');
+            const btn = row?.querySelector?.('.check-btn');
+            if (btn && isDone !== undefined) {
+                btn.classList.toggle('done', Boolean(isDone));
+                btn.textContent = isDone ? '✔' : '○';
+            }
+        } catch (_e) { /* noop */ }
+    },
+    renderTimerBar: () => {
+        const t = restTimer.get();
+        return `
+            <div class="rest-timer ${t.running ? 'active' : ''}" id="rest_timer_bar" role="timer" aria-live="polite" ${t.running ? '' : 'hidden'}>
+                <span class="rest-timer-display" id="rest_timer_display">${restTimer.format(t.remaining)}</span>
+                <div class="flex gap-s">
+                    <button type="button" class="ghost small" data-action="restTimerToggle" id="rest_timer_toggle">${t.paused ? '▶' : '⏸'}</button>
+                    <button type="button" class="ghost small" data-action="restTimerCancel" aria-label="Cancelar temporizador">✕</button>
+                </div>
+                <div class="rest-timer-presets">
+                    <button type="button" class="ghost small" data-action="restTimerStart" data-seconds="60">60s</button>
+                    <button type="button" class="ghost small" data-action="restTimerStart" data-seconds="90">90s</button>
+                    <button type="button" class="ghost small" data-action="restTimerStart" data-seconds="120">120s</button>
+                </div>
+            </div>`;
+    },
+    bindTimerBar: () => {
+        if (ui._timerBound) return;
+        ui._timerBound = true;
+        restTimer.subscribe((t) => {
+            try {
+                const bar = document.getElementById('rest_timer_bar');
+                const display = document.getElementById('rest_timer_display');
+                const toggle = document.getElementById('rest_timer_toggle');
+                if (!bar || !display) return;
+                if (t.running) {
+                    bar.hidden = false;
+                    bar.classList.add('active');
+                    display.textContent = restTimer.format(t.remaining);
+                    if (toggle) toggle.textContent = t.paused ? '▶' : '⏸';
+                } else {
+                    bar.hidden = true;
+                    bar.classList.remove('active');
+                }
+            } catch (_e) { /* noop */ }
+        });
+    },
+    // [C.4] Texto de búsqueda de cada tarjeta, única fuente para el filtro de render.
+    weekSearchText: (w) => [
+        `semana ${w.week?.week_number ?? ''}`,
+        w.week?.source || '',
+        w.week?.notes || '',
+        ...(w.sessions || []).map(s => s.title || '')
+    ].join(' ').toLowerCase(),
+    exerciseSearchText: (variant) => [
+        variant.display_name || '',
+        variant.equipment_name || '',
+        variant.exercise_key || ''
+    ].join(' ').toLowerCase(),
+    // [C.4] El buscador escribe en el estado y repinta la lista completa.
+    // Se debuncea para no solapar renders y se restaura el foco porque el
+    // innerHTML sustituye el nodo del input.
+    setListQuery: (key, value, inputAction) => {
+        if (ui._queryTimer) clearTimeout(ui._queryTimer);
+        ui._queryTimer = setTimeout(async () => {
+            ui._queryTimer = null;
+            const { getState, setState } = await getUiDeps();
+            const state = getState();
+            if ((state[key] || '') === value) return;
+            setState({ ...state, [key]: value });
+            await ui.render();
+            const input = document.querySelector(`[data-input-action="${inputAction}"]`);
+            if (input) {
+                input.focus();
+                try { input.setSelectionRange(value.length, value.length); } catch (_e) { /* noop */ }
+            }
+        }, 120);
+    },
+    filterSeasonPriorities: (input) => {
+        try {
+            const query = String(input.value || '').trim().toLowerCase();
+            const form = input.closest?.('form') || input.closest?.('.modal-content');
+            if (!form || typeof form.querySelectorAll !== 'function') return;
+            form.querySelectorAll('label').forEach((label) => {
+                const checkbox = label.querySelector('input[name="season_priority"]');
+                if (!checkbox) return;
+                const text = label.textContent.toLowerCase();
+                label.style.display = !query || text.includes(query) ? '' : 'none';
+            });
+        } catch (_e) { /* noop */ }
+    },
     renderHome: async () => {
+        const { getState } = await getUiDeps();
+        const state = getState();
+        const aiBadge = state.aiSupported
+            ? `<span class="ai-badge available" title="Gemini Nano disponible en este dispositivo">✨ IA local</span>`
+            : (state.aiStatus === 'downloadable'
+                ? `<button type="button" class="ai-badge downloadable" data-action="aiDownload" title="Descargar modelo de IA">✨ Descargar IA</button>`
+                : `<span class="ai-badge unavailable" title="La IA on-device no está disponible aquí; el flujo manual sigue funcionando">IA no disponible</span>`);
         ui.app.innerHTML = `
             <header>
                 <h1>Strength Tracker</h1>
@@ -61,6 +432,7 @@ export const ui = {
                 </div>
             </header>
             <div class="container">
+                <div class="mb-m" style="display:flex; justify-content:flex-end;">${aiBadge}</div>
                 <button type="button" class="nav-tile active" data-action="openPlanes" aria-label="Abrir Mis Planes">
                     <div class="nav-tile-icon" aria-hidden="true">📝</div>
                     <div class="nav-tile-body">
@@ -102,9 +474,18 @@ export const ui = {
         `;
     },
     renderPlanes: async () => {
-        const { getDb } = await getUiDeps();
+        const { getDb, getState } = await getUiDeps();
         const db = getDb();
-        const weeks = Object.values(db.weeks).sort((a,b) => b.week.week_number - a.week.week_number);
+        const state = getState();
+        const allWeeks = Object.values(db.weeks).sort((a,b) => b.week.week_number - a.week.week_number);
+        // [C.4] El filtro se aplica ANTES del paginado. Antes se escondían nodos
+        // del DOM ya recortado a la página visible: los resultados que estaban
+        // en páginas posteriores eran inalcanzables desde el buscador.
+        const query = String(state.planesQuery || '').trim().toLowerCase();
+        const weeks = query ? allWeeks.filter(w => ui.weekSearchText(w).includes(query)) : allWeeks;
+        const page = state.planesPage || 0;
+        const visible = weeks.slice(0, (page + 1) * PAGE_SIZE);
+        const remaining = weeks.length - visible.length;
         ui.app.innerHTML = `
             <header>
                 <button type="button" class="ghost" data-action="goHome" aria-label="Volver al inicio">← Volver</button>
@@ -115,12 +496,20 @@ export const ui = {
             </header>
             <div class="container">
                 <div class="flex justify-between align-center mb-m">
-                    <span class="text-small text-muted">${weeks.length} ${weeks.length === 1 ? 'semana registrada' : 'semanas registradas'}</span>
-                    <button type="button" class="primary small" data-action="createManualWeek" aria-label="Crear nueva semana">+ Nueva Semana</button>
+                    <span class="text-small text-muted">${query
+                        ? `${weeks.length} de ${allWeeks.length} semanas coinciden`
+                        : `${weeks.length} ${weeks.length === 1 ? 'semana registrada' : 'semanas registradas'}`}</span>
+                    <div class="flex gap-s">
+                        <button type="button" class="secondary small" data-action="aiGenerateRoutine" aria-label="Generar rutina con IA local">✨ IA</button>
+                        <button type="button" class="primary small" data-action="createManualWeek" aria-label="Crear nueva semana">+ Nueva Semana</button>
+                    </div>
                 </div>
+                ${allWeeks.length > PAGE_SIZE ? `<input type="search" class="list-search" placeholder="Buscar semana..." data-input-action="filterPlanes" aria-label="Buscar semana" value="${utils.esc(state.planesQuery || '')}" style="width:100%; margin-bottom:12px;">` : ''}
                 <div class="flex-col gap-m">
-                    ${weeks.length === 0 ? '<div class="card text-center text-muted" style="padding: 36px 16px;">No hay planes todavía.<br><span class="text-small mt-s display-block">Pulsa "+ Nueva Semana" o importa un archivo JSON.</span></div>' : ''}
-                    ${weeks.map(w => {
+                    ${weeks.length === 0 ? (query
+                        ? '<div class="card text-center text-muted" style="padding: 36px 16px;">Ninguna semana coincide con la búsqueda.</div>'
+                        : '<div class="card text-center text-muted" style="padding: 36px 16px;">No hay planes todavía.<br><span class="text-small mt-s display-block">Pulsa "+ Nueva Semana" o importa un archivo JSON.</span></div>') : ''}
+                    ${visible.map(w => {
                         const allDone = w.sessions.length > 0 && w.sessions.every(s => s.session_completion.status === 'completed');
                         return `
                         <div class="card ${allDone ? 'active' : ''}" data-action="openWeek" data-week-id="${utils.esc(w.week.week_id)}" role="button" tabindex="0" aria-label="Abrir semana ${utils.esc(w.week.week_number)}" style="cursor: pointer;">
@@ -134,6 +523,7 @@ export const ui = {
                             </div>
                         </div>`;
                     }).join('')}
+                    ${remaining > 0 ? `<button type="button" class="secondary w-full" data-action="loadMorePlanes">Ver más (${remaining} restantes)</button>` : ''}
                 </div>
             </div>
             <button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vacía" title="Crear semana">＋</button>
@@ -148,7 +538,6 @@ export const ui = {
             actions.goHome();
             return;
         }
-        const { actions } = await import('./actions.js');
         ui.app.innerHTML = `
             <header>
                 <button type="button" class="ghost" data-action="goHome">← Volver</button>
@@ -196,7 +585,6 @@ export const ui = {
             return;
         }
         const locked = s.session_completion.status === 'completed';
-        const { actions } = await import('./actions.js');
         ui.app.innerHTML = `
             <header>
                 <button class="ghost" data-action="openWeek" data-week-id="${utils.esc(wId)}">← Semana</button>
@@ -205,8 +593,11 @@ export const ui = {
             </header>
             <div class="container">
                 <div class="mb-m">
-                    <h2>${utils.esc(s.title || 'Sin Título')}</h2>
-                    <p class="text-small text-muted">Duración: ~${utils.esc(s.estimated_duration_min || '?')} min</p>
+                    <div class="flex justify-between align-center">
+                        <h2>${utils.esc(s.title || 'Sin Título')}</h2>
+                        <button type="button" class="ghost small" data-action="editSession">✎ Editar</button>
+                    </div>
+                    <p class="text-small text-muted">Duración: ~${utils.esc(s.estimated_duration_min || '?')} min · Objetivo: ${utils.esc(s.goal_summary || '—')}</p>
                     <label class="text-small text-muted display-block">Fecha programada
                         <input type="date" value="${utils.esc(s.scheduled_date || '')}" data-change-action="updateScheduledDate">
                     </label>
@@ -214,7 +605,9 @@ export const ui = {
                 ${s.exercises.map(ex => {
                     const plan = logic.getResolvedPlan(ex);
                     const setsDone = ex.execution.sets.filter(x => x.reps > 0).length;
-                    const totalSets = plan.length;
+                    // [C.5] Series extra pueden superar el plan: sin el Math.max
+                    // el contador llegaba a mostrarse como "4 / 3 Sets".
+                    const totalSets = Math.max(plan.length, ex.execution.sets.length);
                     const done = ex.completion.status === 'completed';
                     return `
                     <div class="card" style="border-left: 4px solid ${done ? 'var(--accent)' : 'transparent'}">
@@ -255,6 +648,7 @@ export const ui = {
                         ? `<button type="button" class="secondary w-full" data-action="viewReport">Ver Reporte JSON</button>`
                         : `<button type="button" class="primary w-full" data-action="finishSession">Finalizar Sesión</button>`
                     }
+                    <button type="button" class="ghost w-full mt-s" data-action="aiInsight" title="Resumen generado con IA local (30 días)">✨ Insight de la semana</button>
                 </div>
             </div>
         `;
@@ -278,7 +672,6 @@ export const ui = {
         const totalRows = Math.max(planArr.length, execArr.length);
         const lastPlan = planArr.length > 0 ? planArr[planArr.length - 1] : { reps: 10, load: 20 };
         const nextEx = await logic.getNextExercise(wId, sId, exId);
-        const { actions } = await import('./actions.js');
         
         ui.app.innerHTML = `
             <header>
@@ -288,12 +681,18 @@ export const ui = {
                 </button>
             </header>
             <div class="container">
+                ${ui.renderTimerBar()}
                 <div class="flex justify-between align-center mb-m">
                     <h2>${utils.esc(ex.name)}</h2>
                     <button class="secondary small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
                         📊 Historial
                     </button>
                 </div>
+                ${!locked ? `
+                <div class="flex gap-s mb-m">
+                    <button type="button" class="ghost small" data-action="editExercise">✎ Editar</button>
+                    <button type="button" class="danger small" data-action="deleteExercise">🗑 Eliminar</button>
+                </div>` : ''}
                 ${ex.recommendations ? `<p class="text-small note-text card mb-m" style="background: var(--bg-input); padding: 12px;">${utils.esc(ex.recommendations)}</p>` : ''}
                 ${!locked ? `
                 <details class="mb-m">
@@ -307,7 +706,7 @@ export const ui = {
                         <button type="button" class="primary w-full mt-m" data-action="applyFlatOverride" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">Aplicar Nuevo Plan</button>
                     </div>
                 </details>` : ''}
-                
+
                 <div class="card">
                     <div class="set-row header">
                         <div class="text-center">#</div>
@@ -320,7 +719,9 @@ export const ui = {
                         const e = execArr[i] || { reps: null, load: null };
                         const showReps = (e.reps !== null && e.reps !== '') ? e.reps : (p.reps !== '-' ? p.reps : '');
                         const showLoad = (e.load !== null && e.load !== '') ? e.load : (p.load !== '-' ? p.load : '');
-                        const isDone = e.reps !== null;
+                        // [C.1] Misma regla que el contador "n / m": una serie sólo
+                        // está completada si tiene reps registradas > 0.
+                        const isDone = e.reps !== null && e.reps > 0;
                         return `
                         <div class="set-row">
                             <div class="text-center font-bold text-muted">${i+1}</div>
@@ -336,23 +737,35 @@ export const ui = {
                                     value="${utils.esc(showLoad)}" ${locked ? 'disabled' : ''}
                                     data-change-action="updateSetLoad" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
                             </div>
-                            <div class="flex justify-center">
-                                <button class="icon-btn check-btn ${isDone ? 'done' : ''}" 
+                            <div class="flex justify-center gap-s">
+                                ${!locked ? `<button class="icon-btn ghost" title="Duplicar serie" aria-label="Duplicar serie ${i + 1}"
+                                    data-action="duplicateSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">⧉</button>` : ''}
+                                <button class="icon-btn check-btn ${isDone ? 'done' : ''}"
                                     data-action="openSetModal" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
                                     ${isDone ? '✔' : '○'}
                                 </button>
                             </div>
                         </div>`;
                     }).join('')}
-                    ${!locked ? `<button class="ghost w-full mt-m" data-action="addSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">+ Set Extra</button>` : ''}
+                    ${!locked ? `
+                    <div class="flex gap-s mt-m">
+                        <button class="ghost w-full" data-action="addSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">+ Set Extra</button>
+                        <button class="secondary w-full" data-action="useLastValidSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">⤓ Último válido</button>
+                    </div>` : ''}
                 </div>
-                
+
                 <div class="card">
-                    <label class="text-small text-muted mb-m display-block">Notas del Ejercicio</label>
+                    <div class="flex justify-between align-center">
+                        <label class="text-small text-muted mb-m display-block">Recomendaciones</label>
+                        <button type="button" class="ghost small" data-action="aiRecommend" ${locked ? 'disabled' : ''} title="Sugerir con IA local">✨ IA</button>
+                    </div>
+                    <textarea rows="2" placeholder="Objetivo, tempo, salud..." ${locked ? 'disabled' : ''}
+                        data-change-action="updateExerciseRecommendations" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.recommendations || '')}</textarea>
+                    <label class="text-small text-muted mb-m display-block mt-m">Notas del Ejercicio</label>
                     <textarea rows="3" placeholder="Sensaciones, ajustes..." ${locked ? 'disabled' : ''}
                         data-change-action="updateExerciseNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.notes || '')}</textarea>
                 </div>
-                
+
                 ${!locked && nextEx ? `
                     <button class="primary w-full mt-m" data-action="openExercise" data-exercise-id="${utils.esc(nextEx.exercise_id)}">
                         Siguiente: ${utils.esc(nextEx.name)} →
@@ -365,6 +778,7 @@ export const ui = {
                 ` : ''}
             </div>
         `;
+        ui.bindTimerBar();
     },
     renderAnalytics: async () => {
         const { getDb, getState } = await getUiDeps();
@@ -372,23 +786,40 @@ export const ui = {
         const state = getState();
         const variants = analytics.getVariants(db);
         const selected = state.analyticsExerciseKey || variants[0]?.exercise_key || null;
-        const bounds = analytics.periodBounds(state.analyticsPeriod, db.seasons);
-        const metrics = analytics.summarize(db, selected, bounds);
         const activeSeason = Object.values(db.seasons || {}).find(season => !season.end_date);
         const display = (value, suffix = '') => value === null || value === undefined ? '—' : `${value}${suffix}`;
         const periods = [['active_season', 'Temporada', !activeSeason], ['last_30_days', 'Último mes'], ['last_3_months', '3 meses'], ['last_6_months', '6 meses'], ['last_year', '1 año'], ['all_time', 'Toda la vida'], ...Object.values(db.seasons || {}).filter(season => season.end_date).sort((a, b) => b.start_date.localeCompare(a.start_date)).map(season => [`season:${season.season_id}`, season.name])];
-        const performance = analytics.movingTrend(metrics.exposures);
+        const selectedSeasonId = state.analyticsPeriod?.startsWith('season:') ? state.analyticsPeriod.slice(7) : null;
+        const bundleKey = `${state.analyticsPeriod ?? ''}|${selected ?? ''}`;
+        const modifiedAt = db?.modified_at || '';
+        let bundle = analyticsCache.db === db && analyticsCache.modifiedAt === modifiedAt && analyticsCache.key === bundleKey
+            ? analyticsCache.value
+            : null;
+        if (!bundle) {
+            const bounds = analytics.periodBounds(state.analyticsPeriod, db.seasons);
+            const metrics = analytics.summarize(db, selected, bounds);
+            const seasonReport = selectedSeasonId ? (await import('./seasons.js')).seasons.summary(db, selectedSeasonId) : null;
+            bundle = {
+                metrics,
+                performance: analytics.movingTrend(metrics.exposures),
+                weekly: analytics.weeklyLoad(db, selected, bounds),
+                intensity: analytics.intensityDistribution(db, selected, bounds),
+                comparable: analytics.comparableRir(db, selected, bounds),
+                seasonReport
+            };
+            analyticsCache = { db, modifiedAt, key: bundleKey, value: bundle };
+        }
+        const { metrics, performance, weekly, intensity, comparable, seasonReport } = bundle;
+        // [E.1] min/max se calculan una vez: antes se recalculaban en cada punto
+        // del gráfico (O(n²) para n exposiciones).
         const values = performance.map(item => item.adjusted_e1rm);
-        const y = (value) => 90 - (value - Math.min(...values)) / (Math.max(...values) - Math.min(...values) || 1) * 70;
+        const minValue = values.length ? Math.min(...values) : 0;
+        const maxValue = values.length ? Math.max(...values) : 0;
+        const y = (value) => 90 - (value - minValue) / (maxValue - minValue || 1) * 70;
         const x = (index) => performance.length === 1 ? 150 : 10 + index * 280 / (performance.length - 1);
         const polyline = performance.length > 1 ? performance.map((item, index) => `${x(index)},${y(item.adjusted_e1rm)}`).join(' ') : '';
         const trendLine = performance.length > 1 ? performance.map((item, index) => `${x(index)},${y(item.trend)}`).join(' ') : '';
-        const weekly = analytics.weeklyLoad(db, selected, bounds);
-        const intensity = analytics.intensityDistribution(db, selected, bounds);
-        const comparable = analytics.comparableRir(db, selected, bounds);
         const maxLoad = Math.max(...weekly.map(item => item.tonnage), 1);
-        const selectedSeasonId = state.analyticsPeriod?.startsWith('season:') ? state.analyticsPeriod.slice(7) : null;
-        const seasonReport = selectedSeasonId ? (await import('./seasons.js')).seasons.summary(db, selectedSeasonId) : null;
         ui.app.innerHTML = `
             <header><button type="button" class="ghost" data-action="goHome">← Inicio</button><h3>Análisis de Esfuerzo</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button></header>
             <main class="container analytics-view">
@@ -407,12 +838,26 @@ export const ui = {
                 <section class="card"><h3>Distribución de intensidad</h3>${intensity.some(item => item.reps) ? `<ul class="metric-list">${intensity.map(item => `<li>${item.label}: <strong>${item.reps} reps</strong></li>`).join('')}</ul>` : '<p class="text-muted">No hay e1RM de referencia suficiente para clasificar intensidad.</p>'}</section>
                 <section class="card"><h3>RIR a carga comparable</h3>${comparable ? `<p>${comparable.load} kg: RIR medio <strong>${comparable.average_rir}</strong> (${comparable.observations.length} series exactas)</p>` : '<p class="text-muted">Aún no hay suficientes series comparables.</p>'}</section>
                 ${seasonReport ? `<section class="card"><h3>Comparativa de temporada</h3><p class="text-small text-muted">${utils.esc(seasonReport.season.objective)} · ${utils.esc(seasonReport.season.start_date)} a ${utils.esc(seasonReport.season.end_date || '')}</p>${seasonReport.exercises.length ? `<ul class="metric-list">${seasonReport.exercises.map(item => `<li><span>${utils.esc(item.exercise_key)}</span><span>${display(item.metrics.best_e1rm, ' kg')} ${item.previous?.best_e1rm !== null && item.previous?.best_e1rm !== undefined ? `vs ${item.previous.best_e1rm} kg` : ''}</span></li>`).join('')}</ul>` : '<p class="text-muted">Esta temporada no tiene variantes prioritarias.</p>'}</section>` : ''}
-                <section class="card"><h3>Histórico del periodo</h3>${metrics.observations.length ? `<div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Carga</th><th>RIR</th><th>e1RM</th><th>Confianza</th></tr></thead><tbody>${metrics.observations.map(item => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} × ${item.reps}</td><td>${item.rir_is_open_ended ? '4+' : item.rir ?? '—'}</td><td>${display(item.adjusted_e1rm, ' kg')}</td><td>${utils.esc(item.confidence)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">No hay series completadas para este periodo.</p>'}</section>
+                <section class="card"><h3>Histórico del periodo</h3>${metrics.observations.length ? (() => {
+                    const obsPage = state.analyticsObsPage || 0;
+                    const visibleObs = metrics.observations.slice(0, (obsPage + 1) * PAGE_SIZE);
+                    const obsRemaining = metrics.observations.length - visibleObs.length;
+                    return `<div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Carga</th><th>RIR</th><th>e1RM</th><th>Confianza</th></tr></thead><tbody>${visibleObs.map(item => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} × ${item.reps}</td><td>${item.rir_is_open_ended ? '4+' : item.rir ?? '—'}</td><td>${display(item.adjusted_e1rm, ' kg')}</td><td>${utils.esc(item.confidence)}</td></tr>`).join('')}</tbody></table></div>${obsRemaining > 0 ? `<button type="button" class="secondary w-full mt-m" data-action="loadMoreObservations">Ver más (${obsRemaining} restantes)</button>` : ''}`;
+                })() : '<p class="text-muted">No hay series completadas para este periodo.</p>'}</section>
             </main>`;
     },
     renderHistory: async () => {
-        const exercises = analytics.getAllExercises();
-        const { actions } = await import('./actions.js');
+        const { getState } = await getUiDeps();
+        const state = getState();
+        const allExercises = analytics.getAllExercises();
+        // [C.4] Mismo criterio que en Planes: filtrar antes de paginar.
+        const query = String(state.historyQuery || '').trim().toLowerCase();
+        const exercises = query
+            ? allExercises.filter(v => ui.exerciseSearchText(v).includes(query))
+            : allExercises;
+        const page = state.historyPage || 0;
+        const visible = exercises.slice(0, (page + 1) * PAGE_SIZE);
+        const remaining = exercises.length - visible.length;
         ui.app.innerHTML = `
             <header>
                 <button type="button" class="ghost" data-action="goHome">← Volver</button>
@@ -424,15 +869,17 @@ export const ui = {
                     <h2 class="mb-m">Progreso</h2>
                     <button type="button" class="secondary small" data-action="exportAllRMs">📥 Exportar Todo</button>
                 </div>
-                ${exercises.length === 0 ? `
-                    <div class="card text-center text-muted">
+                ${allExercises.length > PAGE_SIZE ? `<input type="search" class="list-search" placeholder="Buscar ejercicio..." data-input-action="filterHistory" aria-label="Buscar ejercicio" value="${utils.esc(state.historyQuery || '')}" style="width:100%; margin-bottom:12px;">` : ''}
+                ${exercises.length === 0 ? (query
+                    ? `<div class="card text-center text-muted">Ningún ejercicio coincide con «${utils.esc(state.historyQuery)}».</div>`
+                    : `<div class="card text-center text-muted">
                         No hay datos de ejercicios completados.
-                    </div>
-                ` : ''}
-                ${exercises.map(variant => {
-                    const best1RM = analytics.getBest1RM(variant.exercise_key);
-                    const history = analytics.getExerciseHistory(variant.exercise_key);
-                    const lastSession = history[0];
+                    </div>`) : ''}
+                ${visible.map(variant => {
+                    const card = analytics.getExerciseCardSummary(variant.exercise_key);
+                    const best1RM = card.best1RM;
+                    const lastSession = card.last;
+                    const historyLength = card.count;
                     return `
                         <div class="card" data-action="openExerciseHistory" data-ex-key="${utils.esc(variant.exercise_key)}" role="button" tabindex="0">
                             <div class="flex justify-between align-center mb-m">
@@ -443,11 +890,12 @@ export const ui = {
                                 ${lastSession ? `Último: ${utils.formatDate(lastSession.date)} - ${utils.esc(lastSession.load)}kg × ${utils.esc(lastSession.reps)}` : 'Sin datos'}
                             </div>
                             <div class="text-small text-muted mt-m">
-                                ${history.length} ${history.length === 1 ? 'serie' : 'series'} registradas
+                                ${historyLength} ${historyLength === 1 ? 'serie' : 'series'} registradas
                             </div>
                         </div>
                     `;
                 }).join('')}
+                ${remaining > 0 ? `<button type="button" class="secondary w-full mt-m" data-action="loadMoreHistory">Ver más (${remaining} restantes)</button>` : ''}
             </div>
         `;
     },
@@ -457,10 +905,12 @@ export const ui = {
         const exName = state.historyExercise;
         const variant = analytics.getVariants().find(item => item.exercise_key === exName);
         const records = analytics.get1RMRecords(exName);
+        const recordsPage = state.recordsPage || 0;
+        const visibleRecords = records.slice(0, (recordsPage + 1) * PAGE_SIZE);
+        const recordsRemaining = records.length - visibleRecords.length;
         const monthlySummary = analytics.get1RMMonthlySummary(exName);
         const recentSets = analytics.getRecentSets(exName, 30);
         const best1RM = analytics.getBest1RM(exName);
-        const { actions } = await import('./actions.js');
 
         ui.app.innerHTML = `
             <header>
@@ -483,8 +933,8 @@ export const ui = {
                     <summary>📈 Evolución de 1RM (Récords)</summary>
                     <div class="card mt-m">
                         ${records.length === 0 ? '<p class="text-small text-muted text-center">Sin récords aún</p>' : ''}
-                        ${records.map((r, idx) => `
-                            <div class="flex justify-between align-center" style="padding: 12px 0; ${idx < records.length - 1 ? 'border-bottom: 1px solid var(--border);' : ''}">
+                        ${visibleRecords.map((r, idx) => `
+                            <div class="flex justify-between align-center" style="padding: 12px 0; ${idx < visibleRecords.length - 1 ? 'border-bottom: 1px solid var(--border);' : ''}">
                                 <div>
                                     <div class="font-bold">${utils.esc(r.value)} kg</div>
                                     <div class="text-small text-muted">${utils.formatDate(r.date)}</div>
@@ -495,6 +945,7 @@ export const ui = {
                                 </div>
                             </div>
                         `).join('')}
+                        ${recordsRemaining > 0 ? `<button type="button" class="secondary w-full mt-m" data-action="loadMoreRecords">Ver más (${recordsRemaining} restantes)</button>` : ''}
                     </div>
                 </details>
                 
@@ -566,12 +1017,60 @@ export const ui = {
         const { getState } = await getUiDeps();
         const state = getState();
         const { actions } = await import('./actions.js');
+        if (state.modal === 'confirm' && state.dialog) {
+            ui.app.innerHTML = ui.renderConfirmDialog(state.dialog);
+            return;
+        }
+        if (state.modal === 'form' && state.form) {
+            ui.app.innerHTML = ui.renderFormDialog(state.form);
+            document.getElementById(`form_${state.form.fields[0]?.name}`)?.focus();
+            return;
+        }
+        if (state.modal === 'import_preview' && state.importPreview) {
+            const preview = state.importPreview;
+            ui.app.innerHTML = `
+                <div class="modal-overlay">
+                    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+                        <h3 id="preview-title">Preview de importación</h3>
+                        <div class="card mt-m">
+                            <div class="flex justify-between mb-s"><span class="text-small text-muted">Semana</span><strong>#${utils.esc(preview.weekNumber)} · ${utils.esc(preview.source)}</strong></div>
+                            <div class="flex justify-between mb-s"><span class="text-small text-muted">Sesiones</span><strong>${utils.esc(preview.sessions)}</strong></div>
+                            <div class="flex justify-between mb-s"><span class="text-small text-muted">Ejercicios</span><strong>${utils.esc(preview.exercises)}</strong></div>
+                            <div class="flex justify-between"><span class="text-small text-muted">Series</span><strong>${utils.esc(preview.sets)}</strong></div>
+                        </div>
+                        ${preview.sessionTitles?.length ? `<div class="card"><div class="text-small text-muted mb-s">Días:</div><ul class="metric-list">${preview.sessionTitles.map(t => `<li>${utils.esc(t)}</li>`).join('')}</ul></div>` : ''}
+                        ${preview.warnings?.length ? `<div class="card" style="border-color: var(--warning, #f59e0b);"><strong>⚠️ Avisos</strong><ul class="metric-list">${preview.warnings.map(w => `<li>${utils.esc(w)}</li>`).join('')}</ul></div>` : ''}
+                        <div class="flex gap-s mt-m">
+                            <button type="button" class="primary w-full" data-action="confirmImportPreview">Importar</button>
+                            <button type="button" class="ghost w-full" data-action="discardImport">Cancelar</button>
+                        </div>
+                    </div>
+                </div>`;
+            return;
+        }
+        if (state.modal === 'ai_output' && state.aiOutput) {
+            const out = state.aiOutput;
+            ui.app.innerHTML = `
+                <div class="modal-overlay">
+                    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="ai-output-title">
+                        <h3 id="ai-output-title">${utils.esc(out.title || 'IA local')}</h3>
+                        ${out.loading ? '<p class="text-small text-muted mt-m">Generando en el dispositivo…</p>' : ''}
+                        ${out.error ? `<p class="text-small mt-m" style="color: var(--danger);">${utils.esc(out.error)}</p><p class="text-small text-muted">El flujo manual (copiar prompt) sigue disponible en Ayuda.</p>` : ''}
+                        ${out.text ? `<div class="card mt-m" style="white-space: pre-line;">${utils.esc(out.text)}</div>` : ''}
+                        <div class="flex gap-s mt-m">
+                            ${out.applyAction && out.text ? `<button type="button" class="primary w-full" data-action="${utils.esc(out.applyAction)}">Usar</button>` : ''}
+                            <button type="button" class="${out.applyAction && out.text ? 'ghost' : 'primary'} w-full" data-action="closeModal">${out.applyAction && out.text ? 'Cerrar' : 'Entendido'}</button>
+                        </div>
+                    </div>
+                </div>`;
+            return;
+        }
         if (state.modal === 'season_form') {
             const { getDb } = await getUiDeps();
             const variants = analytics.getVariants(getDb());
             const now = new Date();
             const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-            ui.app.innerHTML = `<div class="modal-overlay"><form class="modal-content" role="dialog" aria-modal="true" aria-labelledby="season_form_title" data-submit-action="submitSeasonForm"><h3 id="season_form_title">Crear temporada</h3><label>Nombre<input id="season_name" required maxlength="80"></label><label>Inicio<input id="season_start" type="date" value="${today}" required></label><label>Objetivo<select id="season_objective"><option value="strength">Fuerza</option><option value="hypertrophy">Hipertrofia</option><option value="maintenance">Mantenimiento</option><option value="return">Vuelta</option></select></label><fieldset><legend>Variantes prioritarias</legend>${variants.map(item => `<label><input type="checkbox" name="season_priority" value="${utils.esc(item.exercise_key)}"> ${utils.esc(item.display_name)} (${utils.esc(item.equipment_name)})</label>`).join('')}</fieldset><label>Notas<textarea id="season_notes" maxlength="500"></textarea></label><div class="flex gap-s"><button class="primary" type="submit">Crear y activar</button><button class="ghost" type="button" data-action="closeModal">Cancelar</button></div></form></div>`;
+            ui.app.innerHTML = `<div class="modal-overlay"><form class="modal-content" role="dialog" aria-modal="true" aria-labelledby="season_form_title" data-submit-action="submitSeasonForm"><h3 id="season_form_title">Crear temporada</h3><label>Nombre<input id="season_name" required maxlength="80"></label><label>Inicio<input id="season_start" type="date" value="${today}" required></label><label>Objetivo<select id="season_objective"><option value="strength">Fuerza</option><option value="hypertrophy">Hipertrofia</option><option value="maintenance">Mantenimiento</option><option value="return">Vuelta</option></select></label><fieldset><legend>Variantes prioritarias</legend><input type="search" id="season_priority_search" placeholder="Buscar ejercicio..." data-input-action="filterSeasonPriorities" style="width:100%; margin-bottom:8px;" aria-label="Buscar ejercicio prioritario">${variants.map(item => `<label><input type="checkbox" name="season_priority" value="${utils.esc(item.exercise_key)}"> ${utils.esc(item.display_name)} (${utils.esc(item.equipment_name)})</label>`).join('')}</fieldset><label>Notas<textarea id="season_notes" maxlength="500"></textarea></label><div class="flex gap-s"><button class="primary" type="submit">Crear y activar</button><button class="ghost" type="button" data-action="closeModal">Cancelar</button></div></form></div>`;
             document.getElementById('season_name')?.focus();
             return;
         }
@@ -649,10 +1148,13 @@ export const ui = {
                         <div class="divider">o</div>
                         <div class="file-input-wrapper">
                             <div class="text-small">📂 Seleccionar archivo .json</div>
-                            <input type="file" accept="*/*" id="fileUpload" data-change-action="handleFileSelect">
+                            <input type="file" accept=".json,application/json,text/plain" id="fileUpload" data-change-action="handleFileSelect">
                         </div>
                         <div class="divider">o</div>
-                        <textarea id="jsonInput" rows="4" placeholder='Pegar JSON aquí...'></textarea>
+                        <div class="card mb-s" style="background: var(--accent-light); color: var(--text-main); padding: 10px 12px; font-size: 0.9rem;">
+                            👇 <strong>Pega aquí</strong> tu JSON (mantén pulsado → Pegar, o Ctrl+V / botón del teclado).
+                        </div>
+                        <textarea id="jsonInput" rows="12" autofocus placeholder='Mantén pulsado y elige "Pegar", o usa el atajo del teclado.'></textarea>
                         <div class="flex gap-s mt-m">
                             <button type="button" class="ghost w-full" data-action="closeModal">Cancelar</button>
                             <button type="button" class="primary w-full" data-action="doImport">Importar</button>
@@ -786,13 +1288,15 @@ export const ui = {
                                 <button type="button" class="ghost small w-full" data-action="resolveAllConflicts" data-choice="incoming">Todas Importada</button>
                             </div>
                         ` : ''}
+                        <button type="button" class="ghost w-full mt-m" data-action="discardImport">
+                            ✖ Descartar importación
+                        </button>
                     </div>
                 </div>`;
         }
         if (state.modal === 'export_all_rms') {
             const exercises = analytics.getAllExercises();
             const totalExercises = exercises.length;
-            const { actions } = await import('./actions.js');
             ui.app.innerHTML = `
                 <div class="modal-overlay">
                     <div class="modal-content">
@@ -834,18 +1338,16 @@ export const ui = {
         }
         const set = ex.execution.sets[setIndex] || { reps: null, load: null, rir: null, notes: "" };
         const planArr = logic.getResolvedPlan(ex);
-        const totalSets = planArr.length;
-        
+        // [C.5] setIndex puede superar el plan cuando hay series extra.
+        const totalSets = Math.max(planArr.length, ex.execution.sets.length);
+
         const reps = currentReps !== undefined ? currentReps : (set.reps || '');
         const load = currentLoad !== undefined ? currentLoad : (set.load || '');
-        
-        const { actions } = await import('./actions.js');
-        const { getState: gs } = await getUiDeps();
-        const s = gs();
-        const selectedRIR = s.selectedRIR;
-        const selectedRIRIsOpenEnded = s.selectedRIRIsOpenEnded;
 
-        ui.app.innerHTML = `
+        const selectedRIR = state.selectedRIR;
+        const selectedRIRIsOpenEnded = state.selectedRIRIsOpenEnded;
+
+        const modalHtml = `
             <div class="modal-overlay" data-action="closeSetModalOnOverlay">
                 <div class="modal-content">
                     <h3>✓ Guardar Set ${setIndex + 1} de ${totalSets}</h3>
@@ -857,7 +1359,10 @@ export const ui = {
                             </div>
                             <div class="flex-col w-full">
                                 <label class="text-small text-muted mb-m">Carga (kg)</label>
-                                <input id="modal_load" type="number" inputmode="decimal" step="0.5" value="${utils.esc(load)}">
+                                <div class="flex gap-s">
+                                    <input id="modal_load" type="number" inputmode="decimal" step="0.5" value="${utils.esc(load)}">
+                                    <button type="button" class="icon-btn ghost ai-btn" data-action="aiSuggestLoad" title="Sugerir carga con IA local" aria-label="Sugerir carga con IA local">✨</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -891,6 +1396,11 @@ export const ui = {
                 </div>
             </div>
         `;
+        if (typeof ui.app.insertAdjacentHTML === 'function') {
+            ui.app.insertAdjacentHTML('beforeend', modalHtml);
+        } else {
+            ui.app.innerHTML = modalHtml;
+        }
     },
     /**
      * Sistema de delegated listeners para evitar XSS por atributos inline (onclick).
@@ -901,21 +1411,46 @@ export const ui = {
         if (ui._delegatedBound) return;
         ui._delegatedBound = true;
 
+        // [Paste-fix] Confirmación explícita cuando el usuario pega en los
+        // textareas de importación (vía long-press, teclado o Ctrl+V). El
+        // navegador ya rellena el `.value`; aquí sólo damos feedback.
+        document.addEventListener?.('paste', (event) => {
+            const target = event.target;
+            const id = target && target.id;
+            if (id !== 'jsonInput' && id !== 'backupJsonInput') return;
+            // Diferimos al siguiente tick para leer el valor ya pegado.
+            setTimeout(() => {
+                const filled = String(target.value || '').trim();
+                if (filled.length > 0) {
+                    ui.toast(`✓ Pegado (${filled.length} caracteres) · pulsa Importar`);
+                }
+            }, 0);
+        });
+
         document.addEventListener?.('keydown', async (event) => {
             const { getState } = await getUiDeps();
             const state = getState();
             if (!state.modal && !state.setModal) return;
             if (event.key === 'Escape') {
                 const { actions } = await import('./actions.js');
-                actions.closeModal();
-                actions.closeSetModal();
+                if (state.setModal) {
+                    actions.closeSetModal();
+                    return;
+                }
+                if (state.modal) {
+                    if (state.modal === 'confirm') {
+                        ui.resolveConfirm(false);
+                        return;
+                    }
+                    actions.closeModal();
+                }
                 return;
             }
             if (event.key !== 'Tab') return;
             const focusable = [...document.querySelectorAll('.modal-content button, .modal-content input, .modal-content select, .modal-content textarea')].filter(element => !element.disabled);
             if (!focusable.length) return;
             const first = focusable[0];
-            const last = focusable.at(-1);
+            const last = focusable[focusable.length - 1];
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         });
@@ -943,7 +1478,12 @@ export const ui = {
 
             switch (action) {
                 case 'goHome': actions.goHome(); break;
-                case 'toggleTheme': utils.toggleTheme(); break;
+                case 'toggleTheme':
+                    // [C.6] Repintar para que el icono 🌙/☀️ no se quede congelado:
+                    // el glyph va dentro del innerHTML, cambiar className no lo toca.
+                    utils.toggleTheme();
+                    ui.render();
+                    break;
                 case 'openHelp': actions.openHelp(); break;
                 case 'openPlanes': actions.openPlanes(); break;
                 case 'openHistory': actions.openHistory(); break;
@@ -951,6 +1491,7 @@ export const ui = {
                 case 'openBackups': actions.openBackups(); break;
                 case 'openImport': actions.openImport(); break;
                 case 'closeModal': actions.closeModal(); break;
+                case 'discardImport': actions.discardImport(); break;
                 case 'confirmSeasonCreate': actions.confirmSeasonCreate(); break;
                 case 'deleteSeasonFromManage': actions.deleteSeasonFromManage(get('seasonId')); break;
                 case 'copyLLMPrompt': actions.copyLLMPrompt(); break;
@@ -987,10 +1528,32 @@ export const ui = {
                 case 'exportWeek': actions.exportWeek(); break;
                 case 'exportExerciseCSV': actions.exportExerciseCSV(get('exKey') || get('exName')); break;
                 case 'exportExerciseJSON': actions.exportExerciseJSON(get('exKey') || get('exName')); break;
+                case 'loadMorePlanes': actions.loadMorePlanes(); break;
+                case 'loadMoreHistory': actions.loadMoreHistory(); break;
+                case 'loadMoreObservations': actions.loadMoreObservations(); break;
+                case 'loadMoreRecords': actions.loadMoreRecords(); break;
                 case 'resolveConflictChoice': actions.resolveConflictChoice(get('choice')); break;
                 case 'resolveAllConflicts': actions.resolveAllConflicts(get('choice')); break;
-                case 'restoreBackup': backup.restore(get('timestamp'), actions, ui.toast); break;
+                case 'restoreBackup': actions.restoreBackup(get('timestamp')); break;
                 case 'downloadBackup': backup.download(get('timestamp'), ui.toast); break;
+                case 'confirmDialogYes': ui.resolveConfirm(true); break;
+                case 'confirmDialogNo': ui.resolveConfirm(false); break;
+                case 'closeForm': ui.closeForm(); break;
+                case 'confirmImportPreview': actions.confirmImportPreview(); break;
+                case 'editSession': actions.editSession(); break;
+                case 'editExercise': actions.editExercise(); break;
+                case 'deleteExercise': actions.deleteExercise(); break;
+                case 'duplicateSet': logic.duplicateSet(get('weekId'), get('sessionId'), get('exerciseId'), parseInt(get('setIdx'), 10)); break;
+                case 'useLastValidSet': actions.useLastValidSet(); break;
+                case 'restTimerStart': actions.startRestTimer(parseInt(get('seconds'), 10)); break;
+                case 'restTimerToggle': actions.toggleRestTimer(); break;
+                case 'restTimerCancel': actions.cancelRestTimer(); break;
+                case 'aiDownload': actions.aiDownload(); break;
+                case 'aiSuggestLoad': actions.aiSuggestLoad(); break;
+                case 'aiRecommend': actions.aiRecommend(); break;
+                case 'aiApplyRecommend': actions.aiApplyRecommend(); break;
+                case 'aiInsight': actions.aiInsight(); break;
+                case 'aiGenerateRoutine': actions.aiGenerateRoutine(); break;
                 default: break;
             }
         });
@@ -1017,24 +1580,48 @@ export const ui = {
                 case 'updateExerciseNote':
                     logic.updateExerciseNote(get('weekId'), get('sessionId'), get('exerciseId'), target.value);
                     break;
-                case 'updateSetReps':
-                    logic.updateSet(get('weekId'), get('sessionId'), get('exerciseId'), parseInt(get('setIdx'), 10), { reps: target.value });
+                case 'updateExerciseRecommendations':
+                    logic.updateExerciseRecommendations(get('weekId'), get('sessionId'), get('exerciseId'), target.value);
                     break;
-                case 'updateSetLoad':
-                    logic.updateSet(get('weekId'), get('sessionId'), get('exerciseId'), parseInt(get('setIdx'), 10), { load: target.value });
+                case 'updateSetReps': {
+                    const setIdx = parseInt(get('setIdx'), 10);
+                    logic.updateSet(get('weekId'), get('sessionId'), get('exerciseId'), setIdx, { reps: target.value });
+                    // [C.3] Refrescar el check ○/✔: sin esto la fila quedaba
+                    // con el estado anterior hasta el siguiente render completo.
+                    const parsedReps = parseFloat(target.value);
+                    ui.patchSetRow(setIdx, { reps: target.value, isDone: !Number.isNaN(parsedReps) && parsedReps > 0 });
                     break;
+                }
+                case 'updateSetLoad': {
+                    const setIdx = parseInt(get('setIdx'), 10);
+                    logic.updateSet(get('weekId'), get('sessionId'), get('exerciseId'), setIdx, { load: target.value });
+                    ui.patchSetRow(setIdx, { load: target.value });
+                    break;
+                }
                 default:
                     break;
             }
+        });
+
+        ui.app.addEventListener?.('input', async (e) => {
+            const target = e.target.closest?.('[data-input-action]');
+            if (!target) return;
+            const action = target.getAttribute('data-input-action');
+            if (action === 'filterSeasonPriorities') ui.filterSeasonPriorities(target);
+            else if (action === 'filterPlanes') ui.setListQuery('planesQuery', target.value, 'filterPlanes');
+            else if (action === 'filterHistory') ui.setListQuery('historyQuery', target.value, 'filterHistory');
         });
 
         ui.app.addEventListener('submit', async (e) => {
             const form = e.target.closest('[data-submit-action]');
             if (!form) return;
             e.preventDefault();
-            if (form.getAttribute('data-submit-action') === 'submitSeasonForm') {
+            const submitAction = form.getAttribute('data-submit-action');
+            if (submitAction === 'submitSeasonForm') {
                 const { actions } = await import('./actions.js');
                 await actions.submitSeasonForm();
+            } else if (submitAction === 'submitGenericForm') {
+                await ui.submitForm();
             }
         });
     }

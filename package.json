@@ -1,19 +1,21 @@
 {
   "name": "strengthapp-store",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Strength Tracker - gestion de entrenamientos de gimnasio (web + Android via Capacitor). Offline-first.",
   "main": "www/index.html",
   "scripts": {
     "build": "node scripts/build.js",
-    "test": "node tests/test_p1_security.mjs && node tests/test_analytics.mjs && node tests/test_rir.mjs && node tests/test_seasons.mjs && node tests/test_change_dispatcher.mjs && node tests/test_no_inline_handlers.mjs",
+    "test": "node tests/test_p1_security.mjs && node tests/test_analytics.mjs && node tests/test_analytics_cache.mjs && node tests/test_rir.mjs && node tests/test_seasons.mjs && node tests/test_change_dispatcher.mjs && node tests/test_no_inline_handlers.mjs && node tests/test_no_native_dialogs.mjs && node tests/test_save_debounce.mjs && node tests/test_preview_import.mjs && node tests/test_data_integrity.mjs && node tests/test_ui_fixes.mjs && node tests/test_silent_errors.mjs && node tests/test_perf_fixes.mjs && node tests/test_audit_fixes.mjs && node tests/test_ai_fallback.mjs && node tests/test_regression_extra.mjs",
     "lint": "eslint www/js/ tests/ scripts/",
     "lint:fix": "eslint www/js/ tests/ --fix",
-    "sync": "npx cap sync android",
+    "sync": "npx cap sync android && node scripts/prune-android-assets.js",
     "android:open": "npx cap open android",
     "serve": "python3 -m http.server 4173 --directory www",
     "build:check": "npm run build && node -e \"const fs=require('fs'); if(!fs.existsSync('www/dist/app.js')){throw new Error('Application bundle not found');}\"",
-    "prebuild:android": "npm run verify && npm run sync",
-    "verify": "npm run build:check && npm run lint && npm run test"
+    "build:release": "SOURCEMAP=0 npm run build",
+    "android:build": "SOURCEMAP=0 npm run verify && npm run sync",
+    "verify": "npm run build:check && npm run lint && npm run test",
+    "perf": "node scripts/perf.mjs"
   },
   "keywords": [
     "gym",
@@ -28,14 +30,15 @@
   "dependencies": {
     "@capacitor/android": "8.0.1",
     "@capacitor/app": "8.0.0",
-    "@capacitor/cli": "8.5.0",
     "@capacitor/core": "8.0.0",
     "@capacitor/filesystem": "8.0.0",
-    "@capacitor/share": "8.0.0",
-    "@eslint/js": "10.0.1"
+    "@capacitor/local-llm": "^1.0.0",
+    "@capacitor/share": "8.0.0"
   },
   "devDependencies": {
-    "eslint": "10.9.0",
-    "esbuild": "0.28.2"
+    "@capacitor/cli": "8.5.0",
+    "@eslint/js": "10.0.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.9.0"
   }
 }
