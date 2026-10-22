@@ -1,0 +1,307 @@
+# Auditoría técnica y de usabilidad — Strength Tracker
+
+**Fecha:** 2026-10-22 · **Rama:** `master` · **HEAD:** `95761f5` (`fix: verify pipeline and document debug APK`, 2026-09-19)
+**Árbol de trabajo:** sucio (44 ficheros rastreados modificados/borrados + 26 sin rastrear, trabajo del 26-sep sin commitear)
+**Alcance:** código de `www/js/`, tests, scripts, build Android, documentación y estado de release.
+**Método:** lectura de código, `npm run verify`, `npm run perf`, `git status/log`, revisión de specs y docs.
+
+> Este documento es interno y no se publica en GitHub Pages (Jekyll solo construye `docs/`).
+> La ejecución está planificada en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md) (**no iniciada**).
+> No se ha modificado código de la aplicación para esta auditoría; solo documentación.
+
+---
+
+## 1. Resumen ejecutivo
+
+La aplicación está **funcionalmente completa y el quality gate pasa**, pero **no está lista para publicar tal cual**. Los bloqueos son de proceso/firma, no de arquitectura:
+
+| Área | Estado |
+|---|---|
+| Build + lint + tests | ✅ `npm run verify` → exit 0 (17 suites) |
+| Rendimiento | ✅ dentro de umbrales (ver §2) |
+| Funcionalidad core | ✅ semanas, sesiones, series, RIR, 1RM, analítica, temporadas, backups, IA opcional |
+| Código de release | 🟡 3 bugs de datos/comportamiento alto (P1) y varios P2 |
+| Firma de producción | ❌ sigue usando credenciales de ejemplo (`Caf12345!`) |
+| Repositorio | ❌ trabajo de septiembre sin commitear y material de firma de prueba sin ignorar |
+| Play Console | ⏳ solo quedan tareas manuales del propietario |
+
+**Conteo de hallazgos:**
+
+| Severidad | Nº | Significado |
+|---|---:|---|
+| **P0** | 2 | Bloquea publicar / riesgo de seguridad |
+| **P1** | 3 | Pérdida de datos o funcionalidad visible rota |
+| **P2** | 5 | Comportamiento incorrecto visible, con workaround |
+| **P3** | 12 | Menor / accesibilidad / consistencia |
+| **P4** | 6 | Cosmético o deuda técnica |
+| **UX** | 28 | Mejoras de usabilidad propuestas (no bugs) |
+
+---
+
+## 2. Estado verificado (2026-10-22)
+
+```text
+npm run verify   → exit 0   (build:check + eslint + 17 suites)
+npm run perf     → dentro de umbrales
+```
+
+| Operación | avg | p95 | max | Umbral |
+|---|---:|---:|---:|---:|
+| `render` | 0,47 ms | 0,9 ms | 8,09 ms | < 500 ms |
+| `save` | 1,59 ms | 1,91 ms | 2,70 ms | < 50 ms |
+| `analytics.observations` | 0,15 ms | 0,0 ms | 15,4 ms | — |
+
+- Benchmark: 30 semanas × 3 sesiones × 6 ejercicios × 4 series (540 ejercicios), 100 iteraciones.
+- Bundle: `www/dist/app.js` = 220 495 B minificados / **55 573 B gzip** (versionado en git).
+- Fuente: **17 módulos ES, 6 646 líneas** en `www/js/`. `ui.js` (1 628) y `actions.js` (1 155) concentran la complejidad.
+- Tests: **17 suites, 2 117 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest).
+- Build Android **no se re-ejecutó** en esta máquina (WSL2 ARM64 + `aapt2` sin binario linux-aarch64; ver `EXPLICACION.md`). Último APK/AAB verificado: 2 611 670 B / 2,58 MB (26-sep-2026).
+- CI: `.github/workflows/ci.yml` (build, lint, tests, sync Android), `release.yml` (AAB firmado), `pages.yml` (Jekyll).
+
+---
+
+## 3. Bugs encontrados
+
+### P0 — Bloqueantes de publicación
+
+#### P0-1 · Keystore de prueba sin ignorar en git
+
+- **Ficheros:** `android/keystore/strengthapp-test.jks`, `android/keystore.properties.test` (sin rastrear).
+- **Causa:** `.gitignore` solo cubre `keystore/strengthapp-release.jks` y `keystore.properties` en la raíz; no cubre `android/keystore/`.
+- **Riesgo:** un `git add -A` sube material de firma y credenciales de prueba al repositorio. Aunque sea una clave de test, sienta precedente y puede filtrar contraseñas.
+- **Fix:** añadir a `.gitignore`:
+  ```gitignore
+  android/keystore/
+  android/keystore.properties*
+  !android/keystore.properties.example
+  ```
+  y rotar cualquier credencial que haya estado expuesta.
+
+#### P0-2 · Firma de producción pendiente
+
+- `status.md` lo advierte: el keystore actual usa credenciales de ejemplo (`Caf12345!`).
+- Faltan `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD` reales en GitHub Secrets.
+- **Fix:** generar upload key propia, guardarla fuera del repo y configurar los secrets antes de subir el AAB. Perder la clave impide actualizar la app (salvo Play App Signing).
+
+---
+
+### P1 — Alto (datos o funcionalidad visible rota)
+
+#### P1-1 · El Análisis aparece vacío si no hay temporada activa
+
+- **Dónde:** `www/js/data.js:25` (`analyticsPeriod: 'active_season'`) + `www/js/analytics.js:166-174`.
+- **Qué pasa:** `periodBounds('active_season')` devuelve `null` si no hay temporada; `filterPeriod` devuelve `[]` con `bounds === null`. El estado inicial siempre es `active_season`.
+- **Reproducción:** instalación nueva (sin temporadas) → registrar y completar una sesión → abrir **Análisis**. Se ven todos los indicadores a cero y "Sin temporada activa", aunque haya datos.
+- **Impacto:** la vista estrella de la v1.1.0 parece rota en el primer uso. El usuario puede concluir que no se guardaron sus datos.
+- **Fix propuesto:** si no existe temporada activa, usar `last_30_days` (o `all_time`) como periodo por defecto y reflejarlo en el `<select>`. Nunca dejar el periodo apuntando a una temporada inexistente.
+
+#### P1-2 · "Sobrescribir todo" puede mostrar éxito sin restaurar nada
+
+- **Dónde:** `www/js/actions.js:972-988`.
+- **Qué pasa:** `utils.save(data, null, true)` puede devolver `false` si la cuota está llena (incluso tras podar backups), pero el resultado se ignora. Después se hace `utils.load()` (que devuelve la BD antigua) y se muestra "✓ Base de datos reemplazada".
+- **Comparación:** `backup.restore` sí comprueba el retorno (`www/js/backup.js:95-102`, cubierto por el test H2). El camino de "Sobrescribir Todo" no.
+- **Impacto:** falsa sensación de restauración; el usuario cree que recuperó sus datos y sigue con los antiguos (o con menos).
+- **Fix:** comprobar el retorno igual que `backup.restore`; si falla, mantener la BD actual, no hacer `setDb`, avisar de cuota llena y dejar el modal abierto.
+
+#### P1-3 · La fusión de backups ignora el fallo de guardado
+
+- **Dónde:** `www/js/actions.js:1044-1049` (`finishConflictResolution`).
+- **Qué pasa:** se muta la BD en memoria, se llama `utils.save(currentData, backup.auto, true)` y se ignora el retorno. Si falla la escritura, la sesión ya muestra "✓ Fusión completada" y navega a inicio; al recargar, los cambios no están.
+- **Impacto:** pérdida silenciosa del resultado de una resolución de conflictos (el flujo más delicado de la app).
+- **Fix:** si `utils.save` devuelve `false`, no dar por completada la fusión: conservar `pendingMergeData`, avisar y permitir reintentar o exportar.
+
+---
+
+### P2 — Medio
+
+#### P2-1 · Números de semana duplicados tras borrar
+
+- **Dónde:** `www/js/logic.js:32` (`createManualWeek`) y `www/js/actions.js:424` (rutina IA): `Object.keys(db.weeks).length + 1`.
+- **Reproducción:** crear semanas 1, 2 y 3 → borrar la 2 → crear otra. La nueva vuelve a ser "Semana 3".
+- **Impacto:** dos semanas con el mismo número; orden confuso, exportaciones y conversaciones con el entrenador se refieren a la semana equivocada. También afecta a la rutina generada por IA.
+- **Fix:** `Math.max(0, ...Object.values(db.weeks).map(w => w.week?.week_number || 0)) + 1`.
+
+#### P2-2 · El temporizador de descanso sigue vivo fuera de la vista de ejercicio
+
+- **Dónde:** `www/js/actions.js:783` y `:819` (`restTimer.start(90)` al guardar cualquier serie); `www/js/ui.js:684` (la barra solo se pinta en la vista de ejercicio).
+- **Qué pasa:** el temporizador solo se detiene con "✕" o al iniciar otro. `goHome`, `finishSession` y la navegación a Semana/Sesión no lo cancelan. Si el usuario guarda una serie y vuelve a la sesión, el cronómetro corre invisible y puede vibrar minutos después; el wake lock sigue solicitado.
+- **Impacto:** vibraciones inesperadas, consumo de batería y desconcierto ("¿por qué vibra?").
+- **Fix:** (a) barra de temporizador persistente en todas las vistas de entrenamiento, o (b) detenerlo al salir de la vista de ejercicio/finalizar sesión. Además, hacer configurable el auto-inicio y la duración.
+
+#### P2-3 · Una sesión completada permite cambiar el estado de sus ejercicios
+
+- **Dónde:** `www/js/ui.js:679-681` (`toggleComplete` se pinta siempre, sin comprobar `locked`).
+- **Qué pasa:** en una sesión finalizada se ocultan editar/borrar/añadir serie, pero el botón "Marcar Fin"/"✔ Hecho" sigue activo y muta `completion.status`.
+- **Impacto:** se puede alterar el estado de un entrenamiento cerrado, contradiciendo el bloqueo y ensuciando la analítica de adherencia.
+- **Fix:** deshabilitar/ocultar el botón si `locked`, o implementar "Reabrir sesión" explícito (ver UX-2).
+
+#### P2-4 · La búsqueda no reinicia la paginación y mueve el cursor al final
+
+- **Dónde:** `www/js/ui.js:389-404` (`setListQuery`) y `www/js/actions.js:527-562`.
+- **Qué pasa:** al escribir una búsqueda no se resetea `planesPage`/`historyPage`, así que se muestran hasta 40/60 resultados de golpe y el contador de "Ver más" queda desfasado. Además el `innerHTML` se regenera en cada pulsación y se fuerza `setSelectionRange(value.length, ...)`: editar en medio de la consulta salta el cursor al final.
+- **Impacto:** búsqueda incómoda y resultados aparentemente inconsistentes.
+- **Fix:** resetear la página a 0 al cambiar la consulta y conservar `selectionStart`/`selectionEnd` en lugar de forzar el final.
+
+#### P2-5 · No se puede volver a seleccionar el mismo archivo de importación
+
+- **Dónde:** `www/js/actions.js:863-910` (`handleFileSelect` / `handleBackupFileSelect`).
+- **Qué pasa:** no se limpia `input.value`; si el usuario elige el mismo fichero dos veces, el evento `change` no se dispara y parece que "no pasa nada".
+- **Fix:** `input.value = ''` al terminar (o antes de abrir el selector).
+
+---
+
+### P3 — Bajo
+
+| ID | Dónde | Problema | Impacto / fix |
+|---|---|---|---|
+| P3-1 | `ui.js:1372-1377` | Un set con RIR 4 histórico no marca ningún botón del selector. | Estado ambiguo. Marcar "4+" como seleccionado solo si `rir_is_open_ended`, o añadir botón "4 (histórico)" activo. |
+| P3-2 | `app.js:105` vs `package.json` | El log dice `Strength Tracker v6.7`; la versión real es 1.1.0. | Confunde en soporte/tickets. Leer la versión del bundle o unificar. |
+| P3-3 | `index.html:8` | Carga `capacitor.js`, que no existe en `www/`. | 404 en navegador (inocuo en Android). Generar/copiar el shim o quitarlo en web. |
+| P3-4 | `ui.js:421-425` | Antes de `ai.init()`, `aiStatus === 'unknown'` se pinta como "IA no disponible". | Parpadeo/etiqueta falsa en cada arranque. Añadir estado "Comprobando IA…". |
+| P3-5 | `ui.js:647-650`, `actions.js:1082-1089` | El reporte de una sesión completada solo existe como descarga ("Ver Reporte JSON"): descarga el fichero y te saca a Inicio. "Ver Resultados" en la semana abre la sesión, no el reporte. | No se puede revisar el resultado dentro de la app; mejora: vista de reporte in-app antes de exportar. |
+| P3-6 | `utils.js:378-384` | Si falla el share nativo del CSV solo se escribe en consola. | Pérdida silenciosa de la exportación. Usar el mismo fallback al portapapeles que `download()`. |
+| P3-7 | `actions.js:1013` | La copia de conflicto usa `session_id: "X (Importada)"` con espacio/paréntesis. | No cumple `ID_PATTERN`, así que al reimportar se sustituye por un UUID aleatorio: la copia no es estable entre exportaciones. Usar `utils.uuid()` y poner "(Importada)" solo en el título. |
+| P3-8 | `ui.js:182-201` | Si se abre otro modal mientras hay un `confirm()` pendiente, su promesa nunca se resuelve. | Acción colgada (raro, pero posible con dobles toques). Resolver/rechazar el confirm anterior al abrir otro modal. |
+| P3-9 | `ui.js:343-344, 546, 592, 743-745, 865, 919` | Botones solo-icono sin `aria-label` (check de serie, pausa del timer, tema, export JSON) y sin foco inicial/restaurado en modales. | Accesibilidad con teclado/lector de pantalla. Ver UX-20. |
+| P3-10 | `index.html:12` | `<body class="dark">` fijo: los usuarios de tema claro ven un flash oscuro antes de `initTheme()`. | FOUC. Aplicar el tema en un script inline mínimo antes del CSS, o quitar la clase y resolver en CSS con `prefers-color-scheme`. |
+| P3-11 | `ui.js:1031-1048` | El preview de importación muestra conteos y títulos de sesión, no la lista de ejercicios. | Errores de catálogo/equipo se descubren después de importar. |
+| P3-12 | `logic.js:321-322` + `ui.js:42-64` | `submitForm` valida números como texto e ignora `min/max`; una duración vacía cae silenciosamente a 45 min. | Sin error inline. Validar `field.type === 'number'` con `validate.number` y mostrar el rango. |
+
+---
+
+### P4 — Cosmético / deuda
+
+| ID | Problema | Nota |
+|---|---|---|
+| P4-1 | `Google_play.txt` vacío en la raíz. | Borrar o convertir en nota real. |
+| P4-2 | `icon.png` (1,2 MB) duplicado con `play-assets/`. | Comprimir/mover; no entra en el APK, pero engorda el repo. |
+| P4-3 | `LLM/session-strenght.md` (332 KB) es una transcripción histórica. | Mover a un archivo/documentación o eliminar del repo. |
+| P4-4 | `ui.js` 1 628 líneas y `actions.js` 1 155. | Partir por vistas (`ui/home.js`, `ui/session.js`…) y cargar el catálogo con `import()` diferido. |
+| P4-5 | Sin `CHANGELOG.md` ni `engines` en `package.json`. | CI exige Node 22; declararlo evita sorpresas. |
+| P4-6 | Sin manifest/service worker → la build web no es instalable como PWA. | Solo si "web app" debe incluir instalación. |
+
+---
+
+## 4. Mejoras de usabilidad
+
+Ordenadas por impacto percibido en el uso diario (no son bugs).
+
+### A. Durante el entrenamiento (mayor impacto)
+
+1. **Eliminar una serie individual y deshacer la última acción.** Hoy solo se puede añadir y duplicar; una serie mal creada no se puede quitar sin editar el plan o borrar el ejercicio. Un "deshacer" de 5 s tras borrar/guardar reduce el miedo a tocar.
+2. **Reabrir una sesión completada / desbloquear un ejercicio.** Errata en una nota o una serie olvidada obliga a dejar la sesión mal cerrada. Botón "Reabrir" con confirmación y registro de `modified_at`.
+3. **Temporizador de descanso configurable.** Auto-inicio on/off, duración recordada (60/90/120/180), sonido además de vibración (la vibración no existe en web/escritorio) y persistencia entre pantallas. Ahora siempre arranca a 90 s y es invisible fuera del ejercicio.
+4. **Contexto en el modal de serie:** mostrar el objetivo del plan (`3×8 @ 60 kg`), la serie anterior y el mejor set/1RM del ejercicio. Hoy hay que memorizarlo o cerrar el modal.
+5. **Botón "Siguiente serie"** dentro del modal para encadenar sin volver a la tabla.
+6. **Cronómetro real de sesión.** `started_at` ya se guarda pero no se usa: mostrar tiempo transcurrido frente a la duración estimada.
+7. **Reordenar ejercicios y mover sesiones entre semanas; duplicar semana/sesión.** Muy útil al repetir rutinas.
+8. **Editar metadatos de la semana** (notas, número, fuente) y **borrar una sesión/día** concreta. Hoy no existe `editWeek` ni `deleteSession`.
+9. **Precargar la última sesión** al añadir un ejercicio nuevo (reps/kg/RIR del último entreno).
+10. **Calculadora de discos y series de aproximación** (warm-up) para gimnasios con barra.
+
+### B. Navegación y gestión de datos
+
+11. **Exportar la base de datos completa** y "crear backup ahora" desde Backups. Hoy solo hay backups automáticos (últimos 5) y export por semana; exportar todo queda escondido en "descargar backup".
+12. **Importar varias semanas en un solo archivo.** El esquema solo admite `payload_type: "week"`.
+13. **Historial con orden y filtros:** reciente, mejor 1RM, volumen; filtrar por equipamiento; agrupar variantes.
+14. **Agenda visible:** mostrar `scheduled_date` en Planes/Semana y resaltar "hoy". Hoy la fecha solo se ve dentro de la sesión.
+15. **Rutas/URL en web y botón atrás del navegador.** En escritorio, Atrás sale de la app en vez de navegar.
+16. **Indicador "Guardando… / Guardado" y última copia.** El guardado es debounced (400 ms) y el usuario no tiene feedback.
+17. **Aviso al cerrar un formulario/modal con cambios sin guardar.**
+18. **Cerrar modales tocando fuera** (hoy solo el modal de serie lo permite).
+19. **Preview de importación con nombres de ejercicios y avisos por ejercicio** (equipo desconocido, cargas 0, IDs normalizados).
+20. **Accesibilidad:** `aria-label` en todos los iconos, `aria-pressed` en el check de serie, foco inicial en el diálogo y restauración al cerrar, contraste y tamaños táctiles ≥ 44 px.
+21. **Tema automático** (seguir al sistema) y eliminar el FOUC.
+22. **Análisis más legible:** etiquetas de fecha/kg en los ejes, valores al tocar un punto, exportar el informe completo y comparar dos temporadas.
+23. **PWA instalable** (manifest + service worker) si se quiere mantener la promesa "web app".
+24. **Internacionalización ES/EN.** La UI está hardcodeada en español; el `lang="es"` es correcto hoy, pero limita alcance.
+
+### C. IA on-device
+
+25. Estado "Comprobando IA…" en vez de "no disponible" durante `ai.init()`.
+26. Progreso y botón deshabilitado durante la descarga del modelo (hoy solo un toast; doble toque = dos descargas).
+27. Guard de concurrencia: `state.aiBusy` existe pero **nunca se usa**; dos acciones de IA pueden solaparse.
+28. Cachear canonicalizaciones y limitar el prompt del catálogo (hoy envía los ~1 000 IDs en cada llamada de F2; con 6 s de timeout puede fallar en dispositivos lentos).
+
+---
+
+## 5. Cobertura de tests y huecos
+
+Fortalezas: seguridad/XSS, integridad de import/merge, analítica y caché, temporadas, RIR, debounce, IA con mocks y greps anti-dialógos nativos.
+
+Huecos detectados (sin test):
+
+- Numeración de semanas tras borrar (P2-1).
+- `finishConflictResolution` y restore "replace" ante fallo de cuota (P1-2/P1-3).
+- `restTimer`: auto-inicio, parada al navegar, ciclo de wake lock (P2-2).
+- `toggleComplete` en sesión bloqueada (P2-3).
+- Reset de paginación/búsqueda (P2-4).
+- BOM de CSV y escapes en Excel.
+- Renderizado de vistas (no hay DOM/jsdom; los tests mockean `document`).
+- E2E Android/instrumentación real (solo boilerplate de Capacitor).
+
+Además, `npm test` encadena con `&&`: el primer fallo detiene el resto y no hay reporte agregado ni cobertura.
+
+---
+
+## 6. Documentación desactualizada (corregida en esta pasada)
+
+| Documento | Decía | Ahora |
+|---|---|---|
+| `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 17 suites, shell + 17 módulos + bundle |
+| `docs/RELEASE.md` | "12 suites de tests" | 17 suites |
+| `docs/PERF.md` | "15 suites de tests", referencia de sept. | 17 suites + medición de oct. 2026 |
+| `status.md` | "16 suites", estado de sep. | 17 suites, estado 2026-10-22, bloqueos y enlace a auditoría |
+| `EXPLICACION.md` | app en 1 archivo, `minSdk 24`, `dist/`, `keystore/` en raíz, backups de 7 días | shell + módulos, `minSdk 28`, rutas reales en `android/`, backups últimos 5 |
+| `SPEC.md` | "pendiente de pruebas manuales", `test_security_merge.js` | implementada/verificada, suite eliminada y portada a `test_regression_extra.mjs` |
+| `PLAN_MEJORAS.md` | fases 0–4, sin backlog | fases 0–4 + Fase 5 abierta con el backlog priorizado |
+
+Riesgos de documentación que **siguen abiertos**:
+
+- `docs/IA-ONDEVICE.md` mantiene sin marcar la validación física de F1–F3 en Pixel (no se puede verificar aquí).
+- El prompt LLM está duplicado en `README.md`, `docs/prompt-ia.md` y `www/js/config.js`; cualquier cambio debe sincronizar los tres.
+- `EXPLICACION.md` conserva la transcripción histórica de cómo se creó el proyecto (v6.6 → v1.1.0); es útil como registro, no como guía de arquitectura actual.
+- No hay `CHANGELOG.md`; el historial vive en `git log` y en este par de documentos.
+
+---
+
+## 7. Backlog priorizado
+
+> Secuencia detallada, dependencias, tests y criterios de aceptación:
+> [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
+
+### Antes de publicar (1-2 días)
+
+1. `P0-1` ignorar material de firma de prueba y limpiar credenciales.
+2. `P0-2` generar upload key real + secrets.
+3. `P1-1` periodo de analítica con fallback.
+4. `P1-2` y `P1-3` comprobar `utils.save` en restore-replace y merge.
+5. `P2-2` detener/persistir el temporizador.
+6. Corregir conteos y arquitectura en README/RELEASE/PERF/EXPLICACION/SPEC.
+7. Commitear el trabajo pendiente (44 M + 26 ??) para que el release sea reproducible.
+
+### Primera actualización post-lanzamiento (1 semana)
+
+8. `P2-1` numeración de semanas.
+9. `P2-3`, `P2-4`, `P2-5`.
+10. UX-1 (borrar serie/undo), UX-2 (reabrir sesión), UX-3 (timer configurable), UX-4 (contexto en modal).
+11. Tests de los huecos de §5.
+
+### Medio plazo
+
+12. UX-7/8 (reordenar, duplicar, editar/borrar sesión y semana), UX-11/12 (export completo, multi-semana).
+13. UX-20 accesibilidad, UX-21 tema, UX-15 rutas web.
+14. Partir `ui.js`/`actions.js` (P4-4) y añadir E2E.
+15. Backlog diferido ya conocido: B.8 (merge a nivel de serie), E.2 (`comparableRir`), validación física de F1–F3 en Pixel.
+
+---
+
+## 8. Cómo reproducir esta auditoría
+
+```bash
+cd /home/jorecvil/Proyectos/StrengthApp-Store
+npm run verify          # build + eslint + 17 suites
+npm run perf            # benchmark
+git status --short      # ver §1: árbol sucio
+git log --oneline -5
+```

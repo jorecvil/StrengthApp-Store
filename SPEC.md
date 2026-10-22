@@ -1,6 +1,7 @@
 # Implementación: analítica de fuerza y temporadas
 
-> Estado: implementada en el worktree, pendiente de pruebas manuales antes de commit/release.
+> Estado: implementada, verificada por tests y desplegada en la build interna 1.1.0 (2026-10-22).
+> Pendiente: validación manual en dispositivo físico y commit del trabajo (ver `status.md`).
 
 ## Objetivo
 
@@ -37,4 +38,4 @@ Entregar la analítica y temporadas de `SPEC_ANALITICA_Y_TEMPORADAS.md` en una �
 - Schema v3: migración idempotente de `seasons`, `scheduled_date` y `rir_is_open_ended`.
 - La analítica opera por exposición de sesión y `exercise_key`; historial, récords y exportaciones no mezclan máquinas.
 - Los eventos de UI usan dispatcher delegado; no hay atributos inline `on*` ni APIs internas expuestas en `window`.
-- `npm test` ejecuta seguridad, analítica, RIR, temporadas y la comprobación anti-inline. La suite heredada `tests/test_security_merge.js` queda fuera porque depende del runtime inline eliminado y requiere migración independiente.
+- `npm test` ejecuta 17 suites: seguridad, analítica (y caché), RIR, temporadas, dispatcher, anti-inline, anti-diálogos nativos, debounce, preview de import, integridad de datos, UI, errores silenciosos, rendimiento, auditoría, IA y regresiones. La antigua `tests/test_security_merge.js` fue eliminada y sus aserciones únicas se portaron a `tests/test_regression_extra.mjs`.

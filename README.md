@@ -4,6 +4,11 @@ Aplicación móvil y web de gestión de entrenamientos de fuerza, progresión y 
 
 Construida con HTML5/CSS3/JavaScript vanilla y empaquetada para Android con **Capacitor 8**.
 
+> **Estado:** v1.1.0 verificada (`npm run verify` en verde). Pendiente de firma de
+> producción y commit del trabajo de septiembre. Ver [`status.md`](status.md), la
+> [`auditoría técnica`](AUDITORIA-2026-10.md) y el
+> [`plan de implementación`](PLAN-IMPLEMENTACION-2026-10.md) (no iniciado).
+
 ---
 
 ## 🤖 Generación de Rutinas con Inteligencia Artificial
@@ -81,14 +86,19 @@ Actúa como un entrenador personal y metodólogo de fuerza de élite. Diseña un
 ```
 StrengthApp-Store/
 ├── www/                       # Aplicación Web (Offline-first)
-│   ├── index.html             # Bundle autocontenido principal
+│   ├── index.html             # Shell mínimo: carga CSS + dist/app.js
 │   ├── css/styles.css         # Sistema de diseño "Clean Native Athletics"
-│   └── js/                    # Módulos ES estructurados (data, logic, ui, actions, etc.)
+│   ├── js/                    # 17 módulos ES (app, ui, actions, logic, analytics, ai…)
+│   └── dist/app.js            # Bundle IIFE generado por esbuild
 ├── android/                   # Proyecto Android nativo (Capacitor 8)
-├── docs/                      # Documentación para GitHub Pages (Privacy Policy, Prompt IA)
+├── tests/                     # 17 suites Node ESM (sin framework)
+├── scripts/                   # build, prune de assets, benchmark, setup de entorno
+├── docs/                      # Documentación para GitHub Pages (Privacy, Prompt IA, Release, PERF)
 ├── .github/workflows/         # CI/CD (Lint, Tests, Build AAB, GitHub Pages)
 ├── play-assets/               # Assets de Google Play (Ficha, iconos, gráficos, capturas)
 ├── DESIGN.md                  # Especificación del sistema de diseño
+├── status.md                  # Estado del proyecto y bloqueos de release
+├── AUDITORIA-2026-10.md       # Auditoría técnica: bugs, usabilidad y backlog
 └── package.json               # Configuración y dependencias
 ```
 
@@ -107,6 +117,7 @@ npm test
 npm run lint
 
 # Sincronizar cambios web con el proyecto Android
+# (también poda www/js y el source map del paquete: no viajan en el APK)
 npm run sync
 
 # Servir localmente para pruebas web
@@ -121,14 +132,28 @@ La comprobación local completa se ejecuta con:
 npm run verify
 ```
 
-Este comando genera el bundle, verifica su presencia, ejecuta ESLint y las seis
-suites automatizadas actuales: seguridad e integridad, analítica, RIR,
-temporadas, dispatcher de cambios y ausencia de manejadores inline.
+Este comando genera el bundle, verifica su presencia, ejecuta ESLint y las **17
+suites** automatizadas actuales. Áreas cubiertas:
+
+- seguridad e integridad (XSS, validación, merge, backups, cuota);
+- analítica, caché de analítica, RIR, temporadas y migración de esquema;
+- dispatcher de cambios, ausencia de manejadores inline y de diálogos nativos;
+- debounce de guardado, preview de importación, integridad de datos y auditoría;
+- IA on-device con mocks, rendimiento y regresiones heredadas.
+
+Benchmark de rendimiento (falla si `render` ≥ 500 ms o `save` ≥ 50 ms):
+
+```bash
+npm run perf
+```
+
+El estado verificado, los bugs abiertos y el backlog están en
+[`status.md`](status.md) y [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
 
 Para crear un APK instalable de desarrollo en Android:
 
 ```bash
-npm run sync
+npm run android:build
 cd android
 ./gradlew assembleDebug
 ```
@@ -142,7 +167,8 @@ personal y pruebas, pero no para publicar en Google Play.
 ## 🚀 Publicación y Google Play
 
 - **Bundle ID:** `com.strength.app`
-- **Versión:** `v1.1.0` (`versionCode 2`)
+- **Versión:** `v1.1.0` (`versionCode 10100`, derivado de `package.json`)
 - **Política de Privacidad:** Publicada en `https://jorecvil.github.io/StrengthApp-Store/privacy.html`
 - **Ficha de Google Play:** Textos y capturas en `play-assets/STORE-LISTING.md`
 - **Build AAB:** Automatizado con GitHub Actions en `.github/workflows/release.yml`
+- **Guía completa de release (versión, firma, R8, backup, checklist Play):** [`docs/RELEASE.md`](docs/RELEASE.md)

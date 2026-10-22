@@ -4,7 +4,7 @@
 
 **Strength Tracker** es una aplicación web + móvil (Android) para gestionar entrenamientos de gimnasio. Funciona 100% offline, sin cuentas ni anuncios.
 
-- **Versión web:** `www/index.html` — app autocontenida (HTML + CSS + JS en un solo archivo) que corre en cualquier navegador.
+- **Versión web:** `www/index.html` — shell mínimo que carga `www/css/styles.css` y el bundle `www/dist/app.js` (generado con esbuild desde 17 módulos ES en `www/js/`). Corre en cualquier navegador moderno.
 - **Versión Android:** empaquetada con Capacitor como app nativa para Google Play.
 
 ---
@@ -24,11 +24,11 @@ Se tomó `www2/index.html` (StrengthApp v6.6) — una app web con:
 ```
 npm install @capacitor/core @capacitor/android @capacitor/cli @capacitor/share @capacitor/filesystem
 npx cap add android          # Crea proyecto Android base
-npx cap sync android         # Copia www/ → android/app/src/main/assets/public/
+npm run sync                 # Copia www/ → android/app/src/main/assets/public/ y poda www/js + source map
 ```
 
 ### 3. Firma de la app
-- Se generó un keystore de prueba (`keystore/strengthapp-release.jks`)
+- Se generó un keystore de prueba (`android/keystore/strengthapp-test.jks`); la clave de producción sigue pendiente (ver `status.md`)
 - Se configuró `signingConfigs.release` en `android/app/build.gradle`
 - Se construyó el AAB con `./gradlew bundleRelease`
 
@@ -47,22 +47,25 @@ npx cap sync android         # Copia www/ → android/app/src/main/assets/public
 StrengthApp-Store/
 │
 ├── www/                          # Fuente de la app web
-│   └── index.html               # v6.6 — la app completa en 1 archivo
+│   ├── index.html                # Shell: CSS + dist/app.js
+│   ├── css/styles.css            # Sistema de diseño
+│   ├── js/                       # 17 módulos ES (app, ui, actions, logic, analytics…)
+│   └── dist/app.js               # Bundle generado por esbuild
 │
 ├── android/                      # Proyecto Android (Capacitor + Gradle)
-│   ├── app/build.gradle         # Config: minSdk 24, targetSdk 36, firma release
+│   ├── app/build.gradle          # Config: minSdk 28, targetSdk 36, firma release
 │   ├── capacitor.settings.gradle
-│   ├── keystore.properties      # ⚠️ NO versionar (apunta a la keystore)
-│   ├── gradlew.bat             # Para build en Windows
-│   └── gradlew                 # Para build en Linux
+│   ├── keystore.properties       # ⚠️ NO versionar (apunta a la keystore)
+│   ├── keystore/                 # ⚠️ Claves (test y release)
+│   ├── gradlew.bat               # Para build en Windows
+│   └── gradlew                   # Para build en Linux
 │
-├── dist/                         # Resultados del build
-│   ├── app-release.aab          # Bundle para Google Play (3.2 MB, firmado)
-│   └── app-debug.apk           # APK debug para pruebas (4.3 MB)
+├── android/app/build/outputs/    # Resultados del build
+│   ├── bundle/release/app-release.aab
+│   └── apk/debug/app-debug.apk
 │
-├── keystore/                     # ⚠️ Clave de firma
-│   └── strengthapp-release.jks  # RSA 2048, válida 10000 días
-│
+├── tests/                        # 17 suites Node ESM
+├── scripts/                      # build, prune, perf, setup
 ├── play-assets/                  # Todo para Google Play
 │   ├── icon-512x512.png        # Icono de la app
 │   ├── feature-graphic-1024x500.png  # Gráfico destacado
@@ -76,9 +79,11 @@ StrengthApp-Store/
 │
 ├── capacitor.config.json        # Config: appId com.strength.app
 ├── package.json                 # Dependencias Capacitor 8
-├── .gitignore                   # Excluye keystore, node_modules, builds
+├── .gitignore                   # Excluye node_modules y builds (⚠️ aún no cubre android/keystore/)
 ├── README.md                    # Documentación técnica
-└── status.md                    # Estado del proyecto
+├── status.md                    # Estado del proyecto
+├── AUDITORIA-2026-10.md         # Bugs, usabilidad y backlog
+└── PLAN-IMPLEMENTACION-2026-10.md  # Plan de ejecución (no iniciado)
 ```
 
 ---
@@ -118,7 +123,7 @@ El equipo usa **Windows ARM64** (Qualcomm Snapdragon) con WSL2 Linux. Esto creó
 
 - **1RM estimado:** fórmula de Epley: `load × (1 + reps/30)`
 - **Récords personales:** mejor 1RM histórico por ejercicio
-- **Persistencia:** localStorage + backups diarios (últimos 7 días)
+- **Persistencia:** localStorage + backups automáticos (últimos 5, tras 30 s de inactividad)
 - **Importación/Exportación:** JSON completo o por semana
 - **Compatibilidad con IA:** importación directa de rutinas generadas por ChatGPT, Claude, Gemini y DeepSeek
 
@@ -218,9 +223,9 @@ gh repo view --web  # Abre el repo en el navegador
    ```
 3. **Actualizar `keystore.properties`** con la ruta a tu nueva clave
 4. **Rebuild:** `cd android && ./gradlew bundleRelease`
-5. **Subir AAB:** arrastrar `dist/app-release.aab` en Play Console → Producción
+5. **Subir AAB:** arrastrar `android/app/build/outputs/bundle/release/app-release.aab` en Play Console → Producción
 6. **Ficha:** copiar textos de `play-assets/STORE-LISTING.md`
-7. **Capturas reales:** instalar `dist/app-debug.apk` en tu móvil y capturar
+7. **Capturas reales:** instalar `android/app/build/outputs/apk/debug/app-debug.apk` en tu móvil y capturar
 
 ---
 
