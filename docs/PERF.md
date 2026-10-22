@@ -20,9 +20,9 @@ mida la vista de analítica.
 
 | Operación | avg | p95 | max | wall/op |
 | --- | --- | --- | --- | --- |
-| `render` | 0,47 ms | 0,90 ms | 8,09 ms | 0,49 ms |
-| `save` | 1,59 ms | 1,91 ms | 2,70 ms | 1,60 ms |
-| `analytics.observations` | 0,15 ms | 0,00 ms | 15,4 ms | 0,16 ms |
+| `render` | 0,47 ms | 0,79 ms | 8,46 ms | 0,48 ms |
+| `save` | 1,70 ms | 3,09 ms | 5,86 ms | 1,72 ms |
+| `analytics.observations` | 0,16 ms | 0,00 ms | 15,52 ms | 0,16 ms |
 
 > Medición anterior (sept. 2026): render 0,36 ms · save 1,30 ms · analytics 0,13 ms.
 > La variación es ruido de la máquina; ambos conjuntos están muy por debajo de los umbrales.
@@ -106,7 +106,7 @@ Estos ítems aparecían en el plan y **no se aplicaron** a propósito:
 
 ```bash
 npm run perf          # benchmark completo (falla si rompe umbrales)
-npm run verify        # build + lint + 17 suites de tests
+npm run verify        # build + lint + 19 suites de tests
 ```
 
 Si tocas `renderAnalytics`, compara con y sin la caché forzando el miss:

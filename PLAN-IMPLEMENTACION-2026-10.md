@@ -9,6 +9,23 @@
 
 ---
 
+## 0. Estado de ejecución (2026-10-22)
+
+| Tarea | Estado | Evidencia |
+|---|---|---|
+| `T-01` Ignorar material de firma | ✅ Hecha | `.gitignore` + `git check-ignore` |
+| `T-02` Firma real + secrets | ⏳ Pendiente | Requiere clave y contraseñas del propietario |
+| `T-03` Commitear trabajo pendiente | ✅ Hecha | 3 commits de recuperación (`2461c69`, `21c800e`, `117e70f`, `230a43d`) |
+| `T-04` Periodo efectivo de analítica | ✅ Hecha | `effectivePeriod` + `test_analytics_periods.mjs` |
+| `T-05` Restore-replace con fallo de cuota | ✅ Hecha | test P1-2 en `test_data_integrity.mjs` |
+| `T-06` Cierre de conflictos con fallo de cuota | ✅ Hecha | test P1-3 + reintento |
+| `T-07` Ciclo de vida del timer | ✅ Hecha | `test_rest_timer.mjs` |
+| `T-08` CHANGELOG + cierre documental | ✅ Hecha | `CHANGELOG.md`, status/auditoría/plan |
+
+**Verificación H1:** `npm run verify` exit 0 con **19 suites**; `npm run perf` dentro de umbral; árbol limpio. Lo único que impide cerrar H1 es `T-02`.
+
+---
+
 ## 1. Decisiones de alcance
 
 Se proponen **tres hitos** para no mezclar el desbloqueo del release con refactors o features:
@@ -401,6 +418,7 @@ npm run sync       # assets Android sin www/js ni .map
 | D-08 | Pendiente | ¿Se implementa i18n (UX-24) o se descarta? | Abierta |
 | D-09 | Pendiente | ¿El reporte de sesión se queda como descarga o pasa a vista in-app (T-51)? | Recomendada vista in-app |
 | D-10 | Pendiente | ¿Se publica PWA (UX-23) en H3 o se mantiene solo APK + web estática? | Abierta |
+| D-11 | 2026-10-22 | H1 ejecutado en 5 commits de código/tests + 4 de documentación; T-03 se agrupó en 3 commits coherentes (feature, docs, auditoría) en lugar de 8. | Aceptada |
 
 **Constancia:** documento creado el 2026-10-22. No se ha modificado ningún fichero de la aplicación, tests, scripts ni configuración de build como parte de este plan. La única intervención ha sido documental.
 
@@ -410,15 +428,15 @@ npm run sync       # assets Android sin www/js ni .map
 
 ### H1
 
-- [ ] `T-01` Ignorar keystore de prueba
-- [ ] `T-02` Firma real + secrets
-- [ ] `T-03` Commitear trabajo pendiente
-- [ ] `T-04` Periodo efectivo de analítica
-- [ ] `T-05` Guardado en restore "replace"
-- [ ] `T-06` Guardado en cierre de conflictos
-- [ ] `T-07` Ciclo de vida del timer
-- [ ] `T-08` CHANGELOG + cierre documental
-- [ ] Gate H1 + tag `v1.1.0`
+- [x] `T-01` Ignorar keystore de prueba
+- [ ] `T-02` Firma real + secrets (pendiente de credenciales)
+- [x] `T-03` Commitear trabajo pendiente
+- [x] `T-04` Periodo efectivo de analítica
+- [x] `T-05` Guardado en restore "replace"
+- [x] `T-06` Guardado en cierre de conflictos
+- [x] `T-07` Ciclo de vida del timer
+- [x] `T-08` CHANGELOG + cierre documental
+- [ ] Gate H1 + tag `v1.1.0` (bloqueado por T-02)
 
 ### H2
 

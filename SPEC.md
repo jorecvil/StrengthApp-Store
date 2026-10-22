@@ -38,4 +38,4 @@ Entregar la analítica y temporadas de `SPEC_ANALITICA_Y_TEMPORADAS.md` en una �
 - Schema v3: migración idempotente de `seasons`, `scheduled_date` y `rir_is_open_ended`.
 - La analítica opera por exposición de sesión y `exercise_key`; historial, récords y exportaciones no mezclan máquinas.
 - Los eventos de UI usan dispatcher delegado; no hay atributos inline `on*` ni APIs internas expuestas en `window`.
-- `npm test` ejecuta 17 suites: seguridad, analítica (y caché), RIR, temporadas, dispatcher, anti-inline, anti-diálogos nativos, debounce, preview de import, integridad de datos, UI, errores silenciosos, rendimiento, auditoría, IA y regresiones. La antigua `tests/test_security_merge.js` fue eliminada y sus aserciones únicas se portaron a `tests/test_regression_extra.mjs`.
+- `npm test` ejecuta 19 suites: seguridad, analítica (y caché), RIR, temporadas, dispatcher, anti-inline, anti-diálogos nativos, debounce, preview de import, integridad de datos, UI, errores silenciosos, rendimiento, auditoría, IA y regresiones. La antigua `tests/test_security_merge.js` fue eliminada y sus aserciones únicas se portaron a `tests/test_regression_extra.mjs`.

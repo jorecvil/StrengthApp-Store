@@ -91,13 +91,14 @@ StrengthApp-Store/
 │   ├── js/                    # 17 módulos ES (app, ui, actions, logic, analytics, ai…)
 │   └── dist/app.js            # Bundle IIFE generado por esbuild
 ├── android/                   # Proyecto Android nativo (Capacitor 8)
-├── tests/                     # 17 suites Node ESM (sin framework)
+├── tests/                     # 19 suites Node ESM (sin framework)
 ├── scripts/                   # build, prune de assets, benchmark, setup de entorno
 ├── docs/                      # Documentación para GitHub Pages (Privacy, Prompt IA, Release, PERF)
 ├── .github/workflows/         # CI/CD (Lint, Tests, Build AAB, GitHub Pages)
 ├── play-assets/               # Assets de Google Play (Ficha, iconos, gráficos, capturas)
 ├── DESIGN.md                  # Especificación del sistema de diseño
 ├── status.md                  # Estado del proyecto y bloqueos de release
+├── CHANGELOG.md               # Historial de versiones
 ├── AUDITORIA-2026-10.md       # Auditoría técnica: bugs, usabilidad y backlog
 └── package.json               # Configuración y dependencias
 ```
@@ -132,7 +133,7 @@ La comprobación local completa se ejecuta con:
 npm run verify
 ```
 
-Este comando genera el bundle, verifica su presencia, ejecuta ESLint y las **17
+Este comando genera el bundle, verifica su presencia, ejecuta ESLint y las **19
 suites** automatizadas actuales. Áreas cubiertas:
 
 - seguridad e integridad (XSS, validación, merge, backups, cuota);

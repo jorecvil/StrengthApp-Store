@@ -9,8 +9,8 @@ android/capacitor-cordova-android-plugins/build/
 android/local.properties
 
 # Keystore (NUNCA versionar)
-keystore/strengthapp-release.jks
-keystore.properties
+keystore/
+keystore.properties*
 android/keystore/
 android/keystore.properties*
 !android/keystore.properties.example

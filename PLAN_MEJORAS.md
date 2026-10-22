@@ -140,26 +140,26 @@ Detalle técnico en [`docs/IA-ONDEVICE.md`](docs/IA-ONDEVICE.md).
 > Backlog derivado de [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md). La secuencia
 > detallada, estimaciones y gates están en
 > [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md)
-> (**planificado, no iniciado**). No bloquea el primer envío salvo los puntos
-> marcados como **pre-release**.
+> (**H1 ejecutado; T-02 pendiente de la clave de firma**). No bloquea el primer
+> envío salvo los puntos marcados como **pre-release**.
 
 ### 5.1 Pre-release (cerrar antes de subir el AAB)
 
-- [ ] **P1** Fallback de periodo en Análisis cuando no hay temporada activa (`data.js`, `analytics.js`)
-- [ ] **P1** Comprobar `utils.save` en "Sobrescribir todo" (`actions.js`) y en `finishConflictResolution`
-- [ ] **P0** Ignorar `android/keystore/` y `android/keystore.properties*` en `.gitignore`
-- [ ] **P0** Upload key real + secrets de GitHub
-- [ ] Commitear fases A–E, analítica y tests (árbol de trabajo actual)
+- [x] **P1** Fallback de periodo en Análisis cuando no hay temporada activa (`data.js`, `analytics.js`) — T-04
+- [x] **P1** Comprobar `utils.save` en "Sobrescribir todo" (`actions.js`) y en `finishConflictResolution` — T-05/T-06
+- [x] **P0** Ignorar `android/keystore/` y `android/keystore.properties*` en `.gitignore` — T-01
+- [ ] **P0** Upload key real + secrets de GitHub — T-02 (pendiente)
+- [x] Commitear fases A–E, analítica y tests — T-03
 
 ### 5.2 Primera actualización (semana 1)
 
 - [ ] **P2** Numeración de semana = `max(week_number) + 1` tras borrados
-- [ ] **P2** Temporizador: parar al salir de la vista/finalizar sesión; barra persistente
+- [x] **P2** Temporizador: parar al salir de la vista/finalizar sesión; barra en Semana/Sesión — T-07 (configurable queda en 5.3)
 - [ ] **P2** Bloquear `toggleComplete` en sesión completada o añadir "Reabrir sesión"
 - [ ] **P2** Búsqueda: resetear página y conservar la posición del cursor
 - [ ] **P2** Limpiar `input.value` tras importar para permitir reelegir el mismo archivo
 - [ ] UX: borrar serie individual + undo; contexto del plan en el modal de serie
-- [ ] Tests de los huecos: numeración, timer, restore-replace, sesión bloqueada
+- [ ] Tests de los huecos: numeración, sesión bloqueada (+ restore-replace y timer ya cubiertos)
 
 ### 5.3 Medio plazo
 

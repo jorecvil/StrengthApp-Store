@@ -34,7 +34,7 @@ cd android && ./gradlew -q :app:printVersion
 
 - **Keystore de producción:** `keystore/strengthapp-release.jks` (gitignored).
 - **Configuración:** `android/keystore.properties` (gitignored). Plantilla: `android/keystore.properties.example`.
-- **Material de test:** `android/keystore/strengthapp-test.jks` y `android/keystore.properties.test` existen en el árbol de trabajo y **no** están cubiertos por `.gitignore`. Añadir `android/keystore/` y `android/keystore.properties*` antes de commitear.
+- **Material de test:** `android/keystore/strengthapp-test.jks` y `android/keystore.properties.test` están cubiertos por `.gitignore` desde T-01. No versionar ni reutilizar estas credenciales para producción.
 - **Ruta relativa:** `storeFile` se resuelve desde `android/app/`, por eso el ejemplo usa `../../keystore/...`.
 - **Fallback:** si `keystore.properties` no existe, `bundleRelease` se firma con la clave de depuración → sirve para probar, **no** para subir a Play.
 
@@ -60,7 +60,7 @@ keytool -genkeypair -v -keystore keystore/strengthapp-release.jks \
 ## 3. Build local
 
 ```bash
-# 1. Quality gate completo (build + eslint + 17 suites de tests)
+# 1. Quality gate completo (build + eslint + 19 suites de tests)
 npm run verify
 
 # 2. Sincronizar web → Android. Borra del paquete las fuentes www/js/ y

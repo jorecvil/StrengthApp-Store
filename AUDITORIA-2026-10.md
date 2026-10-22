@@ -6,8 +6,8 @@
 **Método:** lectura de código, `npm run verify`, `npm run perf`, `git status/log`, revisión de specs y docs.
 
 > Este documento es interno y no se publica en GitHub Pages (Jekyll solo construye `docs/`).
-> La ejecución está planificada en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md) (**no iniciada**).
-> No se ha modificado código de la aplicación para esta auditoría; solo documentación.
+> La ejecución está planificada en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
+> **Estado 2026-10-22:** H1 ejecutado (T-01, T-03…T-07); solo queda T-02 (firma real) y la QA en dispositivo.
 
 ---
 
@@ -17,7 +17,7 @@ La aplicación está **funcionalmente completa y el quality gate pasa**, pero **
 
 | Área | Estado |
 |---|---|
-| Build + lint + tests | ✅ `npm run verify` → exit 0 (17 suites) |
+| Build + lint + tests | ✅ `npm run verify` → exit 0 (19 suites) |
 | Rendimiento | ✅ dentro de umbrales (ver §2) |
 | Funcionalidad core | ✅ semanas, sesiones, series, RIR, 1RM, analítica, temporadas, backups, IA opcional |
 | Código de release | 🟡 3 bugs de datos/comportamiento alto (P1) y varios P2 |
@@ -36,25 +36,37 @@ La aplicación está **funcionalmente completa y el quality gate pasa**, pero **
 | **P4** | 6 | Cosmético o deuda técnica |
 | **UX** | 28 | Mejoras de usabilidad propuestas (no bugs) |
 
+### Estado de resolución tras H1 (2026-10-22)
+
+| Hallazgo | Tarea | Estado |
+|---|---|---|
+| P0-1 keystore de prueba sin ignorar | T-01 | ✅ Corregido y verificado con `git check-ignore` |
+| P0-2 firma de producción | T-02 | ⏳ Pendiente de clave y secrets del propietario |
+| P1-1 Análisis vacío sin temporada | T-04 | ✅ Corregido + `test_analytics_periods.mjs` |
+| P1-2 restore-replace falso éxito | T-05 | ✅ Corregido + test P1-2 |
+| P1-3 merge falso éxito | T-06 | ✅ Corregido + test P1-3 + reintento |
+| P2-2 timer fuera de vista | T-07 | ✅ Corregido + `test_rest_timer.mjs` |
+| Resto P2/P3/UX | H2/H3 | ⏳ Planificado |
+
 ---
 
 ## 2. Estado verificado (2026-10-22)
 
 ```text
-npm run verify   → exit 0   (build:check + eslint + 17 suites)
+npm run verify   → exit 0   (build:check + eslint + 19 suites)
 npm run perf     → dentro de umbrales
 ```
 
 | Operación | avg | p95 | max | Umbral |
 |---|---:|---:|---:|---:|
-| `render` | 0,47 ms | 0,9 ms | 8,09 ms | < 500 ms |
-| `save` | 1,59 ms | 1,91 ms | 2,70 ms | < 50 ms |
-| `analytics.observations` | 0,15 ms | 0,0 ms | 15,4 ms | — |
+| `render` | 0,47 ms | 0,79 ms | 8,46 ms | < 500 ms |
+| `save` | 1,70 ms | 3,09 ms | 5,86 ms | < 50 ms |
+| `analytics.observations` | 0,16 ms | 0,0 ms | 15,52 ms | — |
 
 - Benchmark: 30 semanas × 3 sesiones × 6 ejercicios × 4 series (540 ejercicios), 100 iteraciones.
-- Bundle: `www/dist/app.js` = 220 495 B minificados / **55 573 B gzip** (versionado en git).
-- Fuente: **17 módulos ES, 6 646 líneas** en `www/js/`. `ui.js` (1 628) y `actions.js` (1 155) concentran la complejidad.
-- Tests: **17 suites, 2 117 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest).
+- Bundle: `www/dist/app.js` = 221 036 B minificados / **55 718 B gzip** (versionado en git).
+- Fuente: **17 módulos ES, 6 675 líneas** en `www/js/`. `ui.js` (1 633) y `actions.js` (1 171) concentran la complejidad.
+- Tests: **19 suites, 2 413 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest). H1 añadió `test_analytics_periods.mjs` y `test_rest_timer.mjs`.
 - Build Android **no se re-ejecutó** en esta máquina (WSL2 ARM64 + `aapt2` sin binario linux-aarch64; ver `EXPLICACION.md`). Último APK/AAB verificado: 2 611 670 B / 2,58 MB (26-sep-2026).
 - CI: `.github/workflows/ci.yml` (build, lint, tests, sync Android), `release.yml` (AAB firmado), `pages.yml` (Jekyll).
 
@@ -81,6 +93,7 @@ npm run perf     → dentro de umbrales
 
 - `status.md` lo advierte: el keystore actual usa credenciales de ejemplo (`Caf12345!`).
 - Faltan `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD` reales en GitHub Secrets.
+- Además, `LLM/session-strenght.md` (versionado, 332 KB) contiene esa contraseña en claro. Rotar la clave invalida el secreto, pero conviene retirar la transcripción del repo y revisar el historial (T-73).
 - **Fix:** generar upload key propia, guardarla fuera del repo y configurar los secrets antes de subir el AAB. Perder la clave impide actualizar la app (salvo Play App Signing).
 
 ---
@@ -231,9 +244,9 @@ Fortalezas: seguridad/XSS, integridad de import/merge, analítica y caché, temp
 
 Huecos detectados (sin test):
 
+- ~~`finishConflictResolution` y restore "replace" ante fallo de cuota~~ → cubiertos en H1 (`test_data_integrity.mjs` 13/13).
+- ~~`restTimer`: parada al navegar y ciclo de vida~~ → cubierto en H1 (`test_rest_timer.mjs`).
 - Numeración de semanas tras borrar (P2-1).
-- `finishConflictResolution` y restore "replace" ante fallo de cuota (P1-2/P1-3).
-- `restTimer`: auto-inicio, parada al navegar, ciclo de wake lock (P2-2).
 - `toggleComplete` en sesión bloqueada (P2-3).
 - Reset de paginación/búsqueda (P2-4).
 - BOM de CSV y escapes en Excel.
@@ -244,14 +257,14 @@ Además, `npm test` encadena con `&&`: el primer fallo detiene el resto y no hay
 
 ---
 
-## 6. Documentación desactualizada (corregida en esta pasada)
+## 6. Documentación desactualizada (corregida)
 
 | Documento | Decía | Ahora |
 |---|---|---|
-| `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 17 suites, shell + 17 módulos + bundle |
-| `docs/RELEASE.md` | "12 suites de tests" | 17 suites |
-| `docs/PERF.md` | "15 suites de tests", referencia de sept. | 17 suites + medición de oct. 2026 |
-| `status.md` | "16 suites", estado de sep. | 17 suites, estado 2026-10-22, bloqueos y enlace a auditoría |
+| `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 19 suites, shell + 17 módulos + bundle |
+| `docs/RELEASE.md` | "12 suites de tests" | 19 suites |
+| `docs/PERF.md` | "15 suites de tests", referencia de sept. | 19 suites + medición de oct. 2026 |
+| `status.md` | "16 suites", estado de sep. | 19 suites, estado 2026-10-22, H1 ejecutado |
 | `EXPLICACION.md` | app en 1 archivo, `minSdk 24`, `dist/`, `keystore/` en raíz, backups de 7 días | shell + módulos, `minSdk 28`, rutas reales en `android/`, backups últimos 5 |
 | `SPEC.md` | "pendiente de pruebas manuales", `test_security_merge.js` | implementada/verificada, suite eliminada y portada a `test_regression_extra.mjs` |
 | `PLAN_MEJORAS.md` | fases 0–4, sin backlog | fases 0–4 + Fase 5 abierta con el backlog priorizado |
@@ -261,7 +274,7 @@ Riesgos de documentación que **siguen abiertos**:
 - `docs/IA-ONDEVICE.md` mantiene sin marcar la validación física de F1–F3 en Pixel (no se puede verificar aquí).
 - El prompt LLM está duplicado en `README.md`, `docs/prompt-ia.md` y `www/js/config.js`; cualquier cambio debe sincronizar los tres.
 - `EXPLICACION.md` conserva la transcripción histórica de cómo se creó el proyecto (v6.6 → v1.1.0); es útil como registro, no como guía de arquitectura actual.
-- No hay `CHANGELOG.md`; el historial vive en `git log` y en este par de documentos.
+- `CHANGELOG.md` ya existe desde H1; falta mantenerlo al cerrar H2/H3.
 
 ---
 
@@ -270,24 +283,24 @@ Riesgos de documentación que **siguen abiertos**:
 > Secuencia detallada, dependencias, tests y criterios de aceptación:
 > [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
 
-### Antes de publicar (1-2 días)
+### Antes de publicar (H1)
 
-1. `P0-1` ignorar material de firma de prueba y limpiar credenciales.
-2. `P0-2` generar upload key real + secrets.
-3. `P1-1` periodo de analítica con fallback.
-4. `P1-2` y `P1-3` comprobar `utils.save` en restore-replace y merge.
-5. `P2-2` detener/persistir el temporizador.
-6. Corregir conteos y arquitectura en README/RELEASE/PERF/EXPLICACION/SPEC.
-7. Commitear el trabajo pendiente (44 M + 26 ??) para que el release sea reproducible.
+1. ✅ `P0-1` ignorar material de firma de prueba y source maps (T-01).
+2. ⏳ `P0-2` generar upload key real + secrets (T-02, requiere credenciales).
+3. ✅ `P1-1` periodo de analítica con fallback (T-04).
+4. ✅ `P1-2` y `P1-3` comprobar `utils.save` en restore-replace y merge (T-05/T-06).
+5. ✅ `P2-2` detener el temporizador al salir y mostrarlo en Semana/Sesión (T-07).
+6. ✅ Corregir conteos y arquitectura en README/RELEASE/PERF/EXPLICACION/SPEC.
+7. ✅ Commitear el trabajo pendiente (3 commits de recuperación + 5 de H1).
 
-### Primera actualización post-lanzamiento (1 semana)
+### Primera actualización post-lanzamiento (H2)
 
-8. `P2-1` numeración de semanas.
-9. `P2-3`, `P2-4`, `P2-5`.
-10. UX-1 (borrar serie/undo), UX-2 (reabrir sesión), UX-3 (timer configurable), UX-4 (contexto en modal).
+8. `P2-1` numeración de semanas (T-10).
+9. `P2-3`, `P2-4`, `P2-5` (T-11…T-13).
+10. UX-1 (borrar serie/undo), UX-2 (reabrir sesión), UX-3 (timer configurable), UX-4 (contexto en modal) (T-30…T-33).
 11. Tests de los huecos de §5.
 
-### Medio plazo
+### Medio plazo (H3)
 
 12. UX-7/8 (reordenar, duplicar, editar/borrar sesión y semana), UX-11/12 (export completo, multi-semana).
 13. UX-20 accesibilidad, UX-21 tema, UX-15 rutas web.
@@ -300,8 +313,8 @@ Riesgos de documentación que **siguen abiertos**:
 
 ```bash
 cd /home/jorecvil/Proyectos/StrengthApp-Store
-npm run verify          # build + eslint + 17 suites
+npm run verify          # build + eslint + 19 suites
 npm run perf            # benchmark
-git status --short      # ver §1: árbol sucio
-git log --oneline -5
+git status --short      # debe estar limpio
+git log --oneline -8
 ```
