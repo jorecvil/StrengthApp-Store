@@ -23,7 +23,14 @@ Strength Tracker es una aplicación **offline-first** de gestión de entrenamien
 ## Almacenamiento y exportación
 - Toda la información vive en tu dispositivo.
 - La aplicación permite **exportar** tus datos como archivos JSON y **respaldar** copias en tu dispositivo, acción que realizas tú de forma voluntaria.
-- Si desinstalas la aplicación o borras los datos de la app, la información se elimina de forma permanente.
+- En Android está activada la copia automática del sistema (`allowBackup`). Sólo se copian la base de datos de la app y tus preferencias; las cachés quedan excluidas mediante `dataExtractionRules`. Puedes desactivarla desde los ajustes de copia de tu dispositivo.
+- Si desinstalas la aplicación o borras los datos de la app, la información se elimina de forma permanente (salvo que el sistema la conserve en su copia de seguridad).
+
+## IA en el dispositivo (opcional)
+- Opcionalmente, en dispositivos compatibles, la app puede usar el modelo de IA del sistema (Gemini Nano) para sugerencias locales.
+- Estas operaciones se ejecutan **sin conexión** y sus datos no se transmiten por la red (AICore: Private Compute Core, sin logs de prompts).
+- Los prompts y las respuestas generadas **no abandonan tu dispositivo** y no se guardan en ningún servidor de la app.
+- Si el dispositivo no es compatible, la función de IA queda desactivada y la app sigue funcionando igual, sin cambios.
 
 ## Permisos
 - La aplicación solicita únicamente el permiso de **Internet**, utilizado para el correcto funcionamiento del WebView (no se realizan comunicaciones de red en funcionamiento normal).

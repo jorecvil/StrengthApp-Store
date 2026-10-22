@@ -18,23 +18,23 @@ Especificación visual, componentes de interfaz y tokens de diseño para **Stren
 
 ### 2.1 Paleta de Colores
 
-| Token | Modo Claro (Luz Slate) | Modo Oscuro (Obsidiana) | Propósito |
+| Token | Modo Claro (COVAE Light) | Modo Oscuro (COVAE Dark) | Propósito |
 |---|---|---|---|
-| `--bg-body` | `#f8fafc` (Slate 50) | `#0b0f19` (Azabache profundo) | Fondo principal de la aplicación |
-| `--bg-card` | `#ffffff` | `#151c2c` | Superficie de tarjetas y modales |
-| `--bg-card-hover` | `#f1f5f9` | `#1c263b` | Estado hover en tarjetas |
-| `--bg-input` | `#f1f5f9` | `#1e283d` | Fondo de campos y botones secundarios |
-| `--text-main` | `#0f172a` (Slate 900) | `#f8fafc` (Blanco nítido) | Títulos, números clave y texto primario |
-| `--text-muted` | `#64748b` (Slate 500) | `#94a3b8` (Slate 400) | Subtítulos, etiquetas y descripciones |
-| `--text-sub` | `#94a3b8` | `#64748b` | Texto deshabilitado o de menor jerarquía |
-| `--primary` | `#0f172a` | `#f8fafc` | Fondo de botones primarios |
-| `--primary-text` | `#ffffff` | `#0b0f19` | Texto sobre botón primario |
-| `--accent` | `#10b981` (Esmeralda) | `#34d399` | Color de marca, completado y elementos activos |
-| `--accent-hover` | `#059669` | `#10b981` | Hover sobre acentos |
-| `--accent-light` | `#ecfdf5` | `rgba(52, 211, 153, 0.15)` | Fondos sutiles de éxito o destacados |
-| `--border` | `#e2e8f0` | `#232d42` | Bordes de tarjetas e inputs |
-| `--danger` | `#ef4444` | `#f87171` | Acciones destructivas y errores |
-| `--warning` | `#f59e0b` | `#fbbf24` | Conflictos y alertas de divergencia |
+| `--bg-body` | `#fbf9f6` (Hueso) | `#0d2521` (Verde profundo) | Fondo principal de la aplicación |
+| `--bg-card` | `#ffffff` | `#12302b` | Superficie de tarjetas y modales |
+| `--bg-card-hover` | `#f5f1ec` | `#173d35` | Estado hover en tarjetas |
+| `--bg-input` | `#f5f1ec` | `#173d35` | Fondo de campos y botones secundarios |
+| `--text-main` | `#0d2521` (Verde profundo) | `#fbf9f6` (Hueso) | Títulos, números clave y texto primario |
+| `--text-muted` | `#5b6b64` | `#9db3aa` | Subtítulos, etiquetas y descripciones |
+| `--text-sub` | `#7d8c85` | `#6f837b` | Texto deshabilitado o de menor jerarquía |
+| `--primary` | `#0d2521` | `#fbf9f6` | Fondo de botones primarios |
+| `--primary-text` | `#ffffff` | `#0d2521` | Texto sobre botón primario |
+| `--accent` | `#b7793e` (Bronce) | `#d39a63` | Color de marca, completado y elementos activos |
+| `--accent-hover` | `#9d6431` | `#b7793e` | Hover sobre acentos |
+| `--accent-light` | `#f7ede2` | `rgba(211, 154, 99, 0.15)` | Fondos sutiles de éxito o destacados |
+| `--border` | `#e8e2da` | `#1e4a41` | Bordes de tarjetas e inputs |
+| `--danger` | `#b3261e` | `#f28b82` | Acciones destructivas y errores |
+| `--warning` | `#a15c00` | `#f0b357` | Conflictos y alertas de divergencia |
 
 ### 2.2 Radios de Esquina y Sombras
 

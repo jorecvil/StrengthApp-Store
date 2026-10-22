@@ -89,6 +89,7 @@ Descárgala gratis y lleva el control real de tu progresión de fuerza hoy mismo
 ## 6. Versión de Lanzamiento
 
 - **Bundle ID:** `com.strength.app`
-- **versionCode:** `2`
+- **versionCode:** `10100` (derivado automáticamente de `package.json`: mayor·10000 + menor·100 + parche)
 - **versionName:** `1.1.0`
-- **Target SDK:** 36 (Android 15) · **Min SDK:** 24 (Android 7.0)
+- **Target SDK:** 36 · **Min SDK:** 28 (Android 9) — requisito de `@capacitor/local-llm` (Gemini Nano)
+- **Firma:** upload key en `keystore/strengthapp-release.jks` + `android/keystore.properties` (gitignored)
