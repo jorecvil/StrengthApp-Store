@@ -477,6 +477,7 @@ export const actions = {
             activeSessionId: null,
             activeExerciseId: null
         });
+        restTimer.stop();
         await wakeLock.release();
         const { ui } = await import('./ui.js');
         ui.render();
@@ -1089,6 +1090,7 @@ restoreFromBackupJSON: async (mode) => {
             confirmText: 'Finalizar'
         });
         if (!ok) return;
+        restTimer.stop();
         await logic.finishSession(state.activeWeekId, state.activeSessionId);
         utils.haptic([30, 40, 30]);
         await actions.viewReport();

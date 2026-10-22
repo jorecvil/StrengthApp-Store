@@ -548,6 +548,7 @@ export const ui = {
                 </div>
             </header>
             <div class="container">
+                ${ui.renderTimerBar()}
                 <div class="flex justify-between mb-m">
                     <span class="text-small text-muted">ID: ${utils.esc(String(w.week.week_id).slice(0,8))}...</span>
                     <button class="danger small" data-action="deleteWeek" data-week-id="${utils.esc(w.week.week_id)}">Borrar</button>
@@ -572,6 +573,7 @@ export const ui = {
                 </button>
             </div>
         `;
+        ui.bindTimerBar();
     },
     renderSession: async () => {
         const { getState } = await getUiDeps();
@@ -592,6 +594,7 @@ export const ui = {
                 <button type="button" class="icon-btn ghost" data-action="toggleTheme">${ui.getThemeIcon()}</button>
             </header>
             <div class="container">
+                ${ui.renderTimerBar()}
                 <div class="mb-m">
                     <div class="flex justify-between align-center">
                         <h2>${utils.esc(s.title || 'Sin Título')}</h2>
@@ -652,6 +655,7 @@ export const ui = {
                 </div>
             </div>
         `;
+        ui.bindTimerBar();
     },
     renderExercise: async () => {
         const { getState } = await getUiDeps();
