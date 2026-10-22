@@ -33,6 +33,7 @@ const element = (extra = {}) => ({
 });
 const overrides = {
     jsonInput: element(),
+    backupJsonInput: element(),
     toast: element(),
     app: element()
 };
@@ -254,6 +255,47 @@ await test('B.4 closeModal descarta la cola de conflictos y el merge pendiente',
     assert.equal(state.pendingMergeSeasons, null);
 });
 
+/* ------------------------------------------------------------------ P1-2 */
+await test('P1-2 restore replace no anuncia éxito si utils.save falla', async () => {
+    storage.clear();
+    failWrites = false;
+    utils.flushSave();
+    const current = emptyDb({ w_old: { week: { week_id: 'w_old', week_number: 1 }, sessions: [] } });
+    utils.save(current, null, true);
+    setDb(utils.load());
+
+    overrides.backupJsonInput.value = JSON.stringify({
+        backup_meta: { date: '2026-10-20', version: '1' },
+        data: { weeks: { w_new: { week: { week_id: 'w_new', week_number: 2 }, sessions: [] } } }
+    });
+
+    const { ui } = await import(moduleUrl('ui.js'));
+    const originalConfirm = ui.confirm;
+    const originalToast = ui.toast;
+    const originalGoHome = actions.goHome;
+    const toasts = [];
+    let wentHome = false;
+    ui.confirm = async () => true;
+    ui.toast = (msg) => toasts.push(String(msg));
+    actions.goHome = async () => { wentHome = true; };
+    failWrites = true;
+    try {
+        await quiet(() => actions.restoreFromBackupJSON('replace'));
+    } finally {
+        failWrites = false;
+        ui.confirm = originalConfirm;
+        ui.toast = originalToast;
+        actions.goHome = originalGoHome;
+    }
+
+    assert.ok(getDb().weeks.w_old, 'la BD actual debe conservarse');
+    assert.equal(getDb().weeks.w_new, undefined, 'el backup no debe darse por cargado');
+    assert.equal(wentHome, false, 'no debe navegar como si hubiera funcionado');
+    assert.ok(!toasts.some(msg => /reemplazada/i.test(msg)), 'no debe anunciar éxito');
+    assert.ok(toasts.some(msg => /almacenamiento|cuota/i.test(msg)), 'debe avisar del fallo de escritura');
+    utils.flushSave();
+});
+
 /* ------------------------------------------------------------------ extra */
 await test('writeNow no debe romper el test anterior (storage operativo)', () => {
     failWrites = false;
@@ -261,4 +303,4 @@ await test('writeNow no debe romper el test anterior (storage operativo)', () =>
     assert.equal(mainWriteCount() >= 1, true);
 });
 
-console.log(`Integridad de datos: ${passed}/11 superados`);
+console.log(`Integridad de datos: ${passed}/12 superados`);

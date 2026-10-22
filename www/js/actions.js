@@ -979,7 +979,11 @@ restoreFromBackupJSON: async (mode) => {
                 if (!okReplace) return;
                 utils.flushSave();
                 backup.auto();
-                utils.save(data, null, true);
+                const saved = utils.save(data, null, true);
+                if (!saved) {
+                    ui.toast('⚠️ No se pudo restaurar: almacenamiento lleno');
+                    return;
+                }
                 const newDb = utils.load();
                 setDb(newDb);
                 ui.toast(data.skipped_weeks > 0
