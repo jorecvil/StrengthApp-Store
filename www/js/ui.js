@@ -11,6 +11,7 @@ import { analytics } from './analytics.js';
 import { perf } from './perf.js';
 import { validate } from './validate.js';
 import { restTimer } from './restTimer.js';
+import { isUnassignedMachine } from './exerciseCatalog.js';
 
 let uiModule = null;
 
@@ -688,6 +689,7 @@ export const ui = {
                     // el contador llegaba a mostrarse como "4 / 3 Sets".
                     const totalSets = Math.max(plan.length, ex.execution.sets.length);
                     const done = ex.completion.status === 'completed';
+                    const unassigned = isUnassignedMachine(ex);
                     return `
                     <div class="card" style="border-left: 4px solid ${done ? 'var(--accent)' : 'transparent'}">
                         <div class="flex justify-between">
@@ -696,6 +698,7 @@ export const ui = {
                         </div>
                         <div class="text-small text-muted mt-m mb-m">
                             ${utils.esc(ex.equipment_csv_name || ex.machine_name || 'General')}
+                            ${unassigned ? '<span class="badge" style="margin-left:8px;color:var(--danger);">Máquina sin asignar</span>' : ''}
                         </div>
                         <div class="flex justify-between align-center">
                             <span class="text-small font-bold">${setsDone} / ${totalSets} Sets</span>
@@ -754,6 +757,7 @@ export const ui = {
         const totalRows = Math.max(planArr.length, execArr.length);
         const lastPlan = planArr.length > 0 ? planArr[planArr.length - 1] : { reps: 10, load: 20 };
         const nextEx = await logic.getNextExercise(wId, sId, exId);
+        const unassigned = isUnassignedMachine(ex);
         
         ui.app.innerHTML = `
             <header>
@@ -772,9 +776,13 @@ export const ui = {
                         📊 Historial
                     </button>
                 </div>
+                <div class="text-small text-muted mb-m">
+                    Máquina: ${utils.esc(ex.equipment_csv_name || ex.machine_name || 'Sin máquina')}
+                    ${unassigned ? '<span class="badge" style="margin-left:8px;color:var(--danger);">Máquina sin asignar</span>' : ''}
+                </div>
                 ${!locked ? `
                 <div class="flex gap-s mb-m">
-                    <button type="button" class="ghost small" data-action="editExercise">✎ Editar</button>
+                    <button type="button" class="ghost small" data-action="editExercise">${unassigned ? 'Asignar máquina' : '✎ Editar'}</button>
                     <button type="button" class="danger small" data-action="deleteExercise">🗑 Eliminar</button>
                 </div>` : ''}
                 ${ex.recommendations ? `<p class="text-small note-text card mb-m" style="background: var(--bg-input); padding: 12px;">${utils.esc(ex.recommendations)}</p>` : ''}

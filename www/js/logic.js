@@ -9,6 +9,18 @@ import { utils } from './utils.js';
 import { validate } from './validate.js';
 import { wakeLock, DB_SCHEMA_VERSION } from './config.js';
 import { backup } from './backup.js';
+import {
+    buildVariantKeyForExercise,
+    createCustomExercise,
+    createCustomMachine,
+    findExerciseEntry,
+    findMachineEntry,
+    listExerciseCatalog,
+    listMachineCatalog,
+    normalizeCatalogKey,
+    normalizeExerciseId,
+    resolveMachine
+} from './exerciseCatalog.js';
 
 let logicModule = null;
 
@@ -24,6 +36,88 @@ async function getLogicDeps() {
     }
     return logicModule;
 }
+
+const plannedNumber = (value, fallback, min, max) => {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return fallback;
+    return Math.min(max, Math.max(min, number));
+};
+
+const exerciseOptions = (catalogs, selectedId = '') => {
+    const entries = listExerciseCatalog(catalogs);
+    const options = entries.map((entry) => ({
+        value: entry.id,
+        label: entry.group ? `${entry.name} · ${entry.group}` : entry.name
+    }));
+    if (selectedId && !options.some((option) => option.value === selectedId)) {
+        options.unshift({ value: selectedId, label: `${selectedId} (actual)` });
+    }
+    options.push({ value: '__new_exercise__', label: '➕ Crear nuevo ejercicio' });
+    return options;
+};
+
+const machineOptions = (catalogs, selectedKey = '', fallback = null) => {
+    const entries = listMachineCatalog(catalogs);
+    const nameCounts = new Map();
+    entries.forEach((entry) => {
+        const key = String(entry.name || '').toLowerCase();
+        nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
+    });
+    const options = [{
+        value: 'general',
+        label: 'Sin máquina'
+    }];
+    entries.forEach((entry) => {
+        if (entry.id === 'general') return;
+        const key = String(entry.name || '').toLowerCase();
+        const label = nameCounts.get(key) > 1
+            ? `${entry.name} (${entry.equipment_csv || entry.name})`
+            : entry.name;
+        options.push({ value: entry.id, label: entry.id === 'machine' ? `${label} (genérica)` : label });
+    });
+    if (selectedKey && selectedKey !== 'general' && !options.some((option) => option.value === selectedKey)) {
+        const label = fallback?.name || selectedKey;
+        options.push({ value: selectedKey, label: `${label} (actual)` });
+    }
+    options.push({ value: '__new_machine__', label: '➕ Crear nueva máquina' });
+    return options;
+};
+
+const selectedExerciseEntry = (values, db) => {
+    const id = String(values?.canonical_exercise_id || '').trim();
+    if (!id || id.startsWith('__')) return null;
+    return findExerciseEntry(id, db.catalogs);
+};
+
+const selectedMachineEntry = (values, db) => {
+    const key = String(values?.machine_key || '').trim();
+    if (!key || key.startsWith('__')) return null;
+    if (key === 'general') {
+        return { id: 'general', key: 'general', name: 'Sin máquina', equipment_csv: '', custom: false };
+    }
+    const entry = findMachineEntry(key, db.catalogs);
+    if (!entry) return null;
+    return { ...entry, key: entry.id };
+};
+
+const exerciseMetadata = (exerciseEntry, machineEntry, db) => {
+    const machineName = machineEntry.key === 'general' ? 'Sin máquina' : machineEntry.name;
+    const equipment = machineEntry.key === 'general' ? '' : (machineEntry.equipment_csv || machineEntry.name);
+    const exerciseId = buildVariantKeyForExercise({
+        canonical_exercise_id: exerciseEntry.id,
+        exercise_id: exerciseEntry.id,
+        name: exerciseEntry.name,
+        machine_name: machineName,
+        equipment_csv_name: equipment
+    }, db.catalogs);
+    return {
+        canonical_exercise_id: exerciseEntry.id,
+        exercise_id: exerciseId,
+        name: exerciseEntry.name,
+        machine_name: machineName,
+        equipment_csv_name: equipment
+    };
+};
 
 export const logic = {
     // [T-10] El número de semana no puede derivarse del número de claves:
@@ -324,61 +418,175 @@ export const logic = {
         const { ui } = await import('./ui.js');
         ui.render();
     },
-    addNewExerciseToSession: async (wId, sId, name) => {
-        if (name === undefined) {
-            const { ui } = await import('./ui.js');
+    openAddExerciseForm: async (wId, sId, preset = {}) => {
+        const { getDb } = await getLogicDeps();
+        const db = getDb();
+        const catalogs = db.catalogs || { exercises: {}, machines: {} };
+        const selectedExercise = String(preset.canonical_exercise_id || '');
+        const selectedMachine = String(preset.machine_key || '');
+        const { ui } = await import('./ui.js');
+        await ui.openForm({
+            formId: 'add_exercise',
+            title: 'Añadir ejercicio',
+            submitLabel: 'Añadir',
+            fields: [
+                { name: 'weekId', type: 'text', value: wId, hidden: true },
+                { name: 'sessionId', type: 'text', value: sId, hidden: true },
+                {
+                    name: 'canonical_exercise_id',
+                    label: 'Ejercicio',
+                    type: 'select',
+                    required: true,
+                    value: selectedExercise,
+                    options: [{ value: '', label: '— Elegir ejercicio —' }, ...exerciseOptions(catalogs, selectedExercise)]
+                },
+                {
+                    name: 'machine_key',
+                    label: 'Máquina',
+                    type: 'select',
+                    required: true,
+                    value: selectedMachine,
+                    options: [{ value: '', label: '— Elegir máquina —' }, ...machineOptions(catalogs, selectedMachine)]
+                },
+                { name: 'planned_sets', label: 'Series planificadas', type: 'number', required: true, min: 1, max: 50, value: String(plannedNumber(preset.planned_sets, 3, 1, 50)) },
+                { name: 'planned_reps', label: 'Reps planificadas', type: 'number', required: true, min: 1, max: 200, value: String(plannedNumber(preset.planned_reps, 10, 1, 200)) },
+                { name: 'planned_load', label: 'Carga planificada (kg)', type: 'number', required: true, min: 0, max: 2000, value: String(plannedNumber(preset.planned_load, 10, 0, 2000)) }
+            ]
+        });
+    },
+    openCreateCatalogForm: async (kind, values = {}) => {
+        const { ui } = await import('./ui.js');
+        const hiddenContext = [
+            { name: 'weekId', type: 'text', value: values.weekId || '', hidden: true },
+            { name: 'sessionId', type: 'text', value: values.sessionId || '', hidden: true },
+            { name: 'planned_sets', type: 'text', value: values.planned_sets ?? '3', hidden: true },
+            { name: 'planned_reps', type: 'text', value: values.planned_reps ?? '10', hidden: true },
+            { name: 'planned_load', type: 'text', value: values.planned_load ?? '10', hidden: true }
+        ];
+        if (kind === 'machine') {
             await ui.openForm({
-                formId: 'add_exercise',
-                title: 'Añadir ejercicio',
-                submitLabel: 'Añadir',
+                formId: 'create_catalog_machine',
+                title: 'Crear máquina',
+                submitLabel: 'Crear y continuar',
                 fields: [
-                    { name: 'weekId', type: 'text', value: wId, hidden: true },
-                    { name: 'sessionId', type: 'text', value: sId, hidden: true },
-                    { name: 'name', label: 'Nombre del ejercicio', type: 'text', required: true, maxLength: 100, placeholder: 'Ej: Press de pecho' }
+                    ...hiddenContext,
+                    { name: 'canonical_exercise_id', type: 'text', value: values.canonical_exercise_id || '', hidden: true },
+                    { name: 'name', label: 'Nombre de la máquina', type: 'text', required: true, maxLength: 100, placeholder: 'Ej: Polea alta' }
                 ]
             });
             return;
         }
-        if (!name || String(name).trim() === '') throw new Error('Nombre obligatorio');
+        await ui.openForm({
+            formId: 'create_catalog_exercise',
+            title: 'Crear ejercicio',
+            submitLabel: 'Crear y continuar',
+            fields: [
+                ...hiddenContext,
+                { name: 'machine_key', type: 'text', value: values.machine_key || '', hidden: true },
+                { name: 'name', label: 'Nombre del ejercicio', type: 'text', required: true, maxLength: 100, placeholder: 'Ej: Press de pecho' },
+                { name: 'group', label: 'Grupo muscular (opcional)', type: 'text', maxLength: 50, placeholder: 'Ej: pecho' },
+                { name: 'pattern', label: 'Patrón (opcional)', type: 'text', maxLength: 50, placeholder: 'Ej: empuje_horizontal' }
+            ]
+        });
+    },
+    createCatalogExercise: async (values) => {
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        if (!db.catalogs) db.catalogs = { exercises: {}, machines: {} };
+        const result = createCustomExercise(values.name, values.group, values.pattern, db.catalogs);
+        utils.save(db, backup.auto);
+        setDb(db);
+        await logic.openAddExerciseForm(values.weekId, values.sessionId, {
+            canonical_exercise_id: result.entry.id,
+            machine_key: values.machine_key,
+            planned_sets: values.planned_sets,
+            planned_reps: values.planned_reps,
+            planned_load: values.planned_load
+        });
+        return { reopened: true, created: result.created };
+    },
+    createCatalogMachine: async (values) => {
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        if (!db.catalogs) db.catalogs = { exercises: {}, machines: {} };
+        const result = createCustomMachine(values.name, db.catalogs);
+        utils.save(db, backup.auto);
+        setDb(db);
+        await logic.openAddExerciseForm(values.weekId, values.sessionId, {
+            canonical_exercise_id: values.canonical_exercise_id,
+            machine_key: result.entry.id,
+            planned_sets: values.planned_sets,
+            planned_reps: values.planned_reps,
+            planned_load: values.planned_load
+        });
+        return { reopened: true, created: result.created };
+    },
+    addNewExerciseToSession: async (wId, sId, input) => {
+        if (input === undefined) {
+            await logic.openAddExerciseForm(wId, sId);
+            return;
+        }
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        if (!db.catalogs) db.catalogs = { exercises: {}, machines: {} };
         const s = await logic.getSession(wId, sId);
         if (!s) throw new Error('Sesión no encontrada');
-        const cleanName = validate.string(name, 100);
-        let exerciseId = utils.uuid();
-        let displayName = cleanName;
-        try {
-            const { ai } = await import('./ai.js');
-            if (ai.isAIAvailable()) {
-                const canonical = await ai.canonicalize(cleanName);
-                if (canonical.ok) {
-                    const { getCanonicalExercise } = await import('./exerciseCatalog.js');
-                    const catalogEntry = getCanonicalExercise(canonical.value);
-                    exerciseId = canonical.value;
-                    if (catalogEntry?.name) displayName = catalogEntry.name;
-                }
+
+        let values = (typeof input === 'string') ? { name: input, machine_key: 'general' } : { ...input };
+        if (values.canonical_exercise_id === '__new_exercise__') {
+            await logic.openCreateCatalogForm('exercise', { ...values, weekId: wId, sessionId: sId });
+            return { reopened: true };
+        }
+        if (values.machine_key === '__new_machine__') {
+            await logic.openCreateCatalogForm('machine', { ...values, weekId: wId, sessionId: sId });
+            return { reopened: true };
+        }
+
+        let exerciseEntry = selectedExerciseEntry(values, db);
+        if (!exerciseEntry && values.name) {
+            const cleanName = validate.string(values.name, 100, 'name', '');
+            const normalized = normalizeCatalogKey(cleanName);
+            exerciseEntry = listExerciseCatalog(db.catalogs)
+                .find((entry) => normalizeCatalogKey(entry.name) === normalized) || null;
+            if (!exerciseEntry) {
+                exerciseEntry = createCustomExercise(cleanName, '', '', db.catalogs).entry;
             }
-        } catch (_e) { /* IA opcional: seguimos con id ad-hoc */ }
+            values = { ...values, canonical_exercise_id: exerciseEntry.id, machine_key: values.machine_key || 'general' };
+        }
+        if (!exerciseEntry) throw new Error('Elige un ejercicio del catálogo');
+
+        const machineEntry = selectedMachineEntry(values, db);
+        if (!machineEntry) throw new Error('Elige una máquina o "Sin máquina"');
+
+        const metadata = exerciseMetadata(exerciseEntry, machineEntry, db);
+        const duplicate = (s.exercises || []).find((exercise) => (
+            buildVariantKeyForExercise(exercise, db.catalogs) === metadata.exercise_id
+        ));
+        if (duplicate) throw new Error('Ese ejercicio y máquina ya están en la sesión');
+
         const newEx = {
-            exercise_id: exerciseId,
-            name: displayName,
-            machine_name: "Ad-hoc",
-            equipment_csv_name: "",
+            ...metadata,
             recommendations: "",
-            baseline: { planned_sets: 3, planned_reps: 10, planned_load: 10 },
+            baseline: {
+                planned_sets: plannedNumber(values.planned_sets, 3, 1, 50),
+                planned_reps: plannedNumber(values.planned_reps, 10, 1, 200),
+                planned_load: plannedNumber(values.planned_load, 10, 0, 2000)
+            },
             override: null,
             execution: { sets: [] },
             completion: { status: 'pending', completed_at: null },
             notes: "",
             modified_at: utils.isoNow()
         };
+        if (!Array.isArray(s.exercises)) s.exercises = [];
         s.exercises.push(newEx);
         s.modified_at = utils.isoNow();
-        const { getDb, setDb } = await getLogicDeps();
-        const db = getDb();
         utils.save(db, backup.auto);
         setDb(db);
         const { ui } = await import('./ui.js');
         ui.render();
         ui.toast("✓ Ejercicio añadido");
+        return { added: true };
     },
     editSession: async (wId, sId, values) => {
         const s = await logic.getSession(wId, sId);
@@ -396,18 +604,56 @@ export const logic = {
         const { ui } = await import('./ui.js');
         ui.render();
     },
-    editExercise: async (wId, sId, exId, values) => {
+    editExercise: async (wId, sId, exId, values = {}) => {
         const ex = await logic.getExercise(wId, sId, exId);
         if (!ex) throw new Error('Ejercicio no encontrado');
-        ex.name = validate.string(values.name, 100, 'name', ex.name);
-        ex.recommendations = validate.string(values.recommendations, 500, 'recommendations', '');
-        ex.modified_at = utils.isoNow();
+        const s = await logic.getSession(wId, sId);
+        if (!s) throw new Error('Sesión no encontrada');
         const { getDb, setDb } = await getLogicDeps();
         const db = getDb();
+        if (!db.catalogs) db.catalogs = { exercises: {}, machines: {} };
+
+        // Compatibilidad con llamadas antiguas que sólo editaban nombre.
+        if (!values.canonical_exercise_id && values.name !== undefined && !values.machine_key) {
+            ex.name = validate.string(values.name, 100, 'name', ex.name);
+            ex.recommendations = validate.string(values.recommendations, 500, 'recommendations', '');
+            ex.modified_at = utils.isoNow();
+            utils.save(db, backup.auto);
+            setDb(db);
+            const { ui } = await import('./ui.js');
+            ui.render();
+            return;
+        }
+
+        const currentCanonical = ex.canonical_exercise_id || normalizeExerciseId(ex.exercise_id);
+        const requestedCanonical = values.canonical_exercise_id || currentCanonical;
+        let exerciseEntry = selectedExerciseEntry({ canonical_exercise_id: requestedCanonical }, db);
+        if (!exerciseEntry && requestedCanonical === currentCanonical) {
+            exerciseEntry = { id: currentCanonical, name: ex.name, group: '', pattern: '', custom: false };
+        }
+        if (!exerciseEntry) throw new Error('Elige un ejercicio del catálogo');
+
+        const currentMachine = resolveMachine(ex, db.catalogs);
+        const requestedMachine = values.machine_key || currentMachine.key;
+        let machineEntry = selectedMachineEntry({ machine_key: requestedMachine }, db);
+        if (!machineEntry && requestedMachine === currentMachine.key) machineEntry = currentMachine;
+        if (!machineEntry) throw new Error('Elige una máquina o "Sin máquina"');
+
+        const metadata = exerciseMetadata(exerciseEntry, machineEntry, db);
+        const collision = (s.exercises || []).find((other) => (
+            other !== ex && buildVariantKeyForExercise(other, db.catalogs) === metadata.exercise_id
+        ));
+        if (collision) throw new Error('Ya existe esa variante en la sesión; no se han cambiado las series');
+
+        Object.assign(ex, metadata);
+        ex.recommendations = validate.string(values.recommendations, 500, 'recommendations', ex.recommendations || '');
+        ex.modified_at = utils.isoNow();
+        s.modified_at = utils.isoNow();
         utils.save(db, backup.auto);
         setDb(db);
         const { ui } = await import('./ui.js');
         ui.render();
+        ui.toast('✓ Ejercicio actualizado');
     },
     deleteExercise: async (wId, sId, exId) => {
         const s = await logic.getSession(wId, sId);

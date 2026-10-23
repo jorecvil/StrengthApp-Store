@@ -1084,6 +1084,16 @@ export function resolveMachineKey(ref, catalogs = null) {
 }
 
 /**
+ * ¿La entrada sigue sin máquina asignada (legacy "Ad-hoc")?
+ * @param {object|string} ref
+ * @param {object} catalogs
+ * @returns {boolean}
+ */
+export function isUnassignedMachine(ref, catalogs = null) {
+  return resolveMachine(ref, catalogs).key === 'sin_asignar';
+}
+
+/**
  * Construye la clave de variante a partir de un ejercicio completo.
  * Prioriza `canonical_exercise_id`; si falta, usa `exercise_id` (datos viejos).
  * @param {object} exercise
@@ -1129,6 +1139,192 @@ export function buildVariantKey(exerciseId, machineRef, catalogs = null) {
  */
 export function buildExerciseKey(exerciseId, machineId) {
   return buildVariantKey(exerciseId, machineId);
+}
+
+const catalogTimestamp = () => new Date().toISOString();
+
+const customCollections = (catalogs) => {
+  if (!catalogs || typeof catalogs !== 'object') throw new Error('Catálogos no disponibles');
+  if (!catalogs.exercises || typeof catalogs.exercises !== 'object' || Array.isArray(catalogs.exercises)) {
+    catalogs.exercises = {};
+  }
+  if (!catalogs.machines || typeof catalogs.machines !== 'object' || Array.isArray(catalogs.machines)) {
+    catalogs.machines = {};
+  }
+  return catalogs;
+};
+
+const baseExerciseEntry = (id, entry) => ({
+  id,
+  name: entry.name,
+  group: entry.group || '',
+  pattern: entry.pattern || '',
+  custom: false
+});
+
+const baseMachineEntry = (id, entry) => ({
+  id,
+  name: entry.name,
+  equipment_csv: entry.equipment_csv || entry.name,
+  custom: false
+});
+
+const customEntry = (id, entry) => ({
+  ...entry,
+  id,
+  custom: entry.custom !== false
+});
+
+/**
+ * Lista los ejercicios seleccionables (base + personalizados), sin duplicar IDs.
+ * @param {object} catalogs
+ * @returns {Array<{id:string,name:string,group:string,pattern:string,custom:boolean}>}
+ */
+export function listExerciseCatalog(catalogs = null) {
+  const list = [];
+  const seen = new Set();
+  Object.entries(EXERCISE_CATALOG).forEach(([id, entry]) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    list.push(baseExerciseEntry(id, entry));
+  });
+  const custom = catalogs?.exercises;
+  if (custom && typeof custom === 'object' && !Array.isArray(custom)) {
+    Object.entries(custom).forEach(([key, entry]) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+      const id = String(entry.id || key || '').trim();
+      if (!id || seen.has(id) || Object.prototype.hasOwnProperty.call(EXERCISE_CATALOG, id)) return;
+      seen.add(id);
+      list.push(customEntry(id, entry));
+    });
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+/**
+ * Lista las máquinas seleccionables (base + personalizadas), sin duplicar IDs.
+ * @param {object} catalogs
+ * @returns {Array<{id:string,name:string,equipment_csv:string,custom:boolean}>}
+ */
+export function listMachineCatalog(catalogs = null) {
+  const list = [];
+  const seen = new Set();
+  Object.entries(MACHINE_CATALOG).forEach(([id, entry]) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    list.push(baseMachineEntry(id, entry));
+  });
+  const custom = catalogs?.machines;
+  if (custom && typeof custom === 'object' && !Array.isArray(custom)) {
+    Object.entries(custom).forEach(([key, entry]) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+      const id = String(entry.id || key || '').trim();
+      if (!id || seen.has(id) || Object.prototype.hasOwnProperty.call(MACHINE_CATALOG, id)) return;
+      seen.add(id);
+      list.push(customEntry(id, entry));
+    });
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+export function findExerciseEntry(id, catalogs = null) {
+  const key = String(id || '').trim();
+  if (!key) return null;
+  if (EXERCISE_CATALOG[key]) return baseExerciseEntry(key, EXERCISE_CATALOG[key]);
+  const entry = catalogs?.exercises?.[key];
+  return entry && typeof entry === 'object' ? customEntry(key, entry) : null;
+}
+
+export function findMachineEntry(id, catalogs = null) {
+  const key = String(id || '').trim();
+  if (!key) return null;
+  if (MACHINE_CATALOG[key]) return baseMachineEntry(key, MACHINE_CATALOG[key]);
+  const entry = catalogs?.machines?.[key];
+  return entry && typeof entry === 'object' ? customEntry(key, entry) : null;
+}
+
+const findDuplicateEntry = (catalog, name) => {
+  const normalized = normalizeCatalogKey(name);
+  if (!normalized) return null;
+  return catalog.find((entry) => normalizeCatalogKey(entry.name) === normalized) || null;
+};
+
+const uniqueCustomId = (prefix, slug, baseCatalog, customCatalog) => {
+  let id = `${prefix}${slug}`;
+  let suffix = 2;
+  while (Object.prototype.hasOwnProperty.call(baseCatalog, id)
+    || Object.prototype.hasOwnProperty.call(customCatalog, id)) {
+    id = `${prefix}${slug}_${suffix}`;
+    suffix += 1;
+  }
+  return id;
+};
+
+/**
+ * Crea (o reutiliza por nombre normalizado) un ejercicio personalizado.
+ * @param {string} name
+ * @param {string} group
+ * @param {string} pattern
+ * @param {object} catalogs - `db.catalogs` mutable
+ * @returns {{entry:object,created:boolean}}
+ */
+export function createCustomExercise(name, group = '', pattern = '', catalogs = null) {
+  const cleanName = String(name || '').trim();
+  const slug = normalizeCatalogKey(cleanName);
+  if (!cleanName || !slug) throw new Error('Nombre del ejercicio obligatorio');
+  const store = customCollections(catalogs);
+  const baseDuplicate = findDuplicateEntry(listExerciseCatalog(catalogs).filter(entry => !entry.custom), cleanName);
+  if (baseDuplicate) return { entry: baseDuplicate, created: false };
+
+  const customDuplicate = findDuplicateEntry(listExerciseCatalog(catalogs).filter(entry => entry.custom), cleanName);
+  if (customDuplicate) return { entry: customDuplicate, created: false };
+
+  const id = uniqueCustomId('custom_', slug, EXERCISE_CATALOG, store.exercises);
+  const now = catalogTimestamp();
+  const entry = {
+    id,
+    name: cleanName.slice(0, 100),
+    group: String(group || '').trim().slice(0, 50),
+    pattern: String(pattern || '').trim().slice(0, 50),
+    custom: true,
+    created_at: now,
+    modified_at: now
+  };
+  store.exercises[id] = entry;
+  return { entry, created: true };
+}
+
+/**
+ * Crea (o reutiliza por nombre normalizado) una máquina personalizada.
+ * @param {string} name
+ * @param {object} catalogs - `db.catalogs` mutable
+ * @returns {{entry:object,created:boolean}}
+ */
+export function createCustomMachine(name, catalogs = null) {
+  const cleanName = String(name || '').trim();
+  const slug = normalizeCatalogKey(cleanName);
+  if (!cleanName || !slug) throw new Error('Nombre de la máquina obligatorio');
+  if (GENERAL_MACHINE_KEYS.has(slug)) throw new Error('Usa la opción "Sin máquina"');
+  if (UNASSIGNED_MACHINE_KEYS.has(slug)) throw new Error('Nombre de máquina no válido');
+  const store = customCollections(catalogs);
+  const baseDuplicate = findDuplicateEntry(listMachineCatalog(catalogs).filter(entry => !entry.custom), cleanName);
+  if (baseDuplicate) return { entry: baseDuplicate, created: false };
+
+  const customDuplicate = findDuplicateEntry(listMachineCatalog(catalogs).filter(entry => entry.custom), cleanName);
+  if (customDuplicate) return { entry: customDuplicate, created: false };
+
+  const id = uniqueCustomId('custom_', slug, MACHINE_CATALOG, store.machines);
+  const now = catalogTimestamp();
+  const entry = {
+    id,
+    name: cleanName.slice(0, 100),
+    equipment_csv: cleanName.slice(0, 100),
+    custom: true,
+    created_at: now,
+    modified_at: now
+  };
+  store.machines[id] = entry;
+  return { entry, created: true };
 }
 
 /**

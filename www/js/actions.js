@@ -12,7 +12,13 @@ import { backup } from './backup.js';
 import { analytics } from './analytics.js';
 import { mergeEngine } from './merge.js';
 import { logic } from './logic.js';
-import { MACHINE_CATALOG } from './exerciseCatalog.js';
+import {
+    MACHINE_CATALOG,
+    listExerciseCatalog,
+    listMachineCatalog,
+    normalizeExerciseId,
+    resolveMachine
+} from './exerciseCatalog.js';
 import { getState, setState } from './data.js';
 import { restTimer } from './restTimer.js';
 
@@ -181,8 +187,13 @@ export const actions = {
     cancelRestTimer: async () => restTimer.stop(),
     submitForm: async (formId, values) => {
         try {
+            let result = null;
             if (formId === 'add_exercise') {
-                await logic.addNewExerciseToSession(values.weekId, values.sessionId, values.name);
+                result = await logic.addNewExerciseToSession(values.weekId, values.sessionId, values);
+            } else if (formId === 'create_catalog_exercise') {
+                result = await logic.createCatalogExercise(values);
+            } else if (formId === 'create_catalog_machine') {
+                result = await logic.createCatalogMachine(values);
             } else if (formId === 'edit_session') {
                 await logic.editSession(values.weekId, values.sessionId, values);
             } else if (formId === 'edit_exercise') {
@@ -193,6 +204,7 @@ export const actions = {
                 await actions.generateRoutineFromAI(values);
                 return;
             }
+            if (result?.reopened) return;
             const { ui } = await import('./ui.js');
             ui.toast('✓ Guardado');
         } catch (error) {
@@ -235,16 +247,60 @@ export const actions = {
         const state = getState();
         const ex = await logic.getExercise(state.activeWeekId, state.activeSessionId, state.activeExerciseId);
         if (!ex) return;
+        const { getDb } = await import('./data.js');
+        const db = getDb();
+        const currentCanonical = ex.canonical_exercise_id || normalizeExerciseId(ex.exercise_id);
+        const exerciseEntries = listExerciseCatalog(db.catalogs);
+        if (!exerciseEntries.some((entry) => entry.id === currentCanonical)) {
+            exerciseEntries.unshift({ id: currentCanonical, name: ex.name || currentCanonical, group: '', custom: false });
+        }
+        const exerciseOptions = [
+            { value: '', label: '— Elegir ejercicio —' },
+            ...exerciseEntries.map((entry) => ({
+                value: entry.id,
+                label: entry.group ? `${entry.name} · ${entry.group}` : entry.name
+            }))
+        ];
+
+        const currentMachine = resolveMachine(ex, db.catalogs);
+        const machineEntries = listMachineCatalog(db.catalogs);
+        const nameCounts = new Map();
+        machineEntries.forEach((entry) => {
+            const key = String(entry.name || '').toLowerCase();
+            nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
+        });
+        const machineOptions = [
+            { value: '', label: '— Elegir máquina —' },
+            { value: 'general', label: 'Sin máquina' },
+            ...machineEntries.map((entry) => {
+                const key = String(entry.name || '').toLowerCase();
+                const label = nameCounts.get(key) > 1
+                    ? `${entry.name} (${entry.equipment_csv || entry.name})`
+                    : entry.name;
+                return { value: entry.id, label: entry.id === 'machine' ? `${label} (genérica)` : label };
+            })
+        ];
+        const currentMachineSelectable = currentMachine.key !== 'general'
+            && currentMachine.key !== 'sin_asignar'
+            && machineOptions.some((option) => option.value === currentMachine.key);
+        if (currentMachine.key !== 'general' && currentMachine.key !== 'sin_asignar' && !currentMachineSelectable) {
+            machineOptions.push({ value: currentMachine.key, label: `${currentMachine.name || currentMachine.key} (actual)` });
+        }
+        const selectedMachine = currentMachine.key === 'sin_asignar'
+            ? ''
+            : currentMachine.key;
+
         const { ui } = await import('./ui.js');
         await ui.openForm({
             formId: 'edit_exercise',
-            title: 'Editar ejercicio',
+            title: 'Editar ejercicio · cambiar la máquina cambia la variante estadística; las series no se reescriben',
             submitLabel: 'Guardar',
             fields: [
                 { name: 'weekId', type: 'text', value: state.activeWeekId, hidden: true },
                 { name: 'sessionId', type: 'text', value: state.activeSessionId, hidden: true },
                 { name: 'exerciseId', type: 'text', value: state.activeExerciseId, hidden: true },
-                { name: 'name', label: 'Nombre', type: 'text', required: true, maxLength: 100, value: ex.name || '' },
+                { name: 'canonical_exercise_id', label: 'Ejercicio', type: 'select', required: true, value: currentCanonical, options: exerciseOptions },
+                { name: 'machine_key', label: 'Máquina', type: 'select', required: true, value: selectedMachine, options: machineOptions },
                 { name: 'recommendations', label: 'Recomendaciones', type: 'textarea', maxLength: 500, value: ex.recommendations || '' }
             ]
         });
