@@ -787,6 +787,19 @@ input:disabled, textarea:disabled {
     box-shadow: var(--shadow-md);
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+#toast.action { pointer-events: auto; }
+#toast .toast-action {
+    pointer-events: auto;
+    margin-left: 12px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    font-weight: 800;
+    text-decoration: underline;
+    cursor: pointer;
+}
 
 /* --- ACCESIBILIDAD Y REDUCE MOTION --- */
 @media (prefers-reduced-motion: reduce) {

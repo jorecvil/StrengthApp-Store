@@ -153,6 +153,22 @@ export const logic = {
         await wakeLock.release();
         return logic.generateReport(wId, sId);
     },
+    // [T-31] Reabrir una sesión cerrada para corregir una serie o una nota.
+    // Conserva started_at y limpia completed_at para que la adherencia y el
+    // reporte se recalculen con el nuevo modified_at.
+    reopenSession: async (wId, sId) => {
+        const session = await logic.getSession(wId, sId);
+        if (!session || session.session_completion.status !== 'completed') return null;
+        session.session_completion.status = 'in_progress';
+        session.session_completion.completed_at = null;
+        session.session_completion.started_at = session.session_completion.started_at || utils.isoNow();
+        session.modified_at = utils.isoNow();
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        utils.save(db, backup.auto);
+        setDb(db);
+        return session;
+    },
     updateSet: async (wId, sId, exId, setIndex, data) => {
         const ex = await logic.getExercise(wId, sId, exId);
         if (!ex) return;
@@ -229,6 +245,41 @@ export const logic = {
         setDb(db);
         const { ui } = await import('./ui.js');
         ui.render();
+    },
+    // [T-30] Borrado de una serie con posibilidad de deshacer. Devuelve la
+    // serie eliminada para que la acción pueda restaurarla en su posición.
+    deleteSet: async (wId, sId, exId, setIndex) => {
+        const session = await logic.getSession(wId, sId);
+        if (session?.session_completion?.status === 'completed') return null;
+        const ex = await logic.getExercise(wId, sId, exId);
+        const index = Number(setIndex);
+        if (!ex || !Number.isInteger(index) || index < 0 || index >= ex.execution.sets.length) return null;
+        const [removed] = ex.execution.sets.splice(index, 1);
+        ex.execution.sets.forEach((set, i) => { set.set_index = i; });
+        ex.modified_at = utils.isoNow();
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        utils.save(db, backup.auto);
+        setDb(db);
+        return removed;
+    },
+    insertSet: async (wId, sId, exId, setIndex, setData) => {
+        const session = await logic.getSession(wId, sId);
+        if (session?.session_completion?.status === 'completed') return false;
+        const ex = await logic.getExercise(wId, sId, exId);
+        if (!ex || !setData) return false;
+        const requested = Number(setIndex);
+        const index = Number.isInteger(requested)
+            ? Math.max(0, Math.min(requested, ex.execution.sets.length))
+            : ex.execution.sets.length;
+        ex.execution.sets.splice(index, 0, { ...setData, set_index: index });
+        ex.execution.sets.forEach((set, i) => { set.set_index = i; });
+        ex.modified_at = utils.isoNow();
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        utils.save(db, backup.auto);
+        setDb(db);
+        return true;
     },
     applyFlatOverride: async (wId, sId, exId, sets, reps, load) => {
         try {

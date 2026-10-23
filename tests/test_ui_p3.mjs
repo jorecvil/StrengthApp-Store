@@ -114,4 +114,24 @@ await test('la cabecera de semana etiqueta los botones solo-icono', async () => 
     assert.match(html, /data-action="deleteWeek"[^>]*aria-label="Borrar semana"|aria-label="Borrar semana"[^>]*data-action="deleteWeek"/);
 });
 
+await test('las series tienen borrar y la sesión cerrada ofrece reabrir', async () => {
+    const clone = () => JSON.parse(JSON.stringify(db));
+    const openDb = clone();
+    setDb(openDb);
+    setState({ ...getState(), view: 'exercise', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: 'e1' });
+    await ui.renderExercise();
+    assert.match(app.innerHTML, /aria-label="Eliminar serie 1"[^>]*data-action="deleteSet"|data-action="deleteSet"[^>]*aria-label="Eliminar serie 1"/);
+
+    const closedDb = clone();
+    closedDb.weeks.w1.sessions[0].session_completion = { status: 'completed', started_at: null, completed_at: '2026-10-22T10:00:00Z' };
+    setDb(closedDb);
+    setState({ ...getState(), view: 'session', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: null });
+    await ui.renderSession();
+    assert.match(app.innerHTML, /data-action="reopenSession"/);
+
+    setState({ ...getState(), view: 'exercise', activeExerciseId: 'e1' });
+    await ui.renderExercise();
+    assert.doesNotMatch(app.innerHTML, /data-action="deleteSet"/, 'una sesión completada no debe ofrecer borrar series');
+});
+
 console.log('UI P3: OK');

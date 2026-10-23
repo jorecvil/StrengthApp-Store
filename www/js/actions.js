@@ -17,6 +17,9 @@ import { getState, setState } from './data.js';
 import { restTimer } from './restTimer.js';
 
 let pendingImportWeek = null;
+// [T-30] Última serie borrada en esta sesión de la app. Vive en memoria: el
+// botón "Deshacer" del toast solo tiene sentido mientras seguimos en la vista.
+let lastDeletedSet = null;
 
 // Helper para los flujos de pegado: si la Web Clipboard API falla o el
 // portapapeles está vacío, llevamos al usuario al textarea para que use
@@ -176,6 +179,46 @@ export const actions = {
             await ui.render();
         }
         ui.toast(`✓ Set ${idx + 1}: ${last.reps} × ${last.load} kg`);
+    },
+    deleteSet: async (wId, sId, exId, setIdx) => {
+        const removed = await logic.deleteSet(wId, sId, exId, setIdx);
+        const { ui } = await import('./ui.js');
+        if (!removed) {
+            ui.toast('⚠️ No se pudo eliminar la serie');
+            return;
+        }
+        lastDeletedSet = { wId, sId, exId, setIdx, set: removed };
+        ui.toastAction('🗑 Serie eliminada', 'Deshacer', () => actions.undoDeleteSet());
+        await ui.render();
+    },
+    undoDeleteSet: async () => {
+        const snapshot = lastDeletedSet;
+        if (!snapshot) return;
+        lastDeletedSet = null;
+        const ok = await logic.insertSet(snapshot.wId, snapshot.sId, snapshot.exId, snapshot.setIdx, snapshot.set);
+        const { ui } = await import('./ui.js');
+        if (!ok) {
+            ui.toast('⚠️ No se pudo restaurar la serie');
+            return;
+        }
+        ui.toast('✓ Serie restaurada');
+        await ui.render();
+    },
+    reopenSession: async () => {
+        const state = getState();
+        const session = await logic.getSession(state.activeWeekId, state.activeSessionId);
+        if (!session || session.session_completion.status !== 'completed') return;
+        const { ui } = await import('./ui.js');
+        const ok = await ui.confirm({
+            title: 'Reabrir sesión',
+            message: 'La sesión volverá a estar en curso para corregir series o notas. ¿Continuar?',
+            confirmText: 'Reabrir'
+        });
+        if (!ok) return;
+        const reopened = await logic.reopenSession(state.activeWeekId, state.activeSessionId);
+        if (!reopened) return;
+        ui.toast('✓ Sesión reabierta');
+        await ui.render();
     },
     restoreBackup: async (timestamp) => {
         const { ui } = await import('./ui.js');

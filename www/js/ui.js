@@ -79,12 +79,40 @@ export const ui = {
         // FIX [H3]: Cada llamada cancela el temporizador anterior para que
         // un segundo toast no quede visible menos de 3 s por culpa del primero.
         if (ui._toastTimer) clearTimeout(ui._toastTimer);
+        t.classList.remove('action');
         t.innerText = msg;
         t.classList.add('show');
         ui._toastTimer = setTimeout(() => {
             ui._toastTimer = null;
             t.classList.remove('show');
         }, 3000);
+    },
+    // [T-30] Toast con una acción efímera (por ejemplo, "Deshacer"). No se
+    // persiste: si el usuario navega o recarga, la acción deja de estar disponible.
+    toastAction: (msg, label, callback, timeout = 6000) => {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        if (ui._toastTimer) clearTimeout(ui._toastTimer);
+        const close = () => {
+            if (ui._toastTimer) clearTimeout(ui._toastTimer);
+            ui._toastTimer = null;
+            t.classList.remove('show', 'action');
+        };
+        t.innerHTML = `<span>${utils.esc(msg)}</span><button type="button" class="toast-action" data-toast-action>${utils.esc(label)}</button>`;
+        t.classList.add('show', 'action');
+        const button = t.querySelector('[data-toast-action]');
+        if (button) {
+            button.addEventListener('click', async () => {
+                close();
+                try {
+                    await callback();
+                } catch (error) {
+                    console.error('Error en acción del toast:', error);
+                    ui.toast('⚠️ No se pudo completar la acción');
+                }
+            }, { once: true });
+        }
+        ui._toastTimer = setTimeout(close, timeout);
     },
     getThemeIcon: () => document.body.className === 'dark' ? '☀️' : '🌙',
     buildRenderKey: (state, db) => [
@@ -668,7 +696,8 @@ export const ui = {
                 ` : '')}
                 <div class="mt-m pt-m" style="border-top:1px solid var(--border)">
                     ${locked 
-                        ? `<button type="button" class="secondary w-full" data-action="viewReport">Ver Reporte JSON</button>`
+                        ? `<button type="button" class="secondary w-full" data-action="viewReport">Ver Reporte JSON</button>
+                           <button type="button" class="ghost w-full mt-s" data-action="reopenSession">↩ Reabrir sesión</button>`
                         : `<button type="button" class="primary w-full" data-action="finishSession">Finalizar Sesión</button>`
                     }
                     <button type="button" class="ghost w-full mt-s" data-action="aiInsight" title="Resumen generado con IA local (30 días)">✨ Insight de la semana</button>
@@ -764,6 +793,8 @@ export const ui = {
                                     data-change-action="updateSetLoad" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
                             </div>
                             <div class="flex justify-center gap-s">
+                                ${!locked ? `<button class="icon-btn ghost" title="Eliminar serie" aria-label="Eliminar serie ${i + 1}"
+                                    data-action="deleteSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">🗑</button>` : ''}
                                 ${!locked ? `<button class="icon-btn ghost" title="Duplicar serie" aria-label="Duplicar serie ${i + 1}"
                                     data-action="duplicateSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">⧉</button>` : ''}
                                 <button class="icon-btn check-btn ${isDone ? 'done' : ''}" aria-label="${isDone ? 'Editar serie completada' : 'Completar serie'} ${i + 1}" aria-pressed="${isDone}"
@@ -1582,6 +1613,8 @@ export const ui = {
                 case 'editSession': actions.editSession(); break;
                 case 'editExercise': actions.editExercise(); break;
                 case 'deleteExercise': actions.deleteExercise(); break;
+                case 'deleteSet': actions.deleteSet(get('weekId'), get('sessionId'), get('exerciseId'), parseInt(get('setIdx'), 10)); break;
+                case 'reopenSession': actions.reopenSession(); break;
                 case 'duplicateSet': logic.duplicateSet(get('weekId'), get('sessionId'), get('exerciseId'), parseInt(get('setIdx'), 10)); break;
                 case 'useLastValidSet': actions.useLastValidSet(); break;
                 case 'restTimerStart': actions.startRestTimer(parseInt(get('seconds'), 10)); break;
