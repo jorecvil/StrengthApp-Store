@@ -16,8 +16,10 @@ Están en `~/Descargas/StrengthTracker-1.1.0/`:
 | Archivo | Uso |
 |---|---|
 | `StrengthTracker-1.1.0-release.aab` | **Subir a Google Play.** Firmado con la upload key. |
-| `StrengthTracker-1.1.0-install.apk` | Instalar en el móvil. Firma debug, mismo `applicationId` que la app. |
-| `StrengthTracker-1.1.0-qa.apk` | Instalar en paralelo como `com.strength.app.qa`. Útil si no quieres tocar la instalación existente. |
+| `StrengthTracker-1.1.0-install-testkey.apk` | Instalar sobre la app existente si estaba firmada con la **test key** (`revision-test.apk`). Mismo `applicationId`. |
+| `StrengthTracker-1.1.0-install.apk` | Instalar sobre la app existente si estaba firmada con la **debug key** (`revision.apk`, `fase4.apk`). Mismo `applicationId`. |
+| `StrengthTracker-1.1.0-qa-testkey.apk` | Actualizar una QA antigua firmada con la **test key** (`revision-qa.apk`). Paquete `com.strength.app.qa`. |
+| `StrengthTracker-1.1.0-qa.apk` | Instalación paralela nueva con firma debug. Paquete `com.strength.app.qa`. |
 | `play-store/icon-512x512.png` | Icono de la ficha (512 × 512). |
 | `play-store/feature-graphic-1024x500.png` | Gráfico destacado (1024 × 500). |
 | `play-store/shot-*.png` | 7 capturas 1080 × 2340. Son capturas demo: sustitúyelas por capturas reales si puedes. |
@@ -41,17 +43,35 @@ Están en `~/Descargas/StrengthTracker-1.1.0/`:
 
 ## 1. Instalar la app en el móvil
 
-1. Copia `StrengthTracker-1.1.0-install.apk` al móvil (cable, Drive, Telegram, etc.).
+Android solo permite actualizar una app si el APK nuevo tiene **el mismo `applicationId` y la misma clave de firma** que la versión instalada. En Descargas hay dos APKs de instalación con el mismo contenido pero firmadas con claves distintas:
+
+| Si tenías instalado… | Usa este APK |
+|---|---|
+| `revision-test.apk` | `StrengthTracker-1.1.0-install-testkey.apk` |
+| `revision.apk` o `fase4.apk` | `StrengthTracker-1.1.0-install.apk` |
+| `revision-qa.apk` | `StrengthTracker-1.1.0-qa-testkey.apk` |
+| Nada, o no sabes cuál | Prueba primero `install-testkey.apk`; si falla, `install.apk` |
+
+Pasos:
+
+1. Copia el APK elegido al móvil (cable, Drive, Telegram, etc.).
 2. Abre el archivo desde el gestor de archivos.
 3. Si Android pregunta, permite “Instalar apps desconocidas” para esa aplicación.
 4. Acepta la instalación.
 
+Si sigue fallando:
+
+- **No desinstales todavía.** Abre la app antigua y exporta un backup JSON a Descargas/Drive.
+- Desinstala la app antigua.
+- Instala `install-testkey.apk` o `install.apk`.
+- Importa el backup JSON desde la app nueva.
+- También puedes usar `qa-testkey.apk` o `qa.apk`: se instalan como `com.strength.app.qa`, en paralelo, sin tocar la app existente.
+
 Notas:
 
-- `install.apk` tiene el mismo `applicationId` (`com.strength.app`) y la misma firma debug que el `revision.apk` anterior. Si ya tenías esa versión, debería actualizarse conservando datos.
-- Si tienes instalada una versión firmada con otra clave, Android mostrará “Aplicación no instalada” o “firma incompatible”. En ese caso desinstala la anterior (perderás sus datos locales) o usa `qa.apk`, que se instala aparte.
-- El APK de instalación **no sirve para Play**. Play usa el AAB firmado con la upload key.
-- Cuando instales la versión de Play más adelante, tendrás que desinstalar esta versión de prueba si la firma no coincide. Exporta antes un backup JSON desde la app.
+- Los APKs de instalación **no sirven para Play**. Play usa el AAB firmado con la upload key.
+- Cuando instales la versión de Play más adelante, tendrás que desinstalar esta versión de prueba si la firma no coincide. Exporta antes un backup JSON.
+- El AAB de Play está firmado con la upload key nueva; no cambies de APK por miedo a la firma de Play. Son cosas distintas: el APK es para probar, el AAB es para publicar.
 
 ---
 

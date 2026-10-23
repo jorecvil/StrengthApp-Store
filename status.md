@@ -149,8 +149,10 @@ Se probaron sin éxito suficientes optimizaciones seguras de build (`legalCommen
 - Ambos derivan de `package.json`; ver [`docs/RELEASE.md`](docs/RELEASE.md).
 - Permisos: solo `INTERNET` (sin transmisión de datos de usuario).
 - **AAB de publicación:** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-release.aab` (2,59 MB, firmado con upload key).
-- **APK de instalación:** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-install.apk` (firma debug, mismo appId).
-- **APK QA:** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-qa.apk` (appId `.qa`).
+- **APK de instalación (test key):** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-install-testkey.apk` (actualiza `revision-test.apk`).
+- **APK de instalación (debug key):** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-install.apk` (actualiza `revision.apk`/`fase4.apk`).
+- **APK QA (test key):** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-qa-testkey.apk` (actualiza `revision-qa.apk`).
+- **APK QA (debug key):** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-qa.apk` (instalación paralela nueva).
 - **Assets de ficha:** `~/Descargas/StrengthTracker-1.1.0/play-store/`.
 - **Firma:** `~/.config/strengthapp/strengthapp-upload.jks` + `upload-key.properties`; copia de seguridad obligatoria.
 
