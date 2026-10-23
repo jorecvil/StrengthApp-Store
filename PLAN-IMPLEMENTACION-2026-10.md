@@ -23,8 +23,9 @@
 | `T-08` CHANGELOG + cierre documental | ✅ Hecha | `CHANGELOG.md`, status/auditoría/plan |
 | `T-10`…`T-13` bugs P2 de H2 | ✅ Hechas | `test_week_numbering`, `test_session_lock`, `test_search_state`, `test_file_input` |
 | `T-14`…`T-24` bugs P3 de H2 | ✅ Código y tests | 11/12 P3 (P3-5 pasa a H3/T-51) + 5 suites nuevas; T-16/T-21/T-22 pendientes de QA manual |
+| `T-30`…`T-31` UX core inicial | ✅ Código y tests | `test_set_delete.mjs`, `test_session_reopen.mjs` y botones en UI |
 
-**Verificación actual:** `npm run verify` exit 0 con **28 suites**; `npm run perf` render 0,46 ms / save 1,64 ms; árbol limpio. Para cerrar H1 solo falta `T-02`; para cerrar H2 faltan T-30…T-41 y la QA manual.
+**Verificación actual:** `npm run verify` exit 0 con **30 suites**; `npm run perf` render 0,34 ms / save 1,18 ms; árbol limpio. Para cerrar H1 solo falta `T-02`; para cerrar H2 faltan T-32…T-41 y la QA manual.
 
 ---
 
@@ -35,7 +36,7 @@ Se proponen **tres hitos** para no mezclar el desbloqueo del release con refacto
 | Hito | Versión | Objetivo | Alcance | Esfuerzo | Criterio de salida |
 |---|---|---|---:|---:|---|
 | **H1 — Desbloqueo** | `v1.1.0` | Poder publicar con seguridad | P0-1, P0-2, P1-1…P1-3, P2-2, commit del trabajo, CHANGELOG | **2–3 días** | AAB firmado con clave real + `verify` verde + árbol limpio |
-| **H2 — Estabilización** | `v1.1.1` | Quitar rozamientos y bugs P2/P3 | P2-1, P2-3…P2-5, P3-1…P3-12 (P3-5 → T-51), UX-1…UX-6, UX-16…UX-21 | **8–10 días** | 28 suites verdes + QA manual en dispositivo |
+| **H2 — Estabilización** | `v1.1.1` | Quitar rozamientos y bugs P2/P3 | P2-1, P2-3…P2-5, P3-1…P3-12 (P3-5 → T-51), UX-1…UX-6, UX-16…UX-21 | **8–10 días** | 30 suites verdes + QA manual en dispositivo |
 | **H3 — Madurez** | `v1.2.0` | Producto y deuda técnica | UX-7…UX-15, UX-22…UX-28, P4-1…P4-6, refactor `ui.js` | **15–20 días** | E2E Android + cobertura de vistas + bundle estable |
 
 **Decisión D-01:** el refactor de `ui.js`/`actions.js` **no** entra en H1 ni H2. Se planifica en H3 para no arriesgar el release.
@@ -246,8 +247,8 @@ git status         # limpio
 
 | Tarea | Mejora | Enfoque técnico | Est. |
 |---|---|---|---:|
-| `T-30` | UX-1 Borrar serie + undo | `logic.deleteSet(wId,sId,exId,idx)` con reindexado; acción `deleteSet` + confirmación ligera; toast "Deshacer" 5 s que restaura el set (guardar copia en memoria). Tests de borrado/undo. | 1,0 |
-| `T-31` | UX-2 Reabrir sesión | `logic.reopenSession` → `status: 'in_progress'`, `completed_at: null`; botón en sesión completada con confirmación; invalidar caché de analítica por `modified_at`. Tests de adherencia. | 0,5 |
+| `T-30` | UX-1 Borrar serie + undo | `logic.deleteSet`/`insertSet` con reindexado; acción `deleteSet`, toast "Deshacer" de 6 s y copia en memoria. Tests de borrado/undo y modo solo lectura. | 1,0 |
+| `T-31` | UX-2 Reabrir sesión | `logic.reopenSession` → `status: 'in_progress'`, `completed_at: null`, conserva `started_at`; botón con confirmación. Tests de lógica y acción. | 0,5 |
 | `T-32` | UX-3 Timer configurable | Preferencias en `db.settings` (`restAutoStart`, `restDefaultSeconds`, `restSound`); barra global; sonido con WebAudio (sin assets); migración de esquema o defaults tolerantes. Tests de settings y timer. | 1,5 |
 | `T-33` | UX-4 Contexto en modal | Mostrar plan objetivo, último set del historial y 1RM en `renderSetModal`; cargar de `analytics` ya cacheado. Test de contenido si hay DOM mock. | 0,75 |
 | `T-34` | UX-5 Siguiente serie | Botón que guarda y reabre el modal en `setIndex+1`; sin duplicar lógica de guardado (extraer `persistSet`). | 0,5 |
@@ -261,7 +262,7 @@ git status         # limpio
 
 ### Gate de salida H2
 
-- `npm run verify` con **28 suites** (actual; el mínimo del gate era 24).
+- `npm run verify` con **30 suites** (actual; el mínimo del gate era 24).
 - `npm run perf` sin regresión.
 - QA manual en Android real (con y sin Gemini Nano) y web.
 - Sin diálogos nativos (test existente) y sin handlers inline.
@@ -322,7 +323,9 @@ git status         # limpio
 | `tests/test_analytics_periods.mjs` | Periodo efectivo y fallback | T-04 |
 | `tests/test_week_numbering.mjs` | Numeración tras borrados | T-10 |
 | `tests/test_rest_timer.mjs` | Ciclo de vida, navegación, wake lock | T-07, T-32 |
-| `tests/test_session_lock.mjs` | Sesión completada y reapertura | T-11, T-31 |
+| `tests/test_session_lock.mjs` | Sesión completada y solo lectura | T-11 |
+| `tests/test_session_reopen.mjs` | Reapertura, confirmación y `completed_at` | T-31 |
+| `tests/test_set_delete.mjs` | Borrado, reindexado y undo de series | T-30 |
 | `tests/test_search_state.mjs` | Reset de página y cursor | T-12 |
 | `tests/test_form_validation.mjs` | Números, min/max, errores inline | T-24 |
 | `tests/test_version.mjs` | `APP_VERSION` = `package.json` | T-15 |
@@ -422,8 +425,9 @@ npm run sync       # assets Android sin www/js ni .map
 | D-10 | Pendiente | ¿Se publica PWA (UX-23) en H3 o se mantiene solo APK + web estática? | Abierta |
 | D-11 | 2026-10-22 | H1 ejecutado en 5 commits de código/tests + 4 de documentación; T-03 se agrupó en 3 commits coherentes (feature, docs, auditoría) en lugar de 8. | Aceptada |
 | D-12 | 2026-10-22 | Los bugs H2 se agruparon en dos commits (`3e65de4` P2 y `72b461a` P3) porque comparten `logic.js`/`ui.js`/`actions.js` y el bundle; se añadieron 9 suites (28 en total). | Aceptada |
+| D-13 | 2026-10-23 | T-30/T-31 se agruparon en `63a3244` porque comparten `ui.js`/`actions.js`/`logic.js`; se añadieron 2 suites (30 en total). | Aceptada |
 
-**Constancia:** documento creado el 2026-10-22. H1 y los bugs H2 P2/P3 ya están implementados, con tests y bundle versionados; la documentación se actualiza en commits separados. T-02 sigue bloqueado por las credenciales del propietario.
+**Constancia:** documento creado el 2026-10-22. H1, los bugs H2 P2/P3 y T-30/T-31 ya están implementados, con tests y bundle versionados; la documentación se actualiza en commits separados. T-02 sigue bloqueado por las credenciales del propietario.
 
 ---
 
@@ -458,8 +462,8 @@ npm run sync       # assets Android sin www/js ni .map
 - [x] `T-22` Tema sin FOUC (QA visual pendiente)
 - [x] `T-23` Preview enriquecido
 - [x] `T-24` Validación numérica de formularios
-- [ ] `T-30` Borrar serie + undo
-- [ ] `T-31` Reabrir sesión
+- [x] `T-30` Borrar serie + undo
+- [x] `T-31` Reabrir sesión
 - [ ] `T-32` Timer configurable
 - [ ] `T-33` Contexto en modal de serie
 - [ ] `T-34` Siguiente serie

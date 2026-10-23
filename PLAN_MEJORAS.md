@@ -156,11 +156,13 @@ Detalle técnico en [`docs/IA-ONDEVICE.md`](docs/IA-ONDEVICE.md).
 
 - [x] **P2** Numeración de semana = `max(week_number) + 1` tras borrados — T-10
 - [x] **P2** Temporizador: parar al salir de la vista/finalizar sesión; barra en Semana/Sesión — T-07 (configurable queda en 5.3)
-- [x] **P2** Bloquear `toggleComplete` en sesión completada — T-11 ("Reabrir sesión" queda en 5.3)
+- [x] **P2** Bloquear `toggleComplete` en sesión completada — T-11
+- [x] **P2** Reabrir una sesión completada con confirmación — T-31
 - [x] **P2** Búsqueda: resetear página y conservar la posición del cursor — T-12
 - [x] **P2** Limpiar `input.value` tras importar para permitir reelegir el mismo archivo — T-13
-- [ ] UX: borrar serie individual + undo; contexto del plan en el modal de serie
-- [x] Tests de los huecos: numeración, sesión bloqueada, búsqueda, archivos, versión, assets, UI P3, formularios y confirms (28 suites en total)
+- [x] UX: borrar serie individual + undo — T-30
+- [ ] UX: contexto del plan en el modal de serie — T-33
+- [x] Tests de los huecos: numeración, sesión bloqueada, reapertura, borrado/undo, búsqueda, archivos, versión, assets, UI P3, formularios y confirms (30 suites en total)
 
 ### 5.3 Medio plazo
 

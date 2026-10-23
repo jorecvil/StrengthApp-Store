@@ -13,7 +13,9 @@ Todas las fechas en formato ISO (`YYYY-MM-DD`).
 - Backups automáticos (últimos 5) con fusión, resolución de conflictos y restauración.
 - Importación JSON con preview enriquecido: ejercicios por día, series/reps/carga y avisos de equipo desconocido o carga 0, además de validación estricta y descarte avisado de semanas inválidas.
 - Temporizador de descanso con presets, pausa, vibración y wake lock; visible ahora también en Semana y Sesión.
-- 28 suites de tests Node ESM y benchmark de rendimiento.
+- Borrado individual de series con toast "Deshacer" de 6 s y reindexado automático.
+- Reapertura de una sesión completada con confirmación, conservando el inicio original.
+- 30 suites de tests Node ESM y benchmark de rendimiento.
 
 ### Corregido
 

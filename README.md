@@ -91,7 +91,7 @@ StrengthApp-Store/
 │   ├── js/                    # 17 módulos ES (app, ui, actions, logic, analytics, ai…)
 │   └── dist/app.js            # Bundle IIFE generado por esbuild
 ├── android/                   # Proyecto Android nativo (Capacitor 8)
-├── tests/                     # 28 suites Node ESM (sin framework)
+├── tests/                     # 30 suites Node ESM (sin framework)
 ├── scripts/                   # build, prune de assets, benchmark, setup de entorno
 ├── docs/                      # Documentación para GitHub Pages (Privacy, Prompt IA, Release, PERF)
 ├── .github/workflows/         # CI/CD (Lint, Tests, Build AAB, GitHub Pages)
@@ -138,7 +138,7 @@ suites** automatizadas actuales. Áreas cubiertas:
 
 - seguridad e integridad (XSS, validación, merge, backups, cuota);
 - analítica, caché de analítica, RIR, temporadas y migración de esquema;
-- numeración de semanas, bloqueo de sesión, búsqueda y archivos de importación;
+- numeración de semanas, bloqueo y reapertura de sesión, borrado/undo de series, búsqueda y archivos de importación;
 - dispatcher de cambios, ausencia de manejadores inline y de diálogos nativos;
 - debounce de guardado, preview de importación, integridad de datos y auditoría;
 - versión/assets, formularios, confirms, IA on-device con mocks, rendimiento y regresiones heredadas.

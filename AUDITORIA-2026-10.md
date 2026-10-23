@@ -1,13 +1,13 @@
 # Auditoría técnica y de usabilidad — Strength Tracker
 
-**Fecha:** 2026-10-22 · **Rama:** `master` · **HEAD inicial:** `95761f5` (`fix: verify pipeline and document debug APK`, 2026-09-19) · **HEAD de código:** `72b461a`
+**Fecha:** 2026-10-22 · **Rama:** `master` · **HEAD inicial:** `95761f5` (`fix: verify pipeline and document debug APK`, 2026-09-19) · **HEAD de código:** `63a3244`
 **Árbol de trabajo:** limpio
 **Alcance:** código de `www/js/`, tests, scripts, build Android, documentación y estado de release.
 **Método:** lectura de código, `npm run verify`, `npm run perf`, `git status/log`, revisión de specs y docs.
 
 > Este documento es interno y no se publica en GitHub Pages (Jekyll solo construye `docs/`).
 > La ejecución está planificada en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
-> **Estado 2026-10-22:** H1 y bugs P2/P3 de H2 ejecutados (T-01, T-03…T-08, T-10…T-24; P3-5 pasa a H3/T-51). Quedan T-02 (firma real), la QA en dispositivo y la UX core T-30…T-41.
+> **Estado 2026-10-23:** H1 y bugs P2/P3 de H2 ejecutados (T-01, T-03…T-08, T-10…T-24; P3-5 pasa a H3/T-51), más UX core T-30/T-31. Quedan T-02 (firma real), la QA en dispositivo y T-32…T-41.
 
 ---
 
@@ -17,7 +17,7 @@ La aplicación está **funcionalmente completa y el quality gate pasa**, pero **
 
 | Área | Estado |
 |---|---|
-| Build + lint + tests | ✅ `npm run verify` → exit 0 (28 suites) |
+| Build + lint + tests | ✅ `npm run verify` → exit 0 (30 suites) |
 | Rendimiento | ✅ dentro de umbrales (ver §2) |
 | Funcionalidad core | ✅ semanas, sesiones, series, RIR, 1RM, analítica, temporadas, backups, IA opcional |
 | Código de release | ✅ P1, P2 y P3 de código cerrados; queda QA manual de T-16/T-21/T-22 |
@@ -51,27 +51,30 @@ La aplicación está **funcionalmente completa y el quality gate pasa**, pero **
 | P2-4 búsqueda/paginación/cursor | T-12 | ✅ `test_search_state.mjs` |
 | P2-5 reelegir mismo archivo | T-13 | ✅ `test_file_input.mjs` |
 | P3-1…P3-4 y P3-6…P3-12 | T-14…T-24 | ✅ Código + tests; T-16/T-21/T-22 pendientes de QA manual. P3-5 (reporte in-app) queda en H3/T-51. |
-| UX core y resto UX | T-30…T-41 / H3 | ⏳ Planificado |
+| UX-1 borrar serie + deshacer | T-30 | ✅ `test_set_delete.mjs` + botón y toast con acción |
+| UX-2 reabrir sesión | T-31 | ✅ `test_session_reopen.mjs` + confirmación |
+| UX-3…UX-6 y UX-16…UX-21 | T-32…T-41 | ⏳ Planificado |
+| Resto UX | H3 | ⏳ Planificado |
 
 ---
 
 ## 2. Estado verificado (2026-10-22)
 
 ```text
-npm run verify   → exit 0   (build:check + eslint + 28 suites)
+npm run verify   → exit 0   (build:check + eslint + 30 suites)
 npm run perf     → dentro de umbrales
 ```
 
 | Operación | avg | p95 | max | Umbral |
 |---|---:|---:|---:|---:|
-| `render` | 0,46 ms | 0,81 ms | 8,65 ms | < 500 ms |
-| `save` | 1,64 ms | 2,08 ms | 3,00 ms | < 50 ms |
-| `analytics.observations` | 0,15 ms | 0,0 ms | 15,4 ms | — |
+| `render` | 0,34 ms | 0,51 ms | 5,96 ms | < 500 ms |
+| `save` | 1,18 ms | 1,58 ms | 1,93 ms | < 50 ms |
+| `analytics.observations` | 0,12 ms | 0,0 ms | 11,55 ms | — |
 
 - Benchmark: 30 semanas × 3 sesiones × 6 ejercicios × 4 series (540 ejercicios), 100 iteraciones.
-- Bundle: `www/dist/app.js` = 224 997 B minificados / **56 804 B gzip** (versionado en git).
-- Fuente: **17 módulos ES, 6 792 líneas** en `www/js/`. `ui.js` y `actions.js` concentran la complejidad.
-- Tests: **28 suites, 3 206 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest). H1 añadió `test_analytics_periods.mjs` y `test_rest_timer.mjs`; H2 añadió 9 suites para numeración, bloqueo, búsqueda, archivos, versión, assets, UI P3, formularios y confirms.
+- Bundle: `www/dist/app.js` = 228 597 B minificados / **57 549 B gzip** (versionado en git).
+- Fuente: **17 módulos ES, 6 919 líneas** en `www/js/`. `ui.js` y `actions.js` concentran la complejidad.
+- Tests: **30 suites, 3 449 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest). H1 añadió `test_analytics_periods.mjs` y `test_rest_timer.mjs`; H2 añadió 11 suites, incluidas numeración, bloqueo, búsqueda, archivos, versión, assets, UI P3, formularios, confirms, borrado de series y reapertura de sesión.
 - Build Android **no se re-ejecutó** en esta máquina (WSL2 ARM64 + `aapt2` sin binario linux-aarch64; ver `EXPLICACION.md`). Último APK/AAB verificado: 2 611 670 B / 2,58 MB (26-sep-2026).
 - CI: `.github/workflows/ci.yml` (build, lint, tests, sync Android), `release.yml` (AAB firmado), `pages.yml` (Jekyll).
 
@@ -213,8 +216,8 @@ Ordenadas por impacto percibido en el uso diario (no son bugs).
 
 ### A. Durante el entrenamiento (mayor impacto)
 
-1. **Eliminar una serie individual y deshacer la última acción.** Hoy solo se puede añadir y duplicar; una serie mal creada no se puede quitar sin editar el plan o borrar el ejercicio. Un "deshacer" de 5 s tras borrar/guardar reduce el miedo a tocar.
-2. **Reabrir una sesión completada / desbloquear un ejercicio.** Errata en una nota o una serie olvidada obliga a dejar la sesión mal cerrada. Botón "Reabrir" con confirmación y registro de `modified_at`.
+1. **Eliminar una serie individual y deshacer la última acción.** Hoy solo se puede añadir y duplicar; una serie mal creada no se puede quitar sin editar el plan o borrar el ejercicio. Un "deshacer" de 5 s tras borrar/guardar reduce el miedo a tocar. **Estado:** ✅ T-30 (botón por serie + toast "Deshacer" de 6 s).
+2. **Reabrir una sesión completada / desbloquear un ejercicio.** Errata en una nota o una serie olvidada obliga a dejar la sesión mal cerrada. Botón "Reabrir" con confirmación y registro de `modified_at`. **Estado:** ✅ T-31.
 3. **Temporizador de descanso configurable.** Auto-inicio on/off, duración recordada (60/90/120/180), sonido además de vibración (la vibración no existe en web/escritorio) y persistencia entre pantallas. Ahora siempre arranca a 90 s y es invisible fuera del ejercicio.
 4. **Contexto en el modal de serie:** mostrar el objetivo del plan (`3×8 @ 60 kg`), la serie anterior y el mejor set/1RM del ejercicio. Hoy hay que memorizarlo o cerrar el modal.
 5. **Botón "Siguiente serie"** dentro del modal para encadenar sin volver a la tabla.
@@ -273,10 +276,10 @@ Además, `npm test` encadena con `&&`: el primer fallo detiene el resto y no hay
 
 | Documento | Decía | Ahora |
 |---|---|---|
-| `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 28 suites, shell + 17 módulos + bundle |
-| `docs/RELEASE.md` | "12 suites de tests" | 28 suites |
-| `docs/PERF.md` | "15 suites de tests", referencia de sept. | 28 suites + medición de oct. 2026 |
-| `status.md` | "16 suites", estado de sep. | 28 suites, estado 2026-10-22, H1 + H2 P2/P3 ejecutados |
+| `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 30 suites, shell + 17 módulos + bundle |
+| `docs/RELEASE.md` | "12 suites de tests" | 30 suites |
+| `docs/PERF.md` | "15 suites de tests", referencia de sept. | 30 suites + medición de oct. 2026 |
+| `status.md` | "16 suites", estado de sep. | 30 suites, estado 2026-10-23, H1 + H2 P2/P3 + T-30/T-31 ejecutados |
 | `EXPLICACION.md` | app en 1 archivo, `minSdk 24`, `dist/`, `keystore/` en raíz, backups de 7 días | shell + módulos, `minSdk 28`, rutas reales en `android/`, backups últimos 5 |
 | `SPEC.md` | "pendiente de pruebas manuales", `test_security_merge.js` | implementada/verificada, suite eliminada y portada a `test_regression_extra.mjs` |
 | `PLAN_MEJORAS.md` | fases 0–4, sin backlog | fases 0–4 + Fase 5 abierta con el backlog priorizado |
@@ -325,7 +328,7 @@ Riesgos de documentación que **siguen abiertos**:
 
 ```bash
 cd /home/jorecvil/Proyectos/StrengthApp-Store
-npm run verify          # build + eslint + 28 suites
+npm run verify          # build + eslint + 30 suites
 npm run perf            # benchmark
 git status --short      # debe estar limpio
 git log --oneline -8

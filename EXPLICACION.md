@@ -64,7 +64,7 @@ StrengthApp-Store/
 │   ├── bundle/release/app-release.aab
 │   └── apk/debug/app-debug.apk
 │
-├── tests/                        # 28 suites Node ESM
+├── tests/                        # 30 suites Node ESM
 ├── scripts/                      # build, prune, perf, setup
 ├── play-assets/                  # Todo para Google Play
 │   ├── icon-512x512.png        # Icono de la app

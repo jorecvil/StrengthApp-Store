@@ -60,7 +60,7 @@ keytool -genkeypair -v -keystore keystore/strengthapp-release.jks \
 ## 3. Build local
 
 ```bash
-# 1. Quality gate completo (build + eslint + 28 suites de tests)
+# 1. Quality gate completo (build + eslint + 30 suites de tests)
 npm run verify
 
 # 2. Sincronizar web → Android. Borra del paquete las fuentes www/js/ y
