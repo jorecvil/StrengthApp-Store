@@ -4,7 +4,7 @@
 
 **Strength Tracker** es una aplicación web + móvil (Android) para gestionar entrenamientos de gimnasio. Funciona 100% offline, sin cuentas ni anuncios.
 
-- **Versión web:** `www/index.html` — shell mínimo que carga `www/css/styles.css` y el bundle `www/dist/app.js` (generado con esbuild desde 17 módulos ES en `www/js/`). Corre en cualquier navegador moderno.
+- **Versión web:** `www/index.html` — shell mínimo que carga `www/css/styles.css` y el bundle `www/dist/app.js` (generado con esbuild desde 20 módulos ES en `www/js/`). Corre en cualquier navegador moderno.
 - **Versión Android:** empaquetada con Capacitor como app nativa para Google Play.
 
 ---
@@ -49,7 +49,7 @@ StrengthApp-Store/
 ├── www/                          # Fuente de la app web
 │   ├── index.html                # Shell: CSS + dist/app.js
 │   ├── css/styles.css            # Sistema de diseño
-│   ├── js/                       # 17 módulos ES (app, ui, actions, logic, analytics…)
+│   ├── js/                       # 20 módulos ES (app, ui, actions, logic, analytics, calendar…)
 │   └── dist/app.js               # Bundle generado por esbuild
 │
 ├── android/                      # Proyecto Android (Capacitor + Gradle)
@@ -64,7 +64,7 @@ StrengthApp-Store/
 │   ├── bundle/release/app-release.aab
 │   └── apk/debug/app-debug.apk
 │
-├── tests/                        # 30 suites Node ESM
+├── tests/                        # 40 suites Node ESM
 ├── scripts/                      # build, prune, perf, setup
 ├── play-assets/                  # Todo para Google Play
 │   ├── icon-512x512.png        # Icono de la app

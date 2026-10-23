@@ -1,28 +1,29 @@
 # Auditoría técnica y de usabilidad — Strength Tracker
 
-**Fecha:** 2026-10-22 · **Rama:** `master` · **HEAD inicial:** `95761f5` (`fix: verify pipeline and document debug APK`, 2026-09-19) · **HEAD de código:** `7f9e5cc`
-**Árbol de trabajo:** limpio
+**Fecha:** 2026-10-22 (actualizada 2026-10-23) · **Rama:** `master` · **HEAD inicial:** `95761f5` (`fix: verify pipeline and document debug APK`, 2026-09-19) · **HEAD de código:** `44745f1` (F7) + cierre documental F8
+**Árbol de trabajo:** limpio tras el commit de cierre F8
 **Alcance:** código de `www/js/`, tests, scripts, build Android, documentación y estado de release.
 **Método:** lectura de código, `npm run verify`, `npm run perf`, `git status/log`, revisión de specs y docs.
 
 > Este documento es interno y no se publica en GitHub Pages (Jekyll solo construye `docs/`).
 > La ejecución está planificada en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
-> **Estado 2026-10-23:** H1 y bugs P2/P3 de H2 ejecutados (T-01, T-03…T-08, T-10…T-24; P3-5 pasa a H3/T-51), más UX core T-30/T-31/T-33/T-35/T-38. Quedan T-02 (firma real), la QA en dispositivo y T-32/T-34/T-36/T-37/T-41.
+> **Estado 2026-10-23:** H1, bugs P2/P3 de H2 y UX core T-30/T-31/T-33/T-35/T-38 ejecutados; **F0–F7 del plan completo implementadas** y F8 documentado. Quedan T-02 (firma real), la QA Android, T-32/T-34/T-36/T-37/T-41 y la aceptación de la excepción de bundle.
 
 ---
 
 ## 1. Resumen ejecutivo
 
-La aplicación está **funcionalmente completa y el quality gate pasa**, pero **no está lista para publicar tal cual**. Los bloqueos son de proceso/firma, no de arquitectura:
+La aplicación está **funcionalmente completa y el quality gate de código pasa**, pero **no está lista para publicar tal cual**. Los bloqueos son de proceso/firma, QA en dispositivo y presupuesto de bundle:
 
 | Área | Estado |
 |---|---|
-| Build + lint + tests | ✅ `npm run verify` → exit 0 (30 suites) |
+| Build + lint + tests | ✅ `npm run verify` → exit 0 (**40 suites**) |
 | Rendimiento | ✅ dentro de umbrales (ver §2) |
-| Funcionalidad core | ✅ semanas, sesiones, series, RIR, 1RM, analítica, temporadas, backups, IA opcional |
-| Código de release | ✅ P1, P2 y P3 de código cerrados; queda QA manual de T-16/T-21/T-22 |
+| Funcionalidad core | ✅ semanas, sesiones, series, RIR, 1RM, analítica, temporadas, backups, IA opcional, catálogos v4, día, agenda y calendario |
+| Código de release | ✅ P1, P2 y P3 de código cerrados; F0–F7 implementadas; queda QA manual de T-16/T-21/T-22 y Android |
 | Firma de producción | ❌ sigue usando credenciales de ejemplo (`Caf12345!`) |
-| Repositorio | ✅ limpio; material de firma ignorado y trabajo versionado |
+| Bundle | ⚠️ 276 464 B min / 70 143 B gzip -9; excepción documentada, no cumple 62 000 B |
+| Repositorio | ✅ limpio tras el cierre F8; material de firma ignorado y trabajo versionado |
 | Play Console | ⏳ solo quedan tareas manuales del propietario |
 
 **Conteo de hallazgos:**
@@ -59,25 +60,39 @@ La aplicación está **funcionalmente completa y el quality gate pasa**, pero **
 | UX-3, UX-5 y UX-16…UX-21 restantes | T-32/T-34/T-36/T-37/T-41 | ⏳ Planificado |
 | Resto UX | H3 | ⏳ Planificado |
 
+### Plan completo F0–F8 (2026-10-23)
+
+| Fase | Commit | Estado | Evidencia |
+|---|---|---|---|
+| F0 Baseline | `7b2f8c0` | ✅ | 30 suites, perf y bundle |
+| F1 Importación | `47af47a` | ✅ | Parser tolerante, archivos/portapapeles |
+| F2 Variantes/catálogos | `f073d94` | ✅ | Schema v4, copia pre-v4, remapeo |
+| F3 Alta manual | `2ad957c` | ✅ | Catálogo, IDs custom, Ad-hoc |
+| F4 Estadísticas | `6845112` | ✅ | Adherencia, intensidad, e1RM, `set_index` |
+| F5 Día/sesión | `481b628` | ✅ | Export/import, preview, origen intacto |
+| F6 Agenda | `3b541a8` | ✅ | Auto-agenda no destructiva, fechas editables |
+| F7 Calendario | `44745f1` | ✅ | Planificado/completado/fuera/vencido |
+| F8 Cierre | docs | ✅/⏳ | Verify/perf/docs; QA Android y bundle pendientes |
+
 ---
 
-## 2. Estado verificado (2026-10-22)
+## 2. Estado verificado (2026-10-23)
 
 ```text
-npm run verify   → exit 0   (build:check + eslint + 30 suites)
+npm run verify   → exit 0   (build:check + eslint + 40 suites)
 npm run perf     → dentro de umbrales
 ```
 
 | Operación | avg | p95 | max | Umbral |
 |---|---:|---:|---:|---:|
-| `render` | 0,35 ms | 0,75 ms | 6,03 ms | < 500 ms |
-| `save` | 1,21 ms | 1,57 ms | 1,85 ms | < 50 ms |
-| `analytics.observations` | 0,12 ms | 0,0 ms | 11,6 ms | — |
+| `render` | 0,37 ms | 0,79 ms | 5,99 ms | < 500 ms |
+| `save` | 1,19 ms | 1,62 ms | 1,82 ms | < 50 ms |
+| `analytics.observations` | 0,26 ms | 0,0 ms | 26,04 ms | < 200 ms |
 
 - Benchmark: 30 semanas × 3 sesiones × 6 ejercicios × 4 series (540 ejercicios), 100 iteraciones.
-- Bundle: `www/dist/app.js` = 230 771 B minificados / **58 155 B gzip** (versionado en git).
-- Fuente: **17 módulos ES, 6 979 líneas** en `www/js/`. `ui.js` y `actions.js` concentran la complejidad.
-- Tests: **30 suites, 3 476 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest). H1 añadió `test_analytics_periods.mjs` y `test_rest_timer.mjs`; H2 añadió 11 suites, incluidas numeración, bloqueo, búsqueda, archivos, versión, assets, UI P3, formularios, confirms, borrado de series y reapertura de sesión.
+- Bundle: `www/dist/app.js` = **276 464 B minificados / 70 143 B gzip -9** (70 506 B gzip 6). **No cumple** el presupuesto de 62 000 B; ver excepción en `PLAN-COMPLETO-2026-10.md` §11.1.
+- Fuente: **20 módulos ES, 8 895 líneas** en `www/js/`. `ui.js` y `actions.js` concentran la complejidad.
+- Tests: **40 suites, 5 430 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest). F1–F7 añadieron parser tolerante, variantes/catálogos, alta manual, analítica correcta, día, agenda y calendario.
 - Build Android **no se re-ejecutó** en esta máquina (WSL2 ARM64 + `aapt2` sin binario linux-aarch64; ver `EXPLICACION.md`). Último APK/AAB verificado: 2 611 670 B / 2,58 MB (26-sep-2026).
 - CI: `.github/workflows/ci.yml` (build, lint, tests, sync Android), `release.yml` (AAB firmado), `pages.yml` (Jekyll).
 
@@ -268,8 +283,15 @@ Huecos detectados (sin test):
 - ~~`toggleComplete` en sesión bloqueada (P2-3)~~ → `test_session_lock.mjs`.
 - ~~Reset de paginación/búsqueda (P2-4)~~ → `test_search_state.mjs`.
 - ~~BOM de CSV y escapes en Excel~~ → `test_regression_extra.mjs`.
+- ~~Importación tolerante y archivos/portapapeles seguros~~ → `test_import_payload`, `test_file_input`, `test_clipboard_import`, `test_preview_import`.
+- ~~Variantes, catálogos y migración v4~~ → `test_variant_identity`, `test_schema_v4`, `test_exercise_catalog`.
+- ~~Adherencia, intensidad histórica, `set_index` y e1RM bruto~~ → `test_analytics_correctness`, `test_ui_p3`.
+- ~~Export/import de día y colisión~~ → `test_session_export`.
+- ~~Auto-agenda y fechas editables~~ → `test_scheduling`.
+- ~~Calendario~~ → `test_calendar_model`.
 - Renderizado de vistas (no hay DOM/jsdom; los tests mockean `document`).
 - E2E Android/instrumentación real (solo boilerplate de Capacitor).
+- Muestra de calendario a 320 px, TalkBack y migración con backup real.
 
 Además, `npm test` encadena con `&&`: el primer fallo detiene el resto y no hay reporte agregado ni cobertura.
 
@@ -279,13 +301,14 @@ Además, `npm test` encadena con `&&`: el primer fallo detiene el resto y no hay
 
 | Documento | Decía | Ahora |
 |---|---|---|
-| `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 30 suites, shell + 17 módulos + bundle |
-| `docs/RELEASE.md` | "12 suites de tests" | 30 suites |
-| `docs/PERF.md` | "15 suites de tests", referencia de sept. | 30 suites + medición de oct. 2026 |
-| `status.md` | "16 suites", estado de sep. | 30 suites, estado 2026-10-23, H1 + H2 P2/P3 + T-30/T-31/T-33/T-35/T-38 ejecutados |
-| `EXPLICACION.md` | app en 1 archivo, `minSdk 24`, `dist/`, `keystore/` en raíz, backups de 7 días | shell + módulos, `minSdk 28`, rutas reales en `android/`, backups últimos 5 |
+| `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 40 suites, shell + 20 módulos + bundle |
+| `docs/RELEASE.md` | "12 suites de tests" | 40 suites; bundle actual y excepción |
+| `docs/PERF.md` | "15 suites de tests", referencia de sept. | 40 suites + medición de oct. 2026 |
+| `status.md` | "16 suites", estado de sep. | 40 suites, estado 2026-10-23, F0–F7 + F8 documentado, bundle con excepción |
+| `EXPLICACION.md` | app en 1 archivo, `minSdk 24`, `dist/`, `keystore/` en raíz, backups de 7 días | shell + 20 módulos, `minSdk 28`, rutas reales en `android/`, backups últimos 5 |
 | `SPEC.md` | "pendiente de pruebas manuales", `test_security_merge.js` | implementada/verificada, suite eliminada y portada a `test_regression_extra.mjs` |
-| `PLAN_MEJORAS.md` | fases 0–4, sin backlog | fases 0–4 + Fase 5 abierta con el backlog priorizado |
+| `PLAN_MEJORAS.md` | fases 0–4, sin backlog | fases 0–4 + F0–F8 + Fase 5 con el backlog priorizado |
+| `docs/MIGRACION-v4.md` | no existía | notas de migración, compatibilidad y rollback |
 
 Riesgos de documentación que **siguen abiertos**:
 
@@ -313,10 +336,11 @@ Riesgos de documentación que **siguen abiertos**:
 
 ### Primera actualización post-lanzamiento (H2)
 
-8. `P2-1` numeración de semanas (T-10).
-9. `P2-3`, `P2-4`, `P2-5` (T-11…T-13).
-10. UX-1 (borrar serie/undo), UX-2 (reabrir sesión), UX-3 (timer configurable), UX-4 (contexto en modal) (T-30…T-33).
-11. Tests de los huecos de §5.
+8. ✅ `P2-1` numeración de semanas (T-10).
+9. ✅ `P2-3`, `P2-4`, `P2-5` (T-11…T-13).
+10. ✅ UX-1, UX-2 y UX-4 (T-30, T-31, T-33); ⏳ UX-3 timer configurable (T-32).
+11. ✅ Tests de los huecos de §5 (40 suites).
+12. ✅ Plan completo F0–F7; ⏳ QA Android y decisión de bundle.
 
 ### Medio plazo (H3)
 
@@ -331,7 +355,7 @@ Riesgos de documentación que **siguen abiertos**:
 
 ```bash
 cd /home/jorecvil/Proyectos/StrengthApp-Store
-npm run verify          # build + eslint + 30 suites
+npm run verify          # build + eslint + 40 suites
 npm run perf            # benchmark
 git status --short      # debe estar limpio
 git log --oneline -8

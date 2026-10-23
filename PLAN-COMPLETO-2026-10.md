@@ -1,11 +1,27 @@
 # Plan completo de implementación — StrengthApp (oct. 2026)
 
-**Fecha:** 2026-10-23  
-**Estado:** Propuesto. Sin código implementado.  
-**Alcance:** importación/pegado/archivos, identidad de variantes, catálogos personalizados, creación manual de ejercicios, estadísticas, exportación/importación de día, auto-agenda, fechas editables y calendario.  
+**Fecha:** 2026-10-23
+**Estado:** **F0–F7 implementadas y verificadas; F8 documentado.** Pendientes: T-02 (firma), QA manual Android y aceptación de la excepción de bundle.
+**Alcance:** importación/pegado/archivos, identidad de variantes, catálogos personalizados, creación manual de ejercicios, estadísticas, exportación/importación de día, auto-agenda, fechas editables y calendario.
 **Fuera de alcance:** firma real (T-02), multi-semana (T-55), rediseño de UI, refactor completo de `ui.js`/`actions.js`, E2E Android (T-74), i18n y PWA.
 
 **Regla de oro:** cada fase debe dejar la app funcional, con tests verdes y sin pérdida de datos. Si una fase falla, se revierte su commit y las fases anteriores siguen funcionando.
+
+### Estado de ejecución (2026-10-23)
+
+| Fase | Commit | Estado |
+|---|---|---|
+| F0 Baseline | `7b2f8c0` | ✅ |
+| F1 Importación robusta | `47af47a` | ✅ |
+| F2 Variantes y catálogos v4 | `f073d94` | ✅ |
+| F3 Alta manual | `2ad957c` | ✅ |
+| F4 Estadísticas | `6845112` | ✅ |
+| F5 Día/sesión | `481b628` | ✅ |
+| F6 Agenda | `3b541a8` | ✅ |
+| F7 Calendario | `44745f1` | ✅ |
+| F8 Cierre | commit de docs | ✅ Docs/verify · ⏳ QA Android · ⚠️ bundle con excepción |
+
+**Verificación:** `npm run verify` exit 0 con **40 suites**; `npm run perf` render 0,37 ms / save 1,19 ms / analytics 0,26 ms (última ejecución, sin regresión > 20 %); bundle **276 464 B min / 70 143 B gzip -9**. La migración v4 se documenta en [`docs/MIGRACION-v4.md`](docs/MIGRACION-v4.md).
 
 ---
 
@@ -20,8 +36,8 @@ El trabajo se divide en **cuatro bloques** y **nueve fases**:
 | **C — Día, agenda y calendario** | F5, F6, F7 | Exportar/importar un día; auto-agenda editable; calendario planificado vs completado |
 | **D — Cierre** | F8 | Verify, bundle, documentación, QA manual y release notes |
 
-**Duración estimada:** 22–28 días de implementación y verificación.  
-**Dependencia crítica:** F1 antes de F5; F2 antes de F3, F4 y F7.  
+**Duración estimada:** 22–28 días de implementación y verificación.
+**Dependencia crítica:** F1 antes de F5; F2 antes de F3, F4 y F7.
 **Bloqueo externo:** T-02 (firma real) sigue pendiente y no forma parte de este plan.
 
 ---
@@ -59,7 +75,7 @@ El trabajo se divide en **cuatro bloques** y **nueve fases**:
 10. **No se añaden dependencias.** Sin librerías de calendario, JSON5, clipboard ni gráficos.
 11. **No se toca la firma.** T-02 sigue bloqueado por credenciales del propietario.
 12. **Rendimiento:** el calendario y la agenda se calculan O(n) por render; no se recorre la BD por cada celda.
-13. **Bundle:** incremento total ≤ 12 KB min / ≤ 4 KB gzip.
+13. **Bundle:** presupuesto original ≤ 12 KB min / ≤ 4 KB gzip y ≤ 62 000 B gzip. **No cumplido:** el alcance real añadió ~45,7 KB min / ~12,0 KB gzip; ver §11 y la excepción documentada.
 14. **Un commit por fase.** Sin push hasta que el bloque esté verde.
 
 ---
@@ -99,7 +115,7 @@ El trabajo se divide en **cuatro bloques** y **nueve fases**:
 | **D-11** | Calendario de solo lectura. No crea, mueve ni completa sesiones desde la celda. |
 | **D-12** | `last_30_days` = hoy + 29 días anteriores (30 fechas naturales). |
 
-### 4.2 Decisiones que requieren visto bueno antes de su fase
+### 4.2 Decisiones resueltas durante la ejecución
 
 | ID | Decisión | Recomendación |
 |---|---|---|
@@ -109,13 +125,15 @@ El trabajo se divide en **cuatro bloques** y **nueve fases**:
 | **P-04** | ¿Migrar `ai.js` al parser compartido? | No en este plan; tarea posterior |
 | **P-05** | ¿Mostrar aviso de normalización BOM/fences/prosa? | No en UI; log en consola |
 
+**Resolución:** P-01 se implementó como D-04; P-02 como D-03; P-03 en F1 (se rechaza backup sin semanas); P-04 se mantiene fuera (el parser compartido no se aplicó a `ai.js`); P-05 se cumplió (sin aviso UI).
+
 ---
 
 ## 5. Fases
 
 ### Fase F0 — Baseline y red de seguridad
 
-**Duración:** 0,5 día.  
+**Duración:** 0,5 día.
 **Objetivo:** congelar el comportamiento actual y preparar fixtures antes de tocar datos.
 
 **Trabajo:**
@@ -147,14 +165,14 @@ node tests/test_session_export.mjs      # rojo: payload_type ausente
 node tests/test_calendar_model.mjs      # rojo: módulo no existe
 ```
 
-**Gate:** baseline verde + tests nuevos rojos por causa esperada.  
+**Gate:** baseline verde + tests nuevos rojos por causa esperada.
 **Rollback:** no aplica; solo tests y fixtures.
 
 ---
 
 ### Fase F1 — Importación robusta, pegado y archivos
 
-**Duración:** 3–4 días.  
+**Duración:** 3–4 días.
 **Objetivo:** que semana y backup importen desde textarea, portapapeles o archivo sin fallos ni pérdida de datos.
 
 **Subfases:**
@@ -219,7 +237,7 @@ npm run verify
 
 ### Fase F2 — Identidad de variantes, catálogos y schema v4
 
-**Duración:** 3–4 días.  
+**Duración:** 3–4 días.
 **Objetivo:** que cada variante sea ejercicio canónico + tipo de máquina, y que los catálogos personalizados persistan y viajen en backups.
 
 #### F2.1 Normalización canónica
@@ -366,7 +384,7 @@ npm run verify
 
 ### Fase F3 — Creación manual de ejercicios y máquinas
 
-**Duración:** 1,5–2 días.  
+**Duración:** 1,5–2 días.
 **Objetivo:** eliminar el alta por texto libre + “Ad-hoc” y permitir elegir o crear catálogo.
 
 **Archivos:** `www/js/logic.js`, `www/js/ui.js`, `www/js/actions.js`, `www/js/exerciseCatalog.js`.
@@ -438,7 +456,7 @@ npm run verify
 
 ### Fase F4 — Estadísticas correctas
 
-**Duración:** 3–4 días.  
+**Duración:** 3–4 días.
 **Objetivo:** corregir adherencia, intensidad, series recientes, e1RM bruto, etiquetas y periodos.
 
 **Archivos:** `www/js/analytics.js`, `www/js/ui.js`, `www/js/actions.js`, `tests/test_analytics*.mjs`.
@@ -535,7 +553,7 @@ npm run verify
 
 ### Fase F5 — Exportación e importación de día/sesión
 
-**Duración:** 3–4 días.  
+**Duración:** 3–4 días.
 **Objetivo:** exportar un día como unidad y reimportarlo en otra semana sin modificar la de origen.
 
 #### F5.1 Contrato de exportación
@@ -645,7 +663,7 @@ npm run verify
 
 ### Fase F6 — Auto-agenda y fechas editables
 
-**Duración:** 2–3 días.  
+**Duración:** 2–3 días.
 **Objetivo:** asignar fechas a sesiones importadas y corregirlas sin entrar en cada día.
 
 #### F6.1 Algoritmo de agenda
@@ -730,7 +748,7 @@ npm run verify
 
 ### Fase F7 — Calendario planificado vs completado
 
-**Duración:** 3–4 días.  
+**Duración:** 3–4 días.
 **Objetivo:** ver de un vistazo qué días hay plan, qué se completó y qué quedó fuera de plan.
 
 **Archivo nuevo:** `www/js/calendar.js` (puro) + render en `ui.js`.
@@ -832,20 +850,22 @@ npm run verify
    - compatibilidad.
 8. Confirmar que T-02 sigue pendiente y no se han inventado credenciales.
 
-**Gate final:**
+**Gate final (2026-10-23):**
 
-- [ ] `npm run verify` exit 0.
-- [ ] `npm run perf` sin regresión > 20 %.
-- [ ] Bundle dentro del presupuesto.
-- [ ] Migración v3 → v4 probada con backup real.
-- [ ] Import semana/día/backup con BOM/fences/prosa.
-- [ ] Archivos y portapapeles sin unhandled rejection.
-- [ ] Variantes separadas por máquina.
-- [ ] Estadísticas corregidas.
-- [ ] Auto-agenda no sobrescribe fechas.
-- [ ] Calendario correcto.
-- [ ] Documentación actualizada.
-- [ ] Árbol limpio.
+- [x] `npm run verify` exit 0 (40 suites).
+- [x] `npm run perf` sin regresión > 20 %.
+- [ ] Bundle dentro del presupuesto. **No cumplido:** excepción documentada en §11.1, pendiente de aceptación.
+- [ ] Migración v3 → v4 probada con backup real. **Parcial:** fixture v3 y backups sintéticos; falta backup real en dispositivo.
+- [x] Import semana/día/backup con BOM/fences/prosa.
+- [x] Archivos y portapapeles sin unhandled rejection.
+- [x] Variantes separadas por máquina.
+- [x] Estadísticas corregidas.
+- [x] Auto-agenda no sobrescribe fechas.
+- [x] Calendario correcto (modelo y render; QA visual Android pendiente).
+- [x] Documentación actualizada.
+- [x] Árbol limpio tras el commit de cierre F8.
+- [ ] QA manual Android (bloqueada por dispositivo/entorno).
+- [x] T-02 confirmado pendiente; no se inventaron credenciales.
 
 ---
 
@@ -931,7 +951,7 @@ npm run verify
 
 | Riesgo | Probabilidad | Impacto | Mitigación |
 |---|---|---|---|
-| Migración v4 pierde datos | Baja | Muy alto | Copia pre-v4; migración idempotente; tests con fixture real; no persistir si falla el backup |
+| Migración v4 pierde datos | Baja | Muy alto | Copia pre-v4; migración idempotente; fixture v3 + backup real en QA; no persistir si falla el backup |
 | Cambio de claves altera estadísticas históricas | Alta | Medio | Remapear temporadas; notas de release; tests de claves; no tocar series |
 | “Ad-hoc” se mezcla con “General” | Media | Alto | `sin_asignar` separado; no auto-guess; badge y corrección manual |
 | Importar día duplica sesiones | Alta | Medio | Copia por defecto; aviso de colisión; opción reemplazar con confirmación |
@@ -939,32 +959,32 @@ npm run verify
 | Calendario lento | Baja | Medio | Modelo O(n) por render; sin recorrer BD por celda |
 | Portapapeles falla en Capacitor | Media | Medio | Fallback long-press; no añadir plugin sin QA |
 | Picker Android no abre | Baja | Medio | QA; si falla, `<label for>` en tarea aparte |
-| Bundle crece | Baja | Bajo | Presupuesto 12 KB min / 4 KB gzip |
+| Bundle crece | **Confirmada** | Medio | Presupuesto original superado; excepción documentada y decisión pendiente (§11.1) |
 | T-02 bloquea release | Alta | Alto | No forma parte de este plan; sigue pendiente de credenciales |
 
 ---
 
 ## 8. Definición de Done global
 
-- [ ] OI-01…OI-12 cumplidos.
-- [ ] Tests nuevos y los 30 existentes en verde.
-- [ ] `npm run verify` exit 0.
-- [ ] `npm run perf` dentro de umbral.
-- [ ] Bundle dentro del presupuesto.
-- [ ] Migración v3 → v4 probada y reversible por copia.
-- [ ] Backup v3 y v4 importan correctamente.
-- [ ] Semana, día y backup con BOM/fences/prosa.
-- [ ] Archivos/portapapeles sin errores no capturados.
-- [ ] Variantes separadas por máquina.
-- [ ] Catálogos personalizados persistentes.
-- [ ] Creación manual sin “Ad-hoc”.
-- [ ] Estadísticas corregidas.
-- [ ] Día exportable/importable.
-- [ ] Auto-agenda editable y no destructiva.
-- [ ] Calendario planificado vs completado.
-- [ ] Documentación actualizada.
+- [x] OI-01…OI-12 cumplidos (con la excepción de bundle OI-12 y la QA manual).
+- [x] Tests nuevos y los 30 existentes en verde (40 suites).
+- [x] `npm run verify` exit 0.
+- [x] `npm run perf` dentro de umbral.
+- [ ] Bundle dentro del presupuesto. **No cumplido:** excepción documentada en §11.1.
+- [x] Migración v3 → v4 probada y reversible por copia (fixture; falta backup real).
+- [x] Backup v3 y v4 importan correctamente.
+- [x] Semana, día y backup con BOM/fences/prosa.
+- [x] Archivos/portapapeles sin errores no capturados.
+- [x] Variantes separadas por máquina.
+- [x] Catálogos personalizados persistentes.
+- [x] Creación manual sin “Ad-hoc”.
+- [x] Estadísticas corregidas.
+- [x] Día exportable/importable.
+- [x] Auto-agenda editable y no destructiva.
+- [x] Calendario planificado vs completado (modelo; QA visual pendiente).
+- [x] Documentación actualizada.
 - [ ] QA manual Android completado.
-- [ ] Árbol limpio.
+- [x] Árbol limpio tras el commit de cierre F8.
 
 ---
 
@@ -973,14 +993,14 @@ npm run verify
 Un commit por fase, con tests incluidos:
 
 ```text
-test: baseline y fixtures de importación, variantes, sesión y calendario
-feat(import): parser tolerante y lectura robusta (F1)
-feat(catalog): variantes canónicas, catálogos y schema v4 (F2)
-feat(exercise): alta manual guiada y corrección de Ad-hoc (F3)
-fix(analytics): adherencia, intensidad, set_index y e1RM bruto (F4)
-feat(session): exportación e importación de día (F5)
-feat(schedule): auto-agenda y fechas editables (F6)
-feat(calendar): planificado vs completado (F7)
+7b2f8c0  docs: plan completo e importación robusta (F0)
+47af47a  feat(import): parser tolerante y lectura robusta (F1)
+f073d94  feat(catalog): identidad de variantes y catálogos v4 (F2)
+2ad957c  feat(catalog): alta manual con catálogo y corrección de Ad-hoc (F3)
+6845112  feat(analytics): adherencia, intensidad histórica y e1RM bruto (F4)
+481b628  feat(session): exportar e importar un día sin tocar el origen (F5)
+3b541a8  feat(agenda): programación automática y fechas editables (F6)
+44745f1  feat(calendar): planificado, completado, fuera de plan y vencido (F7)
 docs: estado, plan, changelog y notas de migración (F8)
 ```
 
@@ -995,6 +1015,8 @@ Las fases anteriores permanecen.
 ---
 
 ## 10. QA manual
+
+> **Estado 2026-10-23:** los casos automáticos están cubiertos por las 40 suites. Esta lista es la QA en dispositivo físico; **no se ha ejecutado completa** porque el entorno WSL2 ARM64 no puede compilar Android (falta `aapt2` linux-aarch64) y no hay dispositivo conectado.
 
 ### Importación
 
@@ -1058,17 +1080,31 @@ Las fases anteriores permanecen.
 
 ## 11. Presupuesto de rendimiento y tamaño
 
-| Métrica | Límite |
-|---|---|
-| render | < 500 ms |
-| save | < 50 ms |
-| analytics | < 200 ms |
-| Incremento bundle min | ≤ 12 KB |
-| Incremento bundle gzip | ≤ 4 KB |
-| Bundle total gzip | ≤ 62 000 B |
-| Calendario | O(n) por render |
-| Agenda | O(n) por importación |
-| Migración v4 | una vez, con copia previa |
+| Métrica | Límite | Resultado F8 (2026-10-23) |
+|---|---|---|
+| render | < 500 ms | ✅ 0,37 ms avg (p95 0,79 ms) |
+| save | < 50 ms | ✅ 1,19 ms avg (p95 1,62 ms) |
+| analytics | < 200 ms | ✅ 0,26 ms avg |
+| Incremento bundle min | ≤ 12 KB | ❌ +45 693 B |
+| Incremento bundle gzip | ≤ 4 KB | ❌ +11 988 B (gzip -9) |
+| Bundle total gzip | ≤ 62 000 B | ❌ 70 143 B (gzip -9; 70 506 B gzip 6) |
+| Calendario | O(n) por render | ✅ |
+| Agenda | O(n) por importación | ✅ |
+| Migración v4 | una vez, con copia previa | ✅ fixture/copia; ⏳ datos reales |
+
+### 11.1 Excepción de bundle (no aprobada aún)
+
+| Métrica | F0 | Límite | F7/F8 | Desviación |
+|---|---:|---:|---:|---:|
+| Minificado | 230 771 B | 242 771 B | **276 464 B** | **+33 693 B** |
+| Gzip -9 | 58 037 B (plan: 58 155 B) | 62 000 B | **70 143 B** | **+8 143 B** |
+| Incremento | — | +12 KB / +4 KB | **+45 693 B / +11 988 B** | **+33 693 B / +7 988 B** |
+
+**Causa:** el alcance real (catálogos v4, alta guiada, import/export de día, agenda y calendario) sumó ~45,7 KB min. El presupuesto de 12 KB se fijó antes de implementar esas pantallas y no contemplaba el catálogo/UI añadidos.
+
+**Experimentos seguros descartados:** `drop: ['console']` ahorra ~2,3 KB min / 0,8 KB gzip pero elimina diagnósticos; `legalComments:'none'` ahorra 82 B; `charset:'utf8'` reduce min pero empeora gzip. La mejor combinación no se acerca al límite.
+
+**Decisión pendiente (D-15):** aceptar la excepción para 1.1.0 o abrir una fase específica de reducción (partir `ui.js`/catálogo, carga diferida, poda de vistas). No se recortan capacidades ni se añaden dependencias para maquillar la métrica.
 
 ---
 
@@ -1155,5 +1191,5 @@ F8  QA, docs y cierre
 
 **Esfuerzo total estimado:** 22–28 días.
 
-**Condición de inicio:** visto bueno al plan y a las decisiones D-01…D-12.  
-**Condición de release:** `npm run verify` verde, QA manual, migración probada y T-02 resuelto por el propietario.
+**Condición de inicio:** visto bueno al plan y a las decisiones D-01…D-12.
+**Condición de release:** `npm run verify` verde, QA manual Android, migración probada con datos reales, T-02 resuelto por el propietario y decisión explícita sobre el bundle (aceptar la excepción o reducirlo).

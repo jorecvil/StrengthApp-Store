@@ -1,6 +1,6 @@
 # Plan de implementación — Hallazgos de la auditoría (oct. 2026)
 
-**Fecha:** 2026-10-22 · **Origen:** [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md) · **Estado:** **EN EJECUCIÓN — H1 y bugs H2 P2/P3 cerrados; T-02 y UX core H2 pendientes**
+**Fecha:** 2026-10-23 · **Origen:** [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md) · **Estado:** **F0–F7 implementadas y verificadas; F8 documentado. Pendientes: T-02 (firma), QA manual Android, aceptación de la excepción de bundle y UX T-32/T-34/T-36/T-37/T-41**
 **Alcance:** convertir los hallazgos P0/P1/P2/P3/P4 y las 28 mejoras UX en tareas ejecutables, con orden, criterios de aceptación, tests y verificación.
 
 > **Plan completo 2026-10:** [`PLAN-COMPLETO-2026-10.md`](PLAN-COMPLETO-2026-10.md) — integra importación robusta, variantes/catálogos, creación manual, estadísticas, día/sesión, agenda y calendario. El detalle de importación está en [`PLAN-IMPORTACION-ROBUSTA.md`](PLAN-IMPORTACION-ROBUSTA.md).
@@ -28,7 +28,25 @@
 | `T-30`…`T-31` UX core inicial | ✅ Código y tests | `test_set_delete.mjs`, `test_session_reopen.mjs` y botones en UI |
 | `T-33`, `T-35`, `T-38` UX core | ✅ Código y tests | Contexto de serie, cronómetro y cierre de modales cubiertos en `test_ui_p3.mjs` |
 
-**Verificación actual:** `npm run verify` exit 0 con **30 suites**; `npm run perf` render 0,35 ms / save 1,21 ms; árbol limpio. Para cerrar H1 solo falta `T-02`; para cerrar H2 faltan T-32/T-34/T-36/T-37/T-41 y la QA manual.
+**Verificación actual (2026-10-23):** `npm run verify` exit 0 con **40 suites**; `npm run perf` render 0,37 ms / save 1,19 ms (sin regresión > 20 %); bundle 276 464 B min / 70 143 B gzip -9 (excepción documentada). F0–F7 implementadas; F8 documentado. Para publicar faltan T-02, QA manual Android y aceptar/reducir el bundle; para cerrar H2 completo faltan T-32/T-34/T-36/T-37/T-41.
+
+### 0.1 Plan completo F0–F8 (oct. 2026)
+
+| Fase | Estado | Evidencia |
+|---|---|---|
+| **F0** Baseline | ✅ | 30 suites, perf y bundle de referencia |
+| **F1** Importación robusta | ✅ `47af47a` | Parser tolerante, archivos/portapapeles, backups vacíos |
+| **F2** Variantes y catálogos | ✅ `f073d94` | `exerciseCatalog`, schema v4, `db.catalogs`, remapeo |
+| **F3** Alta manual | ✅ `2ad957c` | Selector, creación, IDs custom, corrección Ad-hoc |
+| **F4** Estadísticas | ✅ `6845112` | Adherencia, intensidad histórica, `set_index`, e1RM bruto |
+| **F5** Día/sesión | ✅ `481b628` | Export/import, preview, destino, origen intacto |
+| **F6** Agenda | ✅ `3b541a8` | Auto-agenda local, solo huecos, fechas editables |
+| **F7** Calendario | ✅ `44745f1` | Planificado/completado/fuera de plan/vencido |
+| **F8** Cierre | ✅ Docs / ⏳ QA | Verify/perf, migración v4, release notes, bundle documentado |
+
+**Fuera de alcance / diferido:** T-02 (firma), T-55 (multi-semana), T-74 (E2E Android), P3-5/T-51 (reporte in-app completo), refactor de `ui.js`/`actions.js`, i18n y PWA.
+
+**Migración v4:** [`docs/MIGRACION-v4.md`](docs/MIGRACION-v4.md). **Bundle:** excepción documentada; el gate original de 62 000 B gzip no se cumple (ver [`PLAN-COMPLETO-2026-10.md`](PLAN-COMPLETO-2026-10.md) §11).
 
 ---
 
@@ -39,7 +57,7 @@ Se proponen **tres hitos** para no mezclar el desbloqueo del release con refacto
 | Hito | Versión | Objetivo | Alcance | Esfuerzo | Criterio de salida |
 |---|---|---|---:|---:|---|
 | **H1 — Desbloqueo** | `v1.1.0` | Poder publicar con seguridad | P0-1, P0-2, P1-1…P1-3, P2-2, commit del trabajo, CHANGELOG | **2–3 días** | AAB firmado con clave real + `verify` verde + árbol limpio |
-| **H2 — Estabilización** | `v1.1.1` | Quitar rozamientos y bugs P2/P3 | P2-1, P2-3…P2-5, P3-1…P3-12 (P3-5 → T-51), UX-1…UX-6, UX-16…UX-21 | **8–10 días** | 30 suites verdes + QA manual en dispositivo |
+| **H2 — Estabilización** | `v1.1.1` | Quitar rozamientos y bugs P2/P3 | P2-1, P2-3…P2-5, P3-1…P3-12 (P3-5 → T-51), UX-1…UX-6, UX-16…UX-21 | **8–10 días** | 40 suites verdes + QA manual en dispositivo |
 | **H3 — Madurez** | `v1.2.0` | Producto y deuda técnica | UX-7…UX-15, UX-22…UX-28, P4-1…P4-6, refactor `ui.js` | **15–20 días** | E2E Android + cobertura de vistas + bundle estable |
 
 **Decisión D-01:** el refactor de `ui.js`/`actions.js` **no** entra en H1 ni H2. Se planifica en H3 para no arriesgar el release.
@@ -265,7 +283,7 @@ git status         # limpio
 
 ### Gate de salida H2
 
-- `npm run verify` con **30 suites** (actual; el mínimo del gate era 24).
+- `npm run verify` con **40 suites** (actual; el mínimo del gate era 24).
 - `npm run perf` sin regresión.
 - QA manual en Android real (con y sin Gemini Nano) y web.
 - Sin diálogos nativos (test existente) y sin handlers inline.
@@ -431,7 +449,7 @@ npm run sync       # assets Android sin www/js ni .map
 | D-13 | 2026-10-23 | T-30/T-31 se agruparon en `63a3244` porque comparten `ui.js`/`actions.js`/`logic.js`; se añadieron 2 suites (30 en total). | Aceptada |
 | D-14 | 2026-10-23 | T-33/T-35/T-38 se agruparon en `7f9e5cc` porque comparten `ui.js`; la cobertura se amplió en `test_ui_p3.mjs` sin sumar suites. | Aceptada |
 
-**Constancia:** documento creado el 2026-10-22. H1, los bugs H2 P2/P3 y T-30/T-31/T-33/T-35/T-38 ya están implementados, con tests y bundle versionados; la documentación se actualiza en commits separados. T-02 sigue bloqueado por las credenciales del propietario.
+**Constancia:** documento creado el 2026-10-22. H1, los bugs H2 P2/P3 y T-30/T-31/T-33/T-35/T-38 están implementados; F0–F7 del plan completo están implementadas y verificadas, y F8 queda documentado con la excepción de bundle y la QA Android explícitamente pendientes. T-02 sigue bloqueado por las credenciales del propietario y no se han inventado credenciales.
 
 ---
 
@@ -485,3 +503,26 @@ npm run sync       # assets Android sin www/js ni .map
 - [ ] `T-50`…`T-66` Producto
 - [ ] `T-70`…`T-75` Deuda técnica y E2E
 - [ ] Gate H3 + tag `v1.2.0`
+
+### Plan completo F0–F8
+
+- [x] `F0` Baseline y red de seguridad
+- [x] `F1` Importación robusta (`47af47a`)
+- [x] `F2` Variantes, catálogos y schema v4 (`f073d94`)
+- [x] `F3` Alta manual y corrección de Ad-hoc (`2ad957c`)
+- [x] `F4` Estadísticas correctas (`6845112`)
+- [x] `F5` Día/sesión export/import (`481b628`)
+- [x] `F6` Auto-agenda y fechas editables (`3b541a8`)
+- [x] `F7` Calendario (`44745f1`)
+- [x] `F8` Verify/perf/docs/migración v4/release notes
+- [ ] `F8` QA manual Android (requiere dispositivo)
+- [ ] `F8` Aceptar excepción de bundle o abrir fase de reducción
+
+### Decisiones del cierre F8
+
+| ID | Decisión |
+|---|---|
+| **D-15** | El presupuesto original de bundle (62 000 B gzip) no se cumple. Se documenta la desviación y se deja la aceptación expresa o una fase de reducción como decisión pendiente; no se recortan capacidades ni se añaden dependencias para maquillar la métrica. |
+| **D-16** | La migración v4 se prueba con fixture v3 y backups v3/v4 sintéticos; no se versiona un backup real del propietario. La validación con datos reales se hace en QA Android. |
+| **D-17** | El calendario es de solo lectura y se alimenta de `scheduled_date` + estado/`completed_at`; no escribe en la BD. |
+| **D-18** | La importación de día usa `payload_type: "session"`, destino elegido en preview y copia por defecto ante colisión. La semana de origen no se modifica salvo elección explícita. |

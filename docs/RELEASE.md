@@ -28,6 +28,22 @@ cd android && ./gradlew -q :app:printVersion
 
 > El CI falla si la etiqueta del release no coincide con `package.json`.
 
+### Estado de gates (2026-10-23)
+
+| Gate | Resultado |
+|---|---|
+| `npm run verify` | ✅ exit 0, 40 suites |
+| `npm run perf` | ✅ render 0,37 ms · save 1,19 ms · analytics 0,26 ms |
+| Bundle | ⚠️ 276 464 B min / 70 143 B gzip -9; **no cumple** 62 000 B, excepción documentada en `PLAN-COMPLETO-2026-10.md` §11.1 |
+| Migración v4 | ✅ fixture + copia previa; ⏳ backup real en dispositivo |
+| Firma | ❌ T-02 pendiente de clave/secrets del propietario |
+| QA Android | ⏳ pendiente de dispositivo; build local WSL2 ARM64 sin `aapt2` |
+| Documentación | ✅ `status.md`, plan, CHANGELOG, auditoría y `docs/MIGRACION-v4.md` |
+
+**No publicar** hasta resolver T-02, la QA Android y la decisión sobre el bundle.
+
+Notas de migración de datos: [`MIGRACION-v4.md`](MIGRACION-v4.md).
+
 ---
 
 ## 2. Firma
@@ -60,7 +76,7 @@ keytool -genkeypair -v -keystore keystore/strengthapp-release.jks \
 ## 3. Build local
 
 ```bash
-# 1. Quality gate completo (build + eslint + 30 suites de tests)
+# 1. Quality gate completo (build + eslint + 40 suites de tests)
 npm run verify
 
 # 2. Sincronizar web → Android. Borra del paquete las fuentes www/js/ y
@@ -119,15 +135,17 @@ Al declarar `<include>` la lista es **blanca**: sólo se copian `database`, `sha
 
 ## 6. Checklist Play — P0
 
-- [x] **Firma:** upload key propia, `keystore.properties` gitignored, secrets en GitHub.
+- [ ] **Firma:** upload key propia, `keystore.properties` gitignored y secrets en GitHub. **Pendiente T-02:** no se han inventado credenciales; el keystore actual es de ejemplo.
 - [x] **Fichas:** textos en `play-assets/STORE-LISTING.md`, gráficos en `play-assets/` (icono 512², feature graphic, 7 capturas).
 - [x] **Privacidad:** `play-assets/PRIVACY.md` enlazable en `https://jorecvil.github.io/StrengthApp-Store/privacy.html`.
 - [x] **`allowBackup`** decidido y documentado (apartado 5).
 - [x] **R8** con reglas Capacitor + ML Kit (apartado 4).
 - [x] **`versionCode`/`versionName` automáticos** desde `package.json` (apartado 1).
-- [x] **AAB de release** compilado con `./gradlew bundleRelease`.
+- [ ] **AAB de release con firma real:** el último AAB verificado es de prueba (26-sep-2026). El build Android no se ha re-ejecutado en este entorno.
+- [ ] **QA manual Android:** importación/Drive, portapapeles, teclado, calendario 320 px, TalkBack, tema claro y migración v4 con backup real.
+- [ ] **Bundle:** aceptar la excepción documentada o reducirlo antes del release.
 
-Pendiente sólo en Play Console (acciones manuales del propietario):
+Pendiente en Play Console (acciones manuales del propietario):
 
 1. Cuenta de desarrollador (25 USD único).
 2. Crear app y pegar la ficha.

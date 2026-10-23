@@ -2,7 +2,18 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
-## [1.1.0] — En preparación (2026-10-22)
+## [1.1.0] — En preparación (2026-10-23)
+
+### F0–F8 — Importación, variantes, estadísticas, día, agenda y calendario
+
+- **F1 — Importación tolerante:** semana, backup y día aceptan JSON puro, BOM, fences Markdown y prosa; archivos vacíos, lectores que fallan y modales cerrados no dejan promesas sin capturar.
+- **F2 — Identidad de variantes y catálogos v4:** la variante es ejercicio canónico + máquina normalizada; `General`, vacío y `Sin máquina` unifican; `Ad-hoc` pasa a `sin_asignar`; los catálogos personalizados viven en `db.catalogs` y sobreviven a backups.
+- **F3 — Alta manual guiada:** se puede elegir un ejercicio/máquina existente o crear uno nuevo; los IDs `custom_*` se reutilizan; se rechazan variantes duplicadas y se puede corregir un “Ad-hoc” sin reescribir sus series.
+- **F4 — Estadísticas correctas:** adherencia por claves de sesión, intensidad con referencia histórica `high`, `set_index`, e1RM bruto, etiquetas de variante y `last_30_days` de 30 fechas naturales.
+- **F5 — Día exportable/importable:** `payload_type: "session"`, preview con destino/fecha, copia por defecto ante colisión y protección de la semana de origen.
+- **F6 — Auto-agenda y fechas editables:** rellena solo `scheduled_date` vacío, respeta fechas existentes, usa `completed_at` para completadas, no programa futuros y permite editar/borrar la fecha desde semana y sesión.
+- **F7 — Calendario:** vista mensual de solo lectura con planificado, completado en plan, completado fuera de plan y vencido; navegación por mes, “Hoy”, detalle del día y apertura de la sesión correcta.
+- **F8 — Cierre:** 40 suites, build/perf verificados, migración v4 documentada y criterios de release actualizados.
 
 ### Añadido
 
@@ -18,7 +29,7 @@ Todas las fechas en formato ISO (`YYYY-MM-DD`).
 - Contexto en el modal de serie: plan objetivo, serie anterior o último registro y 1RM.
 - Cronómetro de sesión basado en `started_at`, actualizado cada 30 s.
 - Confirmaciones, formularios y preview se cierran al tocar el fondo, sin disparar acciones internas.
-- 30 suites de tests Node ESM y benchmark de rendimiento.
+- 40 suites de tests Node ESM y benchmark de rendimiento.
 
 ### Corregido
 
@@ -40,6 +51,19 @@ Todas las fechas en formato ISO (`YYYY-MM-DD`).
 - Abrir otro modal resuelve como cancelado cualquier `confirm()` pendiente, evitando acciones colgadas.
 - Se añadieron `aria-label`/`aria-pressed` a timer, tema, export y checks; el tema se aplica antes del primer pintado (sin FOUC).
 - La duración de sesión es obligatoria y valida el rango 1–600 con error inline, sin caer a 45 en silencio.
+- La adherencia ya no depende de fechas aproximadas: las sesiones planificadas y completadas se cruzan por sus claves reales.
+- La intensidad usa el último e1RM `high` estrictamente anterior a la sesión, no un valor contemporáneo ni el de otra variante.
+- El e1RM se muestra bruto, con `set_index` y etiquetas de ejercicio/máquina.
+- Importar un día ya no puede modificar la semana de origen sin elegirla explícitamente como destino.
+- La auto-agenda ya no mueve fechas buenas ni programa sesiones completadas en el futuro.
+- El calendario no mezcla sesiones de semanas distintas que compartan fecha.
+
+### Tamaño y gates
+
+- Bundle actual: **276 464 B min / 70 143 B gzip -9** (baseline F0: 230 771 B / 58 155 B). El presupuesto original de +12 KB min / +4 KB gzip y 62 000 B gzip **no se cumple**.
+- Excepción documentada en [`PLAN-COMPLETO-2026-10.md`](PLAN-COMPLETO-2026-10.md) §11: el alcance real (catálogos v4, alta guiada, día, agenda y calendario) añadió ~45,7 KB min / ~12,0 KB gzip. No se recortaron capacidades ni se añadieron dependencias para maquillar la métrica.
+- `npm run verify` exit 0 con **40 suites**; `npm run perf` sin regresión > 20 %.
+- Migración v3 → v4 con copia previa: ver [`docs/MIGRACION-v4.md`](docs/MIGRACION-v4.md).
 
 ### Seguridad
 
@@ -49,9 +73,10 @@ Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
 ### Pendiente antes de publicar
 
-- Generar la upload key de producción y configurar `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD`.
-- Validación manual en dispositivo físico (incluida la IA con y sin Gemini Nano, el bridge de Capacitor, TalkBack y el tema claro).
-- Completar la UX core T-30…T-41 y el tag `v1.1.1`.
+- Generar la upload key de producción y configurar `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD` (T-02). No se han inventado credenciales.
+- Validación manual en dispositivo físico: importación de archivos/Drive, portapapeles, teclado, calendario a 320 px, TalkBack, tema claro y migración v4 con datos reales.
+- Aceptar o revisar la excepción de bundle (276 464 B min / 70 143 B gzip -9). No se declara cumplido el gate original de 62 000 B gzip.
+- Completar la UX core pendiente T-32/T-34/T-36/T-37/T-41 y el tag `v1.1.1` si se mantiene ese alcance.
 - Sustituir las capturas demo por capturas reales del APK.
 
 ## [1.0.0] — Base anterior

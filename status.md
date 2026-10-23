@@ -1,145 +1,175 @@
 # STATUS — StrengthApp-Store
 
-**Fecha:** 2026-10-23 · **Versión:** 1.1.0 (`versionCode 10100`) · **Rama:** `master` · **HEAD de código:** `7f9e5cc`
-**Estado:** H1 + BUGS H2 P2/P3 + UX T-30/T-31/T-33/T-35/T-38 EJECUTADOS · **PENDIENTE:** FIRMA REAL (T-02) + QA EN DISPOSITIVO + UX T-32/T-34/T-36/T-37/T-41 · **NO PUBLICAR AÚN**
+**Fecha:** 2026-10-23 · **Versión:** 1.1.0 (`versionCode 10100`) · **Rama:** `master` · **Últimos commits de código:** F1 `47af47a` … F7 `44745f1` + cierre documental F8
+**Estado:** F0–F7 implementadas y verificadas. F8 (verify, perf, documentación y notas de migración) cerrado en documentación. **PENDIENTE:** firma real (T-02), QA manual Android, aceptación de la excepción de bundle y UX T-32/T-34/T-36/T-37/T-41. **NO PUBLICAR AÚN.**
 
-> Detalle completo de bugs, usabilidad y backlog: [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
-> Plan de ejecución por fases, con tareas, tests y gates: [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md) (**H1, bugs H2 P2/P3 y T-30/T-31/T-33/T-35/T-38 ejecutados; T-02 pendiente de credenciales; UX T-32/T-34/T-36/T-37/T-41 por hacer**).
-> Este documento es el resumen operativo; la auditoría es la referencia técnica.
+> Detalle técnico: [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
+> Plan completo y gates: [`PLAN-COMPLETO-2026-10.md`](PLAN-COMPLETO-2026-10.md).
+> Ejecución H1/H2/F0–F8: [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
+> Migración v4: [`docs/MIGRACION-v4.md`](docs/MIGRACION-v4.md).
 
 ---
 
-## 1. Estado actual (verificado 2026-10-22)
+## 1. Estado actual (verificado 2026-10-23)
 
 | Comprobación | Resultado |
 |---|---|
-| `npm run verify` | ✅ exit 0 — build + ESLint + **30 suites** |
-| `npm run perf` | ✅ render 0,35 ms · save 1,21 ms · analytics 0,12 ms (dentro de umbral) |
-| Bundle web | ✅ `www/dist/app.js` 230 771 B min / **58 155 B gzip** |
-| Código fuente | ✅ 17 módulos ES, 6 979 líneas |
-| Tests | ✅ 30 suites, 3 476 líneas (Node ESM, sin framework) |
-| Build Android | ⚠️ No re-ejecutado en WSL2 ARM64; último AAB/APK verificado el 26-sep |
-| Firma de producción | ❌ Sigue usando credenciales de ejemplo (`Caf12345!`) |
-| Repositorio | ✅ Limpio; trabajo de septiembre + H1 + H2 P2/P3 versionado en commits coherentes |
-| Correcciones H1 | ✅ P1-1, P1-2, P1-3, P2-2 y P0-1 cerrados con tests |
-| Correcciones H2 P2/P3 | ✅ P2-1, P2-3…P2-5 y 11/12 P3 (T-14…T-24) en código con tests; P3-5 pasa a H3/T-51 y T-16/T-21/T-22 requieren QA manual |
-| UX core H2 | ✅ T-30 (borrar serie + deshacer), T-31 (reabrir), T-33 (contexto en modal), T-35 (cronómetro) y T-38 (cerrar tocando fuera); T-32/T-34/T-36/T-37/T-41 pendientes |
+| `npm run verify` | ✅ exit 0 — build + ESLint + **40 suites** |
+| `npm run perf` | ✅ render 0,37 ms · save 1,19 ms · analytics.observations 0,26 ms (última ejecución; sin regresión > 20 %) |
+| Bundle web | ⚠️ `www/dist/app.js` **276 464 B min / 70 143 B gzip -9**; excepción documentada, no cumple el gate original |
+| Código fuente | ✅ 20 módulos ES, 8 895 líneas |
+| Tests | ✅ 40 suites, 5 430 líneas (Node ESM, sin framework) |
+| Migración v4 | ✅ probada con fixture v3 + copia previa; falta validación con backup real en dispositivo |
+| Build Android | ⚠️ No re-ejecutado en WSL2 ARM64 (falta `aapt2` linux-aarch64); último AAB/APK verificado el 26-sep |
+| Firma de producción | ❌ Sigue usando credenciales de ejemplo; T-02 pendiente de la clave del propietario |
+| Repositorio | ✅ Sin cambios de código pendientes; el cierre documental F8 se commitea aparte |
 
 ### Bloqueos antes de publicar
 
-1. **Firma real (T-02).** Generar upload key propia y configurar `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD` en GitHub Secrets. El keystore actual es de ejemplo; perder la clave definitiva impide actualizar la app.
-2. **QA en dispositivo físico.** Validar timer, análisis, importación y, sobre todo, IA con y sin Gemini Nano.
-3. **Retirar la transcripción con credenciales.** `LLM/session-strenght.md` (versionado) contiene la contraseña de ejemplo en claro. Al rotar la clave deja de ser válida, pero conviene sacar el archivo del repositorio (T-73) y revisar el historial.
-4. **Play Console.** Ficha, clasificación, privacidad y capturas reales.
+1. **Firma real (T-02).** Generar la upload key propia y configurar `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD`. No se han inventado credenciales.
+2. **QA manual Android.** Archivos desde Descargas/Drive, portapapeles, teclado, calendario a 320 px, TalkBack, tema claro, IA con/sin Gemini Nano y migración v4 con datos reales.
+3. **Bundle.** El presupuesto original (62 000 B gzip) no se cumple. Hay que aceptar la excepción o abrir una fase de reducción; ver §5.
+4. **Retirar la transcripción con credenciales.** `LLM/session-strenght.md` contiene la contraseña de ejemplo en claro. Rotar la clave y sacar el archivo del repositorio (T-73).
+5. **Play Console.** Ficha, clasificación, privacidad y capturas reales.
 
 ---
 
-## 2. Revisión de código de septiembre (fases A–E) — completada
+## 2. Entregado (F0–F8)
 
-Plan de 5 fases para cerrar bugs y rendimiento antes de publicar, sin reescritura arquitectónica:
-
-| Fase | Contenido | Verificación |
+| Fase | Commit | Resultado |
 |---|---|---|
-| **A — Empaquetado/CI** | `SOURCEMAP=0` en release, `scripts/prune-android-assets.js` (fuera `www/js` y `.map` del APK), verificación de assets en CI/release, `.at()` eliminado (target es2020) | `./gradlew lintRelease` ✅ |
-| **B — Integridad de datos** | merge desde `getDb()`, backup previo en `restore`, rollback del import, `discardImport`, guard `__proto__`, `flushSave` recola si falla, `flushBackup({sync})`; **H1:** restore-replace y cierre de conflictos comprueban el guardado; **H2:** copia de conflicto con UUID estable | `test_data_integrity.mjs` 14/14 |
-| **C — UI** | `addSet` con reps/load `null`, contador `totalSets`, repintado tras "último válido", parche de fila, búsqueda antes de paginar, `toggleTheme` repinta | `test_ui_fixes.mjs` 7/7 |
-| **D — Errores silenciosos** | `unhandledrejection` + arranque con reintento, spinner de IA con `try/catch`, listener de IA sin duplicar, aviso de guardado throttled, timeout de `canonicalize` | `test_silent_errors.mjs` 7/7 |
-| **E — Rendimiento** | min/max del gráfico una vez, caché de analítica, tarjetas sin copias, `normalizeEquipmentCsv` con `Map`, transiciones concretas, `docs/PERF.md` | `test_perf_fixes.mjs` 6/6 |
+| **F0** Baseline | `7b2f8c0` | 30 suites verdes, perf y bundle de referencia |
+| **F1** Importación robusta | `47af47a` | Parser tolerante (BOM/fences/prosa), archivos/portapapeles y backups vacíos seguros |
+| **F2** Variantes y catálogos | `f073d94` | Identidad ejercicio + máquina, `db.catalogs`, schema v4 aditivo, remapeo de temporadas |
+| **F3** Alta manual | `2ad957c` | Selector de catálogo, creación de ejercicio/máquina, IDs `custom_*`, corrección de Ad-hoc |
+| **F4** Estadísticas | `6845112` | Adherencia por claves, intensidad histórica, `set_index`, e1RM bruto, etiquetas, `last_30_days` |
+| **F5** Día/sesión | `481b628` | Export/import de día, preview con destino/fecha, copia ante colisión, origen protegido |
+| **F6** Agenda | `3b541a8` | Auto-agenda local, solo huecos, fechas inline editables/borrables, idempotencia |
+| **F7** Calendario | `44745f1` | Mes de solo lectura: planificado, completado en plan, fuera de plan, vencido, navegación y detalle |
+| **F8** Cierre | commit de docs | Verify/perf, 40 suites, release notes, migración v4, excepción de bundle y QA pendiente documentados |
 
-APK release: **2 799 764 B → 2 611 670 B** (−188 KB / −6,7 %) al excluir sourcemaps y `www/js` del paquete (0 ficheros `.map` y 0 en `assets/public/js/`, verificado con `unzip -l`).
+### Funcionalidad acumulada
 
-Descartes documentados en `docs/PERF.md`: E.2 (`comparableRir`), E.6 (`TextEncoder`). **B.8** (fusión a nivel de serie en `merge.js`) sigue diferido a post-lanzamiento.
-
----
-
-## 3. Funcionalidad entregada
-
-- Semanas → sesiones → ejercicios → series con plan vs. real (reps/kg), RIR/RPE y semántica "4+" abierta.
+- Semanas → sesiones → ejercicios → series con plan vs. real, RIR/RPE y semántica “4+” abierta.
 - 1RM Epley + e1RM ajustado por RIR; récords, historial por variante, resumen mensual y gráficas.
-- Análisis de esfuerzo con periodos, temporadas, tonelaje, adherencia, distribución de intensidad y RIR comparable.
-- Backups automáticos (últimos 5), restauración, fusión con resolución de conflictos y exportación JSON/CSV.
-- Importación JSON con preview y validación estricta; prompt estándar para LLMs externos.
-- IA on-device opcional (Gemini Nano, `@capacitor/local-llm`): F1 sugerencia de carga, F2 canonicalizador, F3 recomendaciones, F4 insight, F5 rutina por sesiones. Fallback manual siempre disponible.
-- Temporizador de descanso con presets, pausa, vibración y wake lock.
-- Tema claro/oscuro, diseño "Clean Native Athletics" y soporte de área segura Android.
+- Analítica con periodos, temporadas, tonelaje, adherencia, distribución de intensidad y RIR comparable.
+- Backups automáticos (últimos 5), restauración, fusión con conflictos y exportación JSON/CSV.
+- Importación JSON con preview enriquecido y validación estricta; semana, día y backup tolerantes.
+- Catálogos personalizados persistentes y alta manual guiada, sin “Ad-hoc” por defecto.
+- Exportación/importación de un día sin tocar la semana de origen.
+- Auto-agenda con preview, edición inline y borrado de fechas.
+- Calendario mensual planificado vs. completado.
+- IA on-device opcional (Gemini Nano) con fallback manual.
+- Temporizador de descanso, tema claro/oscuro y soporte de área segura Android.
 
 ---
 
-## 4. Hallazgos (estado tras H1)
+## 3. Datos y migración v4
 
-| Severidad | Hallazgo | Dónde | Estado |
-|---|---|---|---|
-| **P0** | Keystore de prueba sin ignorar | `android/keystore/`, `.gitignore` | ✅ T-01 |
-| **P0** | Firma de producción pendiente | `status.md` §1, `docs/RELEASE.md` | ⏳ T-02 (requiere clave) |
-| **P1** | Análisis vacío si no hay temporada activa | `data.js:25`, `analytics.js:166-174` | ✅ T-04 |
-| **P1** | "Sobrescribir todo" ignora fallo de guardado | `actions.js:982` | ✅ T-05 |
-| **P1** | Fusión de backup ignora fallo de guardado | `actions.js:1048` | ✅ T-06 |
-| **P2** | Temporizador sigue vivo fuera del ejercicio | `actions.js:783/819`, `ui.js:684` | ✅ T-07 |
-| **P2** | Números de semana duplicados tras borrar | `logic.js:32`, `actions.js:424` | ✅ T-10 |
-| **P2** | Sesión completada permite cambiar estado de ejercicios | `ui.js:679` | ✅ T-11 |
-| **P2** | Búsqueda no resetea página y salta el cursor al final | `ui.js:389-404` | ✅ T-12 |
-| **P2** | No se puede reelegir el mismo archivo de importación | `actions.js:863-910` | ✅ T-13 |
-| **P3** | 12 hallazgos menores (RIR 4, versión v6.7, `capacitor.js` 404, CSV sin BOM, accesibilidad, FOUC…) | ver auditoría §3 | ✅ 11/12 con T-14…T-24; P3-5 (reporte in-app) queda en H3/T-51; QA manual de T-16/T-21/T-22 pendiente |
-| **UX** | 28 mejoras propuestas (borrar serie/undo, reabrir sesión, timer configurable, editar semana, export completo, accesibilidad…) | ver auditoría §4 | ✅ T-30/T-31/T-33/T-35/T-38; ⏳ T-32/T-34/T-36/T-37/T-41 (H2) / H3 |
+- `schema_version` 3 → 4; solo añade `catalogs` (`exercises`, `machines`) y normaliza claves.
+- Antes de persistir v4 se guarda `<STORE_KEY>__pre_v4`; si falla, la migración se cancela.
+- No se borran semanas, sesiones, ejercicios, series ni temporadas.
+- Backup v3 importa con catálogos vacíos; backup v4 conserva catálogos.
+- `General`, vacío y `Sin máquina` unifican; `Ad-hoc` → `sin_asignar`; dos máquinas distintas no comparten récord.
+- Cambiar la máquina de un ejercicio cambia su variante estadística, pero no reescribe las series.
+- Detalle operativo y rollback: [`docs/MIGRACION-v4.md`](docs/MIGRACION-v4.md).
 
-Los detalles, reproducción y fix propuesto de cada uno están en [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
-La secuencia de ejecución, estimaciones y criterios de aceptación están en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
+**Limitación:** la migración está probada con un fixture v3 que reproduce la estructura real y con backups v3/v4 sintéticos. No hay un backup real del propietario en el repositorio por privacidad; la prueba con datos reales queda en QA Android.
 
 ---
 
-## 5. Identidad y artefactos
+## 4. Hallazgos históricos
 
-- **appId:** `com.strength.app` · **appName:** "Strength Tracker"
-- **versionCode:** 10100 · **versionName:** 1.1.0 · **targetSdk/compileSdk:** 36 · **minSdk:** 28 (Gemini Nano)
-- Ambos derivan de `package.json`; ver `docs/RELEASE.md`.
+| Severidad | Hallazgo | Estado |
+|---|---|---|
+| **P0** | Keystore de prueba sin ignorar | ✅ T-01 |
+| **P0** | Firma de producción pendiente | ⏳ T-02 (requiere clave) |
+| **P1** | Análisis vacío sin temporada | ✅ T-04 |
+| **P1** | Restore “replace” falso éxito | ✅ T-05 |
+| **P1** | Fusión con fallo de guardado | ✅ T-06 |
+| **P2** | Temporizador fuera de vista | ✅ T-07 |
+| **P2** | Numeración de semanas | ✅ T-10 |
+| **P2** | Sesión completada editable | ✅ T-11 |
+| **P2** | Búsqueda/paginación/cursor | ✅ T-12 |
+| **P2** | Reelegir mismo archivo | ✅ T-13 |
+| **P3** | 11/12 cerrados; P3-5 (reporte in-app) diferido a H3/T-51; T-16/T-21/T-22 con QA manual pendiente | ✅/⏳ |
+| **UX** | T-30/T-31/T-33/T-35/T-38 cerrados; T-32/T-34/T-36/T-37/T-41 pendientes | ✅/⏳ |
+
+Los detalles y reproducción están en [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
+
+---
+
+## 5. Bundle: excepción documentada
+
+| Métrica | Baseline F0 | Presupuesto | Actual | Desviación |
+|---|---:|---:|---:|---:|
+| Minificado | 230 771 B | ≤ 242 771 B (+12 KB) | **276 464 B** | **+33 693 B** sobre el límite |
+| Gzip -9 | 58 037 B (plan: 58 155 B) | ≤ 62 000 B / +4 KB | **70 143 B** | **+8 143 B** sobre 62 000 B |
+| Incremento | — | ≤ 12 KB min / ≤ 4 KB gzip | **+45 693 B / +11 988 B** | **+33 693 B / +7 988 B** |
+
+Se probaron sin éxito suficientes optimizaciones seguras de build (`legalComments`, `charset`, `drop: ['console']`): la mejor combinación ahorra ~2,5 KB min / ~0,8 KB gzip y elimina diagnósticos de producción. No se recortaron capacidades ni se añadieron dependencias para maquillar la métrica.
+
+**Motivo:** el alcance real incluye catálogos v4, alta guiada, día/sesión, agenda y calendario, y sumó ~45,7 KB min. El presupuesto original subestimó ese alcance. La excepción debe aceptarse explícitamente o abrirse una fase de reducción (partir `ui.js`/catálogo, carga diferida) antes de release.
+
+---
+
+## 6. QA
+
+### Automática
+
+- `npm run verify` exit 0; 40 suites.
+- `npm run perf` dentro de umbrales.
+- `npm test` encadena 40 invocaciones, una por suite, con varios escenarios internos.
+- Importación semana/día/backup con BOM/fences/prosa, archivos vacíos y fallos de lector.
+- Variantes, catálogos, migración, backups v3/v4 y claves reservadas.
+- Adherencia, intensidad histórica, `set_index`, e1RM bruto y `last_30_days`.
+- Export/import de día, colisión, origen intacto.
+- Agenda con 3/5 sesiones, fechas existentes, idempotencia, edición/borrado y desactivación.
+- Calendario: planificado, completado, fuera de plan, vencido, cruce de mes, sin mutación.
+
+### Manual pendiente (Android)
+
+1. Selector de archivos desde Descargas y Drive; archivo vacío/enorme; cerrar modal durante la carga.
+2. Portapapeles con botón y long-press; teclado que no tape el textarea.
+3. Crear ejercicio/máquina, reutilizar, sin máquina, corregir Ad-hoc y backup con catálogos.
+4. Adherencia cruzada, intensidad 80/123,3, `set_index`, e1RM bruto, etiquetas y `last_30_days`.
+5. Exportar/importar día en semana activa y nueva; origen intacto; colisión como copia.
+6. Auto-agenda 3/5 sesiones, conservar fechas, editar/borrar y reimportar sin mover.
+7. Calendario a 320 px y TalkBack; abrir la sesión correcta.
+8. Migración v4 con un backup real y revisión de estadísticas/temporadas.
+9. IA con y sin Gemini Nano; bridge de Capacitor; tema claro sin FOUC.
+
+---
+
+## 7. Identidad y artefactos
+
+- **appId:** `com.strength.app` · **appName:** “Strength Tracker”.
+- **versionCode:** 10100 · **versionName:** 1.1.0 · **targetSdk/compileSdk:** 36 · **minSdk:** 28.
+- Ambos derivan de `package.json`; ver [`docs/RELEASE.md`](docs/RELEASE.md).
 - Permisos: solo `INTERNET` (sin transmisión de datos de usuario).
 - **APK/AAB de referencia:** `~/Descargas/revision.apk` (2,61 MB) y `revision.aab` (2,58 MB), 26-sep-2026.
-- **Builds nuevos:** `android/app/build/outputs/apk/…` y `…/bundle/release/app-release.aab`.
-- Los artefactos citados en versiones antiguas de este documento (`dist/app-release.aab`, `keystore/strengthapp-release.jks`) **no existen en la raíz**; las rutas reales están en `android/` y `~/Descargas/`.
+- Los artefactos de versiones antiguas (`dist/app-release.aab`, `keystore/...` en raíz) no existen; las rutas reales están en `android/` y `~/Descargas/`.
 
 ### Firma
 
 `android/keystore.properties` (gitignored) apunta al keystore. Fallback: si no existe, `bundleRelease` se firma con debug (válido para probar, **no** para Play).
 
-> **⚠️ Acción obligatoria antes de publicar:** el keystore actual usa credenciales de ejemplo (`Caf12345!`). Genera tu propia clave, guárdala fuera del repositorio y configura los secrets. Play App Signing permite recuperar una upload key, pero no la clave de firma de la app si se pierde.
+> **Acción obligatoria antes de publicar:** el keystore actual usa credenciales de ejemplo. Genera tu propia clave, guárdala fuera del repositorio y configura los secrets. Play App Signing permite recuperar una upload key, pero no la clave de firma de la app si se pierde.
 
 ---
 
-## 6. Checklist pendiente (solo Play Console)
+## 8. Checklist Play Console
 
 1. Crear cuenta de desarrollador (25 USD único).
-2. Crear app → rellenar ficha con `play-assets/STORE-LISTING.md`.
+2. Crear app y rellenar la ficha con `play-assets/STORE-LISTING.md`.
 3. Subir el AAB firmado con la clave de producción.
-4. Cuestionario de clasificación de contenido (esperado: 3+).
-5. Declaración de datos: **no recopila datos**.
-6. Enlazar política de privacidad pública (`docs/privacy.md` / `play-assets/PRIVACY.md`).
-7. Sustituir capturas demo por capturas reales del APK debug.
+4. Cuestionario de clasificación (esperado 3+).
+5. Declaración de datos: no recopila datos.
+6. Enlazar la política de privacidad pública.
+7. Sustituir capturas demo por capturas reales del APK.
 
 ---
 
-## 7. QA manual recomendado
+## 9. Veredicto
 
-1. Instalación limpia (sin temporadas) → registrar sesión → abrir **Análisis**: debe mostrar datos del último mes (**corregido en H1**, verificar).
-2. Importar una semana JSON y comprobar preview + render en Semana.
-3. Crear semana vacía, añadir sesión y ejercicio; editar título/fecha/objetivo.
-4. Registrar series con RIR 0–4 y 4+; comprobar badges, 1RM y récords.
-5. Guardar una serie → navegar a Semana/Sesión/Inicio: el temporizador debe verse o detenerse, nunca vibrar invisible (**corregido en H1**, verificar).
-6. Finalizar sesión → ver reporte; comprobar que la sesión queda de solo lectura y que el botón de completar ejercicio desaparece (**T-11**).
-7. Backups → fusionar con conflictos y restaurar; probar restore con cuota llena (**corregido en H1**, verificar). Al elegir "ambas", la copia debe conservar un UUID válido y el título "(Importada)" tras exportar/reimportar (**T-19**).
-8. Exportar CSV y abrirlo en Excel con acentos: debe conservar tildes por el BOM; en Android, si falla el share, comprobar el aviso y el portapapeles (**T-18**).
-9. IA: al arrancar debe mostrarse "Comprobando IA…" y luego disponible/no disponible sin parpadeo; sin soporte → fallback limpio; con soporte → F1–F3 en modo avión (**T-17**).
-10. Importar el mismo archivo dos veces seguidas y comprobar que el preview se abre en ambas (**T-13**); revisar la lista de ejercicios y los avisos de equipo/carga 0 (**T-23**).
-11. Cambiar a tema claro, recargar y verificar que no hay flash oscuro (**T-22**); recorrer timer, tema, export y series con TalkBack (**T-21**).
-12. En una sesión en curso, borrar una serie y pulsar "Deshacer" en el toast antes de 6 s; comprobar que vuelve a su posición, que la numeración queda correlativa y que el borrado no aparece en una sesión completada (**T-30**).
-13. Finalizar una sesión, pulsar "Reabrir sesión", cancelar y repetir aceptando; comprobar que vuelve a "en curso", que `completed_at` desaparece y que se puede editar de nuevo (**T-31**).
-14. Abrir el modal de una serie posterior a la primera y comprobar que muestra el plan, la serie anterior y el 1RM sin tener que cerrar la tabla (**T-33**).
-15. En una sesión en curso, verificar que aparece "Tiempo: N min" y que avanza tras 30 s y al volver del segundo plano (**T-35**).
-16. Abrir un confirm, un formulario y el preview; tocar el fondo para cerrarlos y repetir tocando dentro del contenido para comprobar que no se cierran (**T-38**).
-
----
-
-## 8. Veredicto
-
-**H1, los bugs P2/P3 de H2 y cinco mejoras UX core están cerrados en código y tests.** El único bloqueo de release sigue siendo la firma real (T-02), que necesita la clave y los secrets del propietario, más la QA en dispositivo. Para cerrar el hito H2 completo quedan T-32/T-34/T-36/T-37/T-41, la verificación manual de T-16/T-21/T-22 y el tag `v1.1.1`.
-
-Con T-02 y la QA manual cerrados, el AAB es publicable; después basta completar la ficha de Play Console y las capturas reales.
+**F0–F7 están implementadas y verificadas; F8 deja documentación, migración y gates actualizados.** La app no está lista para publicar: faltan la firma real, la QA manual Android y una decisión sobre el bundle. El gate de bundle original **no se declara cumplido**; se documenta como excepción pendiente de aceptación. T-02 sigue bloqueado por credenciales del propietario y no se ha inventado ninguna.

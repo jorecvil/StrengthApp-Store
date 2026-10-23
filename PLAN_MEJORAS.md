@@ -1,8 +1,9 @@
 # Plan de mejora — Strength Tracker
 
 > **Plan maestro vivo.** Marca cada tarea cuando se complete. Cada fase deja la app en estado publicable.
-> Fases 0–4 completadas ✅ (release v1.1.0) · **Fase 5 abierta:** correcciones y usabilidad post-lanzamiento
+> Fases 0–4 completadas ✅ (release v1.1.0) · **Plan completo F0–F8 implementado** (F1–F7 con commits propios; F8 documentado) · **Fase 5 abierta:** correcciones y usabilidad post-lanzamiento
 > (backlog en [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md)).
+> Migración v4: [`docs/MIGRACION-v4.md`](docs/MIGRACION-v4.md).
 
 ---
 
@@ -163,18 +164,38 @@ Detalle técnico en [`docs/IA-ONDEVICE.md`](docs/IA-ONDEVICE.md).
 - [x] UX: borrar serie individual + undo — T-30
 - [x] UX: contexto del plan en el modal de serie — T-33
 - [x] UX: cronómetro de sesión y cierre de modales tocando fuera — T-35/T-38
-- [x] Tests de los huecos: numeración, sesión bloqueada, reapertura, borrado/undo, búsqueda, archivos, versión, assets, UI P3, formularios y confirms (30 suites en total)
+- [x] Tests de los huecos: numeración, sesión bloqueada, reapertura, borrado/undo, búsqueda, archivos, versión, assets, UI P3, formularios y confirms (40 suites en total tras F1–F7)
+
+### 5.2b Plan completo F0–F8 (2026-10)
+
+- [x] **F0** Baseline, fixtures y red de seguridad
+- [x] **F1** Importación tolerante de semana/backup/día, archivos y portapapeles
+- [x] **F2** Identidad de variantes, catálogos v4 y migración aditiva con copia previa
+- [x] **F3** Alta manual de ejercicio/máquina y corrección de “Ad-hoc”
+- [x] **F4** Adherencia por claves, intensidad histórica, `set_index`, e1RM bruto y etiquetas
+- [x] **F5** Export/import de día con preview, destino y protección del origen
+- [x] **F6** Auto-agenda local, solo huecos, fechas inline editables y borrables
+- [x] **F7** Calendario mensual de planificado/completado/fuera de plan/vencido
+- [x] **F8** Verify/perf, 40 suites, CHANGELOG, migración v4 y release notes
+- [ ] **F8** QA manual Android (dispositivo físico) — bloqueada
+- [ ] **F8** Bundle: aceptar excepción o abrir reducción — decisión pendiente
+- [ ] **T-55/T-74** Multi-semana y E2E Android — fuera de alcance
 
 ### 5.3 Medio plazo
 
 - [ ] Editar metadatos de semana y borrar/duplicar/mover sesiones
 - [ ] Temporizador configurable (auto-inicio, duración recordada, sonido)
-- [ ] Exportar BD completa + "crear backup ahora"; importar varias semanas
-- [ ] Historial con orden/filtros; agenda con `scheduled_date`
+- [x] Exportar/importar un día completo con preview y destino (F5)
+- [ ] Exportar BD completa + "crear backup ahora"; importar varias semanas (T-55)
+- [ ] Historial con orden/filtros
+- [x] Agenda con `scheduled_date`, auto-programación no destructiva y calendario mensual (F6/F7)
+- [x] Catálogos personalizados persistentes y alta manual guiada (F2/F3)
+- [x] Adherencia, intensidad histórica, `set_index`, e1RM bruto y `last_30_days` (F4)
 - [x] Accesibilidad base: `aria-label`/`aria-pressed` en timer, tema, export y checks — T-21 (QA TalkBack pendiente)
 - [x] Tema sin FOUC: aplicar el tema antes del primer pintado — T-22 (opción "Sistema" en T-41)
-- [ ] Partir `ui.js`/`actions.js` y añadir E2E de Android
+- [ ] Partir `ui.js`/`actions.js` y añadir E2E de Android (T-74)
 - [ ] Diferidos ya conocidos: B.8 (merge por serie), E.2, E.6; validar F1–F3 en dispositivo físico
+- [ ] Reducir bundle o aceptar la excepción documentada (276 464 B min / 70 143 B gzip -9)
 
 ---
 

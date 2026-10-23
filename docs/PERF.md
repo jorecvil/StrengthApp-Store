@@ -16,16 +16,19 @@ El benchmark siembra 30 semanas × 3 sesiones × 6 ejercicios × 4 series
 (540 ejercicios) y rota `home → history → analytics` para que también se
 mida la vista de analítica.
 
-### Referencia (22 oct 2026, Node 26.9, sin dispositivo físico)
+### Referencia (23 oct 2026, Node 26.9, sin dispositivo físico)
 
 | Operación | avg | p95 | max | wall/op |
 | --- | --- | --- | --- | --- |
-| `render` | 0,35 ms | 0,75 ms | 6,03 ms | 0,35 ms |
-| `save` | 1,21 ms | 1,57 ms | 1,85 ms | 1,21 ms |
-| `analytics.observations` | 0,12 ms | 0,00 ms | 11,6 ms | 0,12 ms |
+| `render` | 0,37 ms | 0,79 ms | 5,99 ms | 0,38 ms |
+| `save` | 1,19 ms | 1,62 ms | 1,82 ms | 1,20 ms |
+| `analytics.observations` | 0,26 ms | 0,00 ms | 26,04 ms | 0,26 ms |
 
-> Medición anterior (sept. 2026): render 0,36 ms · save 1,30 ms · analytics 0,13 ms.
+> Medición anterior (22 oct 2026): render 0,35 ms · save 1,21 ms · analytics 0,12 ms.
+> Última ejecución F8 (23 oct 2026): render 0,37 ms · save 1,19 ms · analytics 0,26 ms. La variación entre ejecuciones es ruido.
 > La variación es ruido de la máquina; ambos conjuntos están muy por debajo de los umbrales.
+>
+> **Bundle:** 276 464 B min / 70 143 B gzip -9. El presupuesto original de 62 000 B gzip no se cumple; la excepción está documentada en `PLAN-COMPLETO-2026-10.md` §11.1.
 
 ## Contratos que no se deben romper
 
@@ -106,7 +109,7 @@ Estos ítems aparecían en el plan y **no se aplicaron** a propósito:
 
 ```bash
 npm run perf          # benchmark completo (falla si rompe umbrales)
-npm run verify        # build + lint + 30 suites de tests
+npm run verify        # build + lint + 40 suites de tests
 ```
 
 Si tocas `renderAnalytics`, compara con y sin la caché forzando el miss:

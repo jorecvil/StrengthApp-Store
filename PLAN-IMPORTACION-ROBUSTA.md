@@ -2,9 +2,9 @@
 
 > **Anexo detallado de la Fase F1 del [Plan completo 2026-10](PLAN-COMPLETO-2026-10.md).**
 
-**Fecha:** 2026-10-23  
-**Estado:** Propuesto. Sin código implementado.  
-**Ámbito:** semana JSON, backup JSON, portapapeles y selección de archivos.  
+**Fecha:** 2026-10-23
+**Estado:** **Implementado en F1** (`47af47a`), verificado con las 40 suites actuales.
+**Ámbito:** semana JSON, backup JSON, portapapeles y selección de archivos.
 **Fuera de ámbito:** importación de día/sesión, auto-agenda, calendario, estadísticas, creación manual de ejercicios/máquinas y catálogos personalizados. El parser dejará preparado el tipo `session`, pero su UI se implementará en otro bloque.
 
 **Regla de oro:** cada fase debe dejar la app en un estado funcional y verificable. Si una fase falla, se revierte su commit y las fases anteriores siguen funcionando.
@@ -18,7 +18,7 @@
 | **OI-01** | Aceptar BOM, fences Markdown y prosa alrededor del JSON | Semana y backup importan los cuatro formatos; test dedicado |
 | **OI-02** | Cero errores no capturados en pegado/archivo | Ningún `unhandledrejection` en los caminos probados |
 | **OI-03** | Cero pérdida de datos por importación | Un backup vacío o inválido no puede sobrescribir la BD |
-| **OI-04** | Compatibilidad total con JSON válido actual | Los 30 suites actuales siguen verdes sin cambios funcionales |
+| **OI-04** | Compatibilidad total con JSON válido actual | Las 40 suites actuales siguen verdes sin cambios funcionales |
 | **OI-05** | Un solo parser y un solo lector de archivos | No duplicar lógica entre semana, backup y futuras sesiones |
 | **OI-06** | Feedback correcto por tipo de importación | Semana dice “Importar”; backup dice “Fusionar o Sobrescribir” |
 | **OI-07** | Tests primero | Cada fase entra con un test que falla antes del fix |
@@ -234,7 +234,7 @@ Si el tipo no coincide:
    npm run perf
    git status --short
    ```
-2. Anotar bundle actual: `230 771 B min / 58 155 B gzip`.
+2. Anotar bundle actual: `276 464 B min / 70 143 B gzip -9` (excepción documentada; baseline F0: 230 771 B / 58 155 B).
 3. Crear tests que fallen:
    - `tests/test_import_payload.mjs`
    - `tests/test_clipboard_import.mjs`

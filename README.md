@@ -88,10 +88,10 @@ StrengthApp-Store/
 ├── www/                       # Aplicación Web (Offline-first)
 │   ├── index.html             # Shell mínimo: carga CSS + dist/app.js
 │   ├── css/styles.css         # Sistema de diseño "Clean Native Athletics"
-│   ├── js/                    # 17 módulos ES (app, ui, actions, logic, analytics, ai…)
+│   ├── js/                    # 20 módulos ES (app, ui, actions, logic, analytics, calendar…)
 │   └── dist/app.js            # Bundle IIFE generado por esbuild
 ├── android/                   # Proyecto Android nativo (Capacitor 8)
-├── tests/                     # 30 suites Node ESM (sin framework)
+├── tests/                     # 40 suites Node ESM (sin framework)
 ├── scripts/                   # build, prune de assets, benchmark, setup de entorno
 ├── docs/                      # Documentación para GitHub Pages (Privacy, Prompt IA, Release, PERF)
 ├── .github/workflows/         # CI/CD (Lint, Tests, Build AAB, GitHub Pages)
@@ -133,15 +133,21 @@ La comprobación local completa se ejecuta con:
 npm run verify
 ```
 
-Este comando genera el bundle, verifica su presencia, ejecuta ESLint y las **28
+Este comando genera el bundle, verifica su presencia, ejecuta ESLint y las **40
 suites** automatizadas actuales. Áreas cubiertas:
 
 - seguridad e integridad (XSS, validación, merge, backups, cuota);
-- analítica, caché de analítica, RIR, temporadas y migración de esquema;
-- numeración de semanas, bloqueo y reapertura de sesión, borrado/undo de series, búsqueda y archivos de importación;
+- analítica, caché de analítica, RIR, temporadas y migración de esquema v4;
+- variantes por ejercicio + máquina, catálogos personalizados y alta manual;
+- importación tolerante de semana/día/backup, archivos y portapapeles;
+- export/import de un día, auto-agenda y fechas editables;
+- calendario planificado/completado/fuera de plan/vencido;
+- numeración de semanas, bloqueo y reapertura de sesión, borrado/undo de series, búsqueda y archivos;
 - dispatcher de cambios, ausencia de manejadores inline y de diálogos nativos;
 - debounce de guardado, preview de importación, integridad de datos y auditoría;
 - versión/assets, formularios, confirms, IA on-device con mocks, rendimiento y regresiones heredadas.
+
+> **Migración v4:** si actualizas desde la versión anterior, lee [`docs/MIGRACION-v4.md`](docs/MIGRACION-v4.md). La app guarda una copia `__pre_v4` antes de migrar.
 
 Benchmark de rendimiento (falla si `render` ≥ 500 ms o `save` ≥ 50 ms):
 
