@@ -1542,7 +1542,8 @@ export const ui = {
             setTimeout(() => {
                 const filled = String(target.value || '').trim();
                 if (filled.length > 0) {
-                    ui.toast(`✓ Pegado (${filled.length} caracteres) · pulsa Importar`);
+                    const next = id === 'backupJsonInput' ? 'Fusionar o Sobrescribir' : 'Importar';
+                    ui.toast(`✓ Pegado (${filled.length} caracteres) · pulsa ${next}`);
                 }
             }, 0);
         });
@@ -1704,8 +1705,12 @@ export const ui = {
                 case 'selectAnalyticsPeriod': actions.selectAnalyticsPeriod(target.value); break;
                 case 'selectAnalyticsVariant': actions.selectAnalyticsVariant(target.value); break;
                 case 'updateScheduledDate': actions.updateScheduledDate(target.value); break;
-                case 'handleFileSelect': actions.handleFileSelect(target); break;
-                case 'handleBackupFileSelect': actions.handleBackupFileSelect(target); break;
+                case 'handleFileSelect':
+                    await actions.handleFileSelect(target).catch((error) => console.warn('Error al cargar archivo:', error));
+                    break;
+                case 'handleBackupFileSelect':
+                    await actions.handleBackupFileSelect(target).catch((error) => console.warn('Error al cargar backup:', error));
+                    break;
                 case 'updateSessionNote':
                     logic.updateSessionNote(get('weekId'), get('sessionId'), target.value);
                     break;

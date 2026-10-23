@@ -8,8 +8,10 @@
 import { MAX_IMPORT_BYTES, ID_PATTERN, MAX_ID_LENGTH, DB_SCHEMA_VERSION } from './config.js';
 import { utils } from './utils.js';
 import { normalizeExerciseId, normalizeEquipmentCsv } from './exerciseCatalog.js';
+import { importPayload } from './importPayload.js';
 
 const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
+const RESERVED_IDS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export const validate = {
     /**
@@ -42,14 +44,9 @@ export const validate = {
         if (!str || typeof str !== 'string') throw new Error("Entrada vacía o no es texto");
         if (str.length > MAX_IMPORT_BYTES) throw new Error("El archivo excede el tamaño máximo permitido (5 MB)");
 
-        let obj;
-        try {
-            obj = JSON.parse(str);
-        } catch(e) {
-            throw new Error(`JSON malformado: ${e.message}`, { cause: e });
-        }
-
-        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error("El JSON debe contener un objeto");
+        // [F1] Parser único: acepta JSON puro, BOM, fences y prosa.
+        const obj = importPayload.parse(str, { maxChars: MAX_IMPORT_BYTES });
+        importPayload.assertType(importPayload.detectType(obj), 'week');
 
         // week_ref debe ser objeto, no array
         const weekObj = obj.week_ref || obj.week;
@@ -75,17 +72,14 @@ export const validate = {
     backupJSON: async (str) => {
         if (!str || typeof str !== 'string') throw new Error("Entrada de backup vacía");
         if (str.length > MAX_IMPORT_BYTES * 2) throw new Error("El archivo de backup supera el límite permitido");
-        
-        let obj;
-        try {
-            obj = JSON.parse(str);
-        } catch(e) {
-            throw new Error(`Backup JSON malformado: ${e.message}`, { cause: e });
-        }
+
+        // [F1] Mismo parser tolerante que la importación de semana.
+        const obj = importPayload.parse(str, { maxChars: MAX_IMPORT_BYTES * 2 });
+        importPayload.assertType(importPayload.detectType(obj), 'backup');
         await yieldToMain();
-        
+
         if (!obj || typeof obj !== 'object') throw new Error("Formato de backup inválido");
-        
+
         let extractedData = null;
         if (obj.backup_meta && obj.data) {
             extractedData = obj.data;
@@ -95,10 +89,13 @@ export const validate = {
             extractedData = obj.backups[0].data;
         }
         
-        if (!extractedData || !extractedData.weeks || typeof extractedData.weeks !== 'object') {
+        if (!extractedData || !extractedData.weeks || typeof extractedData.weeks !== 'object' || Array.isArray(extractedData.weeks)) {
             throw new Error("El archivo no contiene semanas válidas");
         }
-        
+        if (Object.keys(extractedData.weeks).length === 0) {
+            throw new Error("El archivo no contiene semanas válidas");
+        }
+
         const cleanWeeks = {};
         const weekEntries = Object.entries(extractedData.weeks);
         let skipped = 0;
@@ -143,6 +140,9 @@ export const validate = {
     sanitizeWeekObject: (raw) => {
         const rawWeek = raw.week || raw.week_ref || {};
         const weekId = validate.id(rawWeek.week_id, 'week_id');
+        if (RESERVED_IDS.has(weekId)) {
+            throw new Error(`week_id reservado: ${weekId}`);
+        }
         let weekNum = parseInt(rawWeek.week_number, 10);
         if (isNaN(weekNum) || weekNum < 1) weekNum = 1;
 

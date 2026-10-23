@@ -28,9 +28,123 @@ const ui_focusAndGuide = async (ta, message) => {
     const { ui } = await import('./ui.js');
     ui.toast(message);
     if (ta) {
-        try { ta.focus({ preventScroll: true }); } catch (_e) { ta.focus(); }
+        try { ta.focus({ preventScroll: true }); } catch (_e) {
+            try { ta.focus(); } catch (_ignored) { /* noop */ }
+        }
         try { ta.select(); } catch (_e) { /* noop */ }
     }
+};
+
+// [F1] Un único lector de archivos para semana y backup. Evita carreras
+// cuando el usuario elige un segundo archivo antes de que termine el primero.
+const FILE_READ_TOKENS = new WeakMap();
+
+const resetFileInput = (input) => {
+    try { input.value = ''; } catch (_e) { /* noop */ }
+};
+
+const readFileText = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => resolve(String(event?.target?.result ?? reader.result ?? ''));
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+    reader.onabort = () => reject(new Error('Lectura cancelada'));
+    try {
+        reader.readAsText(file);
+    } catch (error) {
+        reject(error);
+    }
+});
+
+const loadFileIntoTextarea = async (input, { targetId, maxBytes, label }) => {
+    const file = input?.files?.[0];
+    if (!file) return { ok: false, reason: 'empty' };
+
+    const token = Symbol('file-read');
+    FILE_READ_TOKENS.set(input, token);
+    const isCurrent = () => FILE_READ_TOKENS.get(input) === token;
+    const reset = () => {
+        if (isCurrent()) resetFileInput(input);
+    };
+
+    if (file.size > maxBytes) {
+        reset();
+        const { ui } = await import('./ui.js');
+        ui.toast(`⚠️ El ${label} excede el tamaño máximo (${(file.size / 1024 / 1024).toFixed(1)} MB)`);
+        return { ok: false, reason: 'too-large' };
+    }
+
+    let text;
+    try {
+        text = await readFileText(file);
+    } catch (error) {
+        reset();
+        const { ui } = await import('./ui.js');
+        ui.toast('⚠️ Error al leer archivo');
+        return { ok: false, reason: 'read-error', error };
+    }
+
+    if (!isCurrent()) return { ok: false, reason: 'superseded' };
+    reset();
+
+    const target = document.getElementById(targetId);
+    if (!target) {
+        const { ui } = await import('./ui.js');
+        ui.toast('⚠️ La ventana de importación se cerró');
+        return { ok: false, reason: 'no-target' };
+    }
+
+    target.value = text;
+    const { ui } = await import('./ui.js');
+    ui.toast('✓ Archivo cargado');
+    return { ok: true, text };
+};
+
+const CLIPBOARD_TIMEOUT_MS = 1500;
+
+const readClipboardText = async (ta) => {
+    const clipboard = globalThis.navigator?.clipboard;
+    if (!clipboard || typeof clipboard.readText !== 'function') {
+        await ui_focusAndGuide(ta, '⚠️ Mantén pulsado el área y elige Pegar');
+        return null;
+    }
+
+    let timer;
+    try {
+        const text = await Promise.race([
+            clipboard.readText(),
+            new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error('timeout')), CLIPBOARD_TIMEOUT_MS);
+            })
+        ]);
+        return typeof text === 'string' ? text : '';
+    } catch (error) {
+        console.warn('Error al leer portapapeles:', error);
+        await ui_focusAndGuide(ta, '⚠️ Mantén pulsado el área y elige Pegar');
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
+const pasteIntoTextarea = async ({ targetId, emptyMessage, successMessage }) => {
+    const ta = document.getElementById(targetId);
+    if (!ta) {
+        const { ui } = await import('./ui.js');
+        ui.toast('⚠️ La ventana de importación se cerró');
+        return { ok: false, reason: 'no-target' };
+    }
+
+    const text = await readClipboardText(ta);
+    if (text === null) return { ok: false, reason: 'clipboard-error' };
+    if (text.trim() === '') {
+        await ui_focusAndGuide(ta, emptyMessage);
+        return { ok: false, reason: 'empty' };
+    }
+
+    ta.value = text;
+    const { ui } = await import('./ui.js');
+    ui.toast(successMessage);
+    return { ok: true, text };
 };
 
 export const actions = {
@@ -864,106 +978,26 @@ export const actions = {
         restTimer.start(90);
         ui.bindTimerBar();
     },
-    pasteFromClipboard: async () => {
-        const ta = document.getElementById('jsonInput');
-        const fill = async (text) => {
-            if (!ta) return;
-            ta.value = text;
-            const { ui } = await import('./ui.js');
-            ui.toast('✓ Pegado · revisa y pulsa Importar');
-        };
-        // [Paste-fix] Algunas WebViews se quedan colgadas indefinidamente en
-        // `clipboard.readText()`. Limitamos a 1,5 s con Promise.race y, ante
-        // cualquier fallo, llevamos al usuario al textarea (long-press / Ctrl+V).
-        const clipboardRead = () => navigator.clipboard.readText();
-        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1500));
-        try {
-            const text = await Promise.race([clipboardRead(), timeout]);
-            if (!text || text.trim() === '') { ui_focusAndGuide(ta, '⚠️ Portapapeles vacío · mantén pulsado el área para pegar'); return; }
-            await fill(text);
-        } catch (err) {
-            console.warn('Error al leer portapapeles:', err);
-            ui_focusAndGuide(ta, '⚠️ Mantén pulsado el área y elige Pegar');
-        }
-    },
-    pasteBackupFromClipboard: async () => {
-        const ta = document.getElementById('backupJsonInput');
-        const fill = async (text) => {
-            if (!ta) return;
-            ta.value = text;
-            const { ui } = await import('./ui.js');
-            ui.toast('✓ Pegado · revisa y pulsa Importar / Restaurar');
-        };
-        const clipboardRead = () => navigator.clipboard.readText();
-        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1500));
-        try {
-            const text = await Promise.race([clipboardRead(), timeout]);
-            if (!text || text.trim() === '') { ui_focusAndGuide(ta, '⚠️ Portapapeles vacío · mantén pulsado el área para pegar'); return; }
-            await fill(text);
-        } catch (err) {
-            console.warn('Error al leer portapapeles:', err);
-            ui_focusAndGuide(ta, '⚠️ Mantén pulsado el área y elige Pegar');
-        }
-    },
-    handleFileSelect: async (input) => {
-        const file = input.files[0];
-        if(!file) return;
-        // [T-13] Limpiar el input permite volver a elegir el mismo archivo
-        // (el evento change no se dispara si el valor no cambia).
-        const resetInput = () => { try { input.value = ''; } catch (_e) { /* noop */ } };
-        if (file.size > MAX_IMPORT_BYTES) {
-            resetInput();
-            const { ui } = await import('./ui.js');
-            ui.toast(`⚠️ El archivo excede el tamaño máximo (${(file.size / 1024 / 1024).toFixed(1)} MB)`);
-            return;
-        }
-        const reader = new FileReader();
-        return new Promise((resolve, reject) => {
-            reader.onload = async (e) => {
-                document.getElementById('jsonInput').value = e.target.result;
-                resetInput();
-                const { ui } = await import('./ui.js');
-                ui.toast("✓ Archivo cargado");
-                resolve();
-            };
-            reader.onerror = async () => {
-                resetInput();
-                const { ui } = await import('./ui.js');
-                ui.toast("⚠️ Error al leer archivo");
-                reject();
-            };
-            reader.readAsText(file);
-        });
-    },
-    handleBackupFileSelect: async (input) => {
-        const file = input.files[0];
-        if(!file) return;
-        // [T-13] Mismo reset que en la importación de semanas.
-        const resetInput = () => { try { input.value = ''; } catch (_e) { /* noop */ } };
-        if (file.size > MAX_IMPORT_BYTES * 2) {
-            resetInput();
-            const { ui } = await import('./ui.js');
-            ui.toast(`⚠️ El archivo de backup excede el tamaño máximo (${(file.size / 1024 / 1024).toFixed(1)} MB)`);
-            return;
-        }
-        const reader = new FileReader();
-        return new Promise((resolve, reject) => {
-            reader.onload = async (e) => {
-                document.getElementById('backupJsonInput').value = e.target.result;
-                resetInput();
-                const { ui } = await import('./ui.js');
-                ui.toast("✓ Archivo cargado");
-                resolve();
-            };
-            reader.onerror = async () => {
-                resetInput();
-                const { ui } = await import('./ui.js');
-                ui.toast("⚠️ Error al leer archivo");
-                reject();
-            };
-            reader.readAsText(file);
-        });
-    },
+    pasteFromClipboard: async () => pasteIntoTextarea({
+        targetId: 'jsonInput',
+        emptyMessage: '⚠️ Portapapeles vacío · mantén pulsado el área para pegar',
+        successMessage: '✓ Pegado · revisa y pulsa Importar'
+    }),
+    pasteBackupFromClipboard: async () => pasteIntoTextarea({
+        targetId: 'backupJsonInput',
+        emptyMessage: '⚠️ Portapapeles vacío · mantén pulsado el área para pegar',
+        successMessage: '✓ Pegado · revisa y pulsa Fusionar o Sobrescribir'
+    }),
+    handleFileSelect: async (input) => loadFileIntoTextarea(input, {
+        targetId: 'jsonInput',
+        maxBytes: MAX_IMPORT_BYTES,
+        label: 'archivo'
+    }),
+    handleBackupFileSelect: async (input) => loadFileIntoTextarea(input, {
+        targetId: 'backupJsonInput',
+        maxBytes: MAX_IMPORT_BYTES * 2,
+        label: 'archivo de backup'
+    }),
     doImport: async () => {
         try {
             const val = document.getElementById('jsonInput').value;
@@ -976,7 +1010,7 @@ export const actions = {
             pendingImportWeek = cleanWeek;
             const { getDb } = await import('./data.js');
             const db = getDb();
-            const exists = Boolean(db.weeks?.[cleanWeek.week.week_id]);
+            const exists = Boolean(db.weeks && Object.prototype.hasOwnProperty.call(db.weeks, cleanWeek.week.week_id));
             const sessions = cleanWeek.sessions.length;
             const exercises = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises?.length || 0), 0);
             // Preferimos las series registradas; si la semana viene solo con
