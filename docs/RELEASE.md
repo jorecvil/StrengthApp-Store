@@ -36,13 +36,15 @@ cd android && ./gradlew -q :app:printVersion
 | `npm run perf` | ✅ render 0,37 ms · save 1,19 ms · analytics 0,26 ms |
 | Bundle | ⚠️ 276 464 B min / 70 143 B gzip -9; **no cumple** 62 000 B, excepción documentada en `PLAN-COMPLETO-2026-10.md` §11.1 |
 | Migración v4 | ✅ fixture + copia previa; ⏳ backup real en dispositivo |
-| Firma | ❌ T-02 pendiente de clave/secrets del propietario |
-| QA Android | ⏳ pendiente de dispositivo; build local WSL2 ARM64 sin `aapt2` |
-| Documentación | ✅ `status.md`, plan, CHANGELOG, auditoría y `docs/MIGRACION-v4.md` |
+| Firma | ✅ Upload key local y AAB firmado; ⏳ secrets de GitHub si se usa CI |
+| QA Android | ⏳ APK generado; QA manual en dispositivo pendiente |
+| GitHub Pages | ❌ No activado; `privacy.html` devuelve 404 |
+| Documentación | ✅ `status.md`, plan, CHANGELOG, auditoría, `MIGRACION-v4.md` y `PUBLICAR-PLAY.md` |
 
-**No publicar** hasta resolver T-02, la QA Android y la decisión sobre el bundle.
+**No publicar** hasta activar Pages, completar la QA Android y decidir sobre el bundle. El AAB ya se puede subir a pruebas internas.
 
 Notas de migración de datos: [`MIGRACION-v4.md`](MIGRACION-v4.md).
+Guía de publicación: [`PUBLICAR-PLAY.md`](PUBLICAR-PLAY.md).
 
 ---
 
@@ -141,13 +143,13 @@ Al declarar `<include>` la lista es **blanca**: sólo se copian `database`, `sha
 
 ## 6. Checklist Play — P0
 
-- [ ] **Firma:** upload key propia, `keystore.properties` gitignored y secrets en GitHub. **Pendiente T-02:** no se han inventado credenciales; el keystore actual es de ejemplo.
+- [x] **Firma local:** upload key propia en `~/.config/strengthapp/`, `android/keystore.properties` gitignored y AAB firmado. **Pendiente:** configurar `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD` en GitHub Secrets si se usa el workflow.
 - [x] **Fichas:** textos en `play-assets/STORE-LISTING.md`, gráficos en `play-assets/` (icono 512², feature graphic, 7 capturas).
-- [x] **Privacidad:** `play-assets/PRIVACY.md` enlazable en `https://jorecvil.github.io/StrengthApp-Store/privacy.html`.
+- [ ] **Privacidad:** `play-assets/PRIVACY.md` enlazable en `https://jorecvil.github.io/StrengthApp-Store/privacy.html`. **GitHub Pages no está activado** (URL 404); activar en Settings → Pages → GitHub Actions y ejecutar `pages.yml`.
 - [x] **`allowBackup`** decidido y documentado (apartado 5).
 - [x] **R8** con reglas Capacitor + ML Kit (apartado 4).
 - [x] **`versionCode`/`versionName` automáticos** desde `package.json` (apartado 1).
-- [ ] **AAB de release con firma real:** el último AAB verificado es de prueba (26-sep-2026). El build Android no se ha re-ejecutado en este entorno.
+- [x] **AAB de release con firma real:** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-release.aab` (versionCode 10100, upload key).
 - [ ] **QA manual Android:** importación/Drive, portapapeles, teclado, calendario 320 px, TalkBack, tema claro y migración v4 con backup real.
 - [ ] **Bundle:** aceptar la excepción documentada o reducirlo antes del release.
 

@@ -56,7 +56,8 @@ Descárgala gratis y lleva el control real de tu progresión de fuerza hoy mismo
 - **Categoría:** Salud y estado físico
 - **Etiquetas:** Fitness, Entrenamiento de fuerza, Gimnasio, Cuaderno de entrenamiento
 - **URL de Política de Privacidad:** `https://jorecvil.github.io/StrengthApp-Store/privacy.html`
-- **URL de soporte / Prompt IA:** `https://jorecvil.github.io/StrengthApp-Store/prompt-ia.html`
+  - **Antes de enviar:** activa GitHub Pages (Settings → Pages → GitHub Actions) y comprueba que la URL devuelve `200`. A 2026-10-23 devuelve 404.
+- **URL de soporte / Prompt IA:** `https://jorecvil.github.io/StrengthApp-Store/prompt-ia.html` (misma comprobación).
 - **Email de contacto:** Tu correo de desarrollador
 
 ---
@@ -92,4 +93,4 @@ Descárgala gratis y lleva el control real de tu progresión de fuerza hoy mismo
 - **versionCode:** `10100` (derivado automáticamente de `package.json`: mayor·10000 + menor·100 + parche)
 - **versionName:** `1.1.0`
 - **Target SDK:** 36 · **Min SDK:** 28 (Android 9) — requisito de `@capacitor/local-llm` (Gemini Nano)
-- **Firma:** upload key en `keystore/strengthapp-release.jks` + `android/keystore.properties` (gitignored)
+- **Firma:** upload key en `~/.config/strengthapp/strengthapp-upload.jks` + `android/keystore.properties` (gitignored). AAB listo en `~/Descargas/StrengthTracker-1.1.0/`.

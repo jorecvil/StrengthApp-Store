@@ -21,7 +21,7 @@ La aplicación está **funcionalmente completa y el quality gate de código pasa
 | Rendimiento | ✅ dentro de umbrales (ver §2) |
 | Funcionalidad core | ✅ semanas, sesiones, series, RIR, 1RM, analítica, temporadas, backups, IA opcional, catálogos v4, día, agenda y calendario |
 | Código de release | ✅ P1, P2 y P3 de código cerrados; F0–F7 implementadas; queda QA manual de T-16/T-21/T-22 y Android |
-| Firma de producción | ❌ sigue usando credenciales de ejemplo (`Caf12345!`) |
+| Firma de producción | ⚠️ upload key local nueva y AAB firmado; faltan secrets de CI y subir a Play |
 | Bundle | ⚠️ 276 464 B min / 70 143 B gzip -9; excepción documentada, no cumple 62 000 B |
 | Repositorio | ✅ limpio tras el cierre F8; material de firma ignorado y trabajo versionado |
 | Play Console | ⏳ solo quedan tareas manuales del propietario |
@@ -117,7 +117,7 @@ npm run perf     → dentro de umbrales
 
 #### P0-2 · Firma de producción pendiente
 
-- `status.md` lo advierte: el keystore actual usa credenciales de ejemplo (`Caf12345!`).
+- El keystore antiguo de ejemplo usaba `Caf12345!`. La nueva upload key está en `~/.config/strengthapp/` y el AAB de 1.1.0 ya está firmado; queda configurar los secrets y subirlo.
 - Faltan `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD` reales en GitHub Secrets.
 - Además, `LLM/session-strenght.md` (versionado, 332 KB) contiene esa contraseña en claro. Rotar la clave invalida el secreto, pero conviene retirar la transcripción del repo y revisar el historial (T-73).
 - **Fix:** generar upload key propia, guardarla fuera del repo y configurar los secrets antes de subir el AAB. Perder la clave impide actualizar la app (salvo Play App Signing).

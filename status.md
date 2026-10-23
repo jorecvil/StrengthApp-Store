@@ -20,17 +20,18 @@
 | Código fuente | ✅ 20 módulos ES, 8 895 líneas |
 | Tests | ✅ 40 suites, 5 430 líneas (Node ESM, sin framework) |
 | Migración v4 | ✅ probada con fixture v3 + copia previa; falta validación con backup real en dispositivo |
-| Build Android | ⚠️ No re-ejecutado en WSL2 ARM64 (falta `aapt2` linux-aarch64); último AAB/APK verificado el 26-sep |
-| Firma de producción | ❌ Sigue usando credenciales de ejemplo; T-02 pendiente de la clave del propietario |
-| Repositorio | ✅ Sin cambios de código pendientes; el cierre documental F8 se commitea aparte |
+| Build Android | ✅ APK debug y AAB release generados el 2026-10-23 (JDK 21, Android SDK 36) |
+| Firma | ✅ Upload key local generada (`~/.config/strengthapp/`) y AAB firmado; ⏳ secrets de GitHub pendientes |
+| Repositorio | ✅ Limpio; keystore y `android/keystore.properties` ignorados por Git |
 
 ### Bloqueos antes de publicar
 
-1. **Firma real (T-02).** Generar la upload key propia y configurar `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD`. No se han inventado credenciales.
-2. **QA manual Android.** Archivos desde Descargas/Drive, portapapeles, teclado, calendario a 320 px, TalkBack, tema claro, IA con/sin Gemini Nano y migración v4 con datos reales.
-3. **Bundle.** El presupuesto original (62 000 B gzip) no se cumple. Hay que aceptar la excepción o abrir una fase de reducción; ver §5.
-4. **Retirar la transcripción con credenciales.** `LLM/session-strenght.md` contiene la contraseña de ejemplo en claro. Rotar la clave y sacar el archivo del repositorio (T-73).
-5. **Play Console.** Ficha, clasificación, privacidad y capturas reales.
+1. **Firma y secretos.** La upload key local y el AAB ya están listos. Falta configurar `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` y `KEY_PASSWORD` en GitHub Secrets si se usa el workflow; para subir manualmente no hace falta.
+2. **GitHub Pages.** La política de privacidad devuelve 404. Activar Pages con origen “GitHub Actions” y ejecutar `pages.yml` antes de enviar la ficha.
+3. **QA manual Android.** Archivos desde Descargas/Drive, portapapeles, teclado, calendario a 320 px, TalkBack, tema claro, IA con/sin Gemini Nano y migración v4 con datos reales.
+4. **Bundle.** El presupuesto original (62 000 B gzip) no se cumple. Hay que aceptar la excepción o abrir una fase de reducción; ver §5.
+5. **Retirar la transcripción con credenciales.** `LLM/session-strenght.md` contiene la contraseña de ejemplo en claro. Rotar la clave y sacar el archivo del repositorio (T-73).
+6. **Play Console.** Ficha, clasificación, data safety, testers y capturas reales.
 
 ---
 
@@ -147,29 +148,33 @@ Se probaron sin éxito suficientes optimizaciones seguras de build (`legalCommen
 - **versionCode:** 10100 · **versionName:** 1.1.0 · **targetSdk/compileSdk:** 36 · **minSdk:** 28.
 - Ambos derivan de `package.json`; ver [`docs/RELEASE.md`](docs/RELEASE.md).
 - Permisos: solo `INTERNET` (sin transmisión de datos de usuario).
-- **APK/AAB de referencia:** `~/Descargas/revision.apk` (2,61 MB) y `revision.aab` (2,58 MB), 26-sep-2026.
-- Los artefactos de versiones antiguas (`dist/app-release.aab`, `keystore/...` en raíz) no existen; las rutas reales están en `android/` y `~/Descargas/`.
+- **AAB de publicación:** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-release.aab` (2,59 MB, firmado con upload key).
+- **APK de instalación:** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-install.apk` (firma debug, mismo appId).
+- **APK QA:** `~/Descargas/StrengthTracker-1.1.0/StrengthTracker-1.1.0-qa.apk` (appId `.qa`).
+- **Assets de ficha:** `~/Descargas/StrengthTracker-1.1.0/play-store/`.
+- **Firma:** `~/.config/strengthapp/strengthapp-upload.jks` + `upload-key.properties`; copia de seguridad obligatoria.
 
 ### Firma
 
-`android/keystore.properties` (gitignored) apunta al keystore. Fallback: si no existe, `bundleRelease` se firma con debug (válido para probar, **no** para Play).
+`android/keystore.properties` (gitignored) apunta a `~/.config/strengthapp/strengthapp-upload.jks`. El AAB generado el 2026-10-23 está firmado con esa upload key. Fallback: sin `keystore.properties`, `bundleRelease` se firma con debug (válido para probar, **no** para Play).
 
-> **Acción obligatoria antes de publicar:** el keystore actual usa credenciales de ejemplo. Genera tu propia clave, guárdala fuera del repositorio y configura los secrets. Play App Signing permite recuperar una upload key, pero no la clave de firma de la app si se pierde.
+> **Acción obligatoria:** guarda una copia de `~/.config/strengthapp/` fuera del portátil. Play App Signing permite recuperar una upload key, pero no conviene depender de ello. No subas la keystore ni las contraseñas a Git.
 
 ---
 
 ## 8. Checklist Play Console
 
-1. Crear cuenta de desarrollador (25 USD único).
+1. La cuenta de desarrollador ya está creada.
 2. Crear app y rellenar la ficha con `play-assets/STORE-LISTING.md`.
-3. Subir el AAB firmado con la clave de producción.
+3. Subir `StrengthTracker-1.1.0-release.aab` a pruebas internas.
 4. Cuestionario de clasificación (esperado 3+).
 5. Declaración de datos: no recopila datos.
-6. Enlazar la política de privacidad pública.
+6. Activar GitHub Pages y enlazar la política de privacidad pública.
 7. Sustituir capturas demo por capturas reales del APK.
+8. Si la cuenta es personal nueva: 12 testers / 14 días.
 
 ---
 
 ## 9. Veredicto
 
-**F0–F7 están implementadas y verificadas; F8 deja documentación, migración y gates actualizados.** La app no está lista para publicar: faltan la firma real, la QA manual Android y una decisión sobre el bundle. El gate de bundle original **no se declara cumplido**; se documenta como excepción pendiente de aceptación. T-02 sigue bloqueado por credenciales del propietario y no se ha inventado ninguna.
+**F0–F7 están implementadas y verificadas; F8 deja documentación, migración y gates actualizados.** El AAB de 1.1.0 está firmado y listo para subir. Quedan la activación de GitHub Pages, la QA manual Android, la decisión sobre el bundle y los tests de Play Console. El gate de bundle original **no se declara cumplido**; se documenta como excepción pendiente de aceptación.

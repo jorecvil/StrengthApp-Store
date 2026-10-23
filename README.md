@@ -176,7 +176,8 @@ personal y pruebas, pero no para publicar en Google Play.
 
 - **Bundle ID:** `com.strength.app`
 - **Versión:** `v1.1.0` (`versionCode 10100`, derivado de `package.json`)
-- **Política de Privacidad:** Publicada en `https://jorecvil.github.io/StrengthApp-Store/privacy.html`
+- **Política de Privacidad:** `https://jorecvil.github.io/StrengthApp-Store/privacy.html` (requiere activar GitHub Pages; comprueba que devuelve `200`).
 - **Ficha de Google Play:** Textos y capturas en `play-assets/STORE-LISTING.md`
 - **Build AAB:** Automatizado con GitHub Actions en `.github/workflows/release.yml`
 - **Guía completa de release (versión, firma, R8, backup, checklist Play):** [`docs/RELEASE.md`](docs/RELEASE.md)
+- **Guía paso a paso para publicar:** [`docs/PUBLICAR-PLAY.md`](docs/PUBLICAR-PLAY.md)

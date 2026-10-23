@@ -12,6 +12,7 @@ title: Strength Tracker
 - [🤖 Generación de Rutinas con IA (Prompt y Plantilla)](prompt-ia.html)
 - [🔒 Política de Privacidad](privacy.html)
 - [🚀 Release y Google Play](RELEASE.md)
+- [📦 Guía paso a paso para publicar en Play](PUBLICAR-PLAY.md)
 - [🧬 Migración de datos v4](MIGRACION-v4.md)
 - [💻 Repositorio en GitHub](https://github.com/jorecvil/StrengthApp-Store)
 - [🐛 Reportar un problema o sugerencia](https://github.com/jorecvil/StrengthApp-Store/issues)
