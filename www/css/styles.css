@@ -1009,3 +1009,73 @@ textarea:focus {
     background: var(--warning-bg);
     color: var(--warning);
 }
+
+/* --- F7 CALENDARIO --- */
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.calendar-weekday {
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 0;
+}
+
+.calendar-day {
+    min-height: 66px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    font: inherit;
+    overflow: hidden;
+}
+
+.calendar-day.empty {
+    border-color: transparent;
+    background: transparent;
+}
+
+.calendar-day.planned { border: 2px solid var(--accent); }
+.calendar-day.completed-planned { background: var(--accent); color: #ffffff; }
+.calendar-day.completed-unplanned { border: 2px solid var(--danger); background: var(--danger-bg); }
+.calendar-day.overdue { box-shadow: inset 0 -4px 0 var(--warning); }
+.calendar-day.today { outline: 3px solid var(--text-main); outline-offset: 1px; }
+.calendar-day.selected { box-shadow: 0 0 0 2px var(--accent); }
+.calendar-day:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.calendar-day-number { font-weight: 800; font-size: 0.9rem; line-height: 1; }
+.calendar-day-meta { font-size: 0.6rem; line-height: 1.1; opacity: .92; }
+.calendar-today-label { font-size: 0.55rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.calendar-day.completed-planned .calendar-today-label { color: #ffffff; }
+
+.calendar-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+.calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    display: inline-block;
+    border: 2px solid var(--border);
+}
+.legend-dot.planned { border-color: var(--accent); }
+.legend-dot.completed-planned { background: var(--accent); border-color: var(--accent); }
+.legend-dot.completed-unplanned { background: var(--danger-bg); border-color: var(--danger); }
+.legend-dot.overdue { box-shadow: inset 0 -3px 0 var(--warning); background: var(--bg-card); }

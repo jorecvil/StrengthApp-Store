@@ -12,6 +12,7 @@ import { perf } from './perf.js';
 import { validate } from './validate.js';
 import { restTimer } from './restTimer.js';
 import { isUnassignedMachine } from './exerciseCatalog.js';
+import { calendar } from './calendar.js';
 
 let uiModule = null;
 
@@ -139,6 +140,8 @@ export const ui = {
         state.form ? `${state.form.formId}|${Object.keys(state.form.errors || {}).join(',')}` : '',
         state.importPreview ? JSON.stringify(state.importPreview) : '',
         state.importSessionPreview ? JSON.stringify(state.importSessionPreview) : '',
+        state.calendarMonth ? `${state.calendarMonth.year}-${state.calendarMonth.month}` : '',
+        state.calendarSelectedDay || '',
         state.aiSupported ? 'ai1' : 'ai0',
         state.aiStatus || '',
         state.aiOutput ? JSON.stringify(state.aiOutput) : '',
@@ -149,6 +152,7 @@ export const ui = {
         switch (state.view) {
             case 'home': await ui.renderHome(); break;
             case 'planes': await ui.renderPlanes(); break;
+            case 'calendar': await ui.renderCalendar(); break;
             case 'week': await ui.renderWeek(); break;
             case 'session': await ui.renderSession(); break;
             case 'exercise': await ui.renderExercise(); break;
@@ -507,6 +511,14 @@ export const ui = {
                     </div>
                 </button>
 
+                <button type="button" class="nav-tile" data-action="openCalendar" aria-label="Abrir Calendario de entrenamientos">
+                    <div class="nav-tile-icon" aria-hidden="true">📅</div>
+                    <div class="nav-tile-body">
+                        <div class="nav-tile-title">Calendario</div>
+                        <div class="nav-tile-desc">Planificado, completado y vencido</div>
+                    </div>
+                </button>
+
                 <div class="config-divider" role="separator" aria-label="Configuración">Configuración</div>
 
                 <div class="settings-grid">
@@ -541,6 +553,7 @@ export const ui = {
                 <button type="button" class="ghost" data-action="goHome" aria-label="Volver al inicio">← Volver</button>
                 <h3>Mis Planes</h3>
                 <div class="flex gap-s">
+                    <button type="button" class="secondary small" data-action="openCalendar" aria-label="Abrir calendario">📅 Calendario</button>
                     <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
                 </div>
             </header>
@@ -577,6 +590,101 @@ export const ui = {
                 </div>
             </div>
             <button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vacía" title="Crear semana">＋</button>
+        `;
+    },
+    renderCalendar: async () => {
+        const { getDb, getState } = await getUiDeps();
+        const db = getDb();
+        const state = getState();
+        const now = new Date();
+        const current = state.calendarMonth || { year: now.getFullYear(), month: now.getMonth() };
+        const month = calendar.buildMonth(db, current.year, current.month);
+        const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+        const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+        const firstWeekday = (new Date(month.year, month.month, 1, 12).getDay() + 6) % 7;
+        const selectedDate = state.calendarSelectedDay || null;
+        const selectedDay = selectedDate ? month.days.find(item => item.date === selectedDate) : null;
+
+        const labelsFor = (day) => {
+            const labels = [];
+            if (day.planned.length) labels.push(`${day.planned.length} plan`);
+            if (day.completedPlanned.length) labels.push(`${day.completedPlanned.length} hecha`);
+            if (day.completedUnplanned.length) labels.push(`${day.completedUnplanned.length} fuera`);
+            if (day.overdue.length) labels.push(`${day.overdue.length} vencida`);
+            return labels;
+        };
+        const classesFor = (day) => {
+            const classes = ['calendar-day'];
+            if (day.planned.length) classes.push('planned');
+            if (day.completedPlanned.length) classes.push('completed-planned');
+            if (day.completedUnplanned.length) classes.push('completed-unplanned');
+            if (day.overdue.length) classes.push('overdue');
+            if (day.isToday) classes.push('today');
+            if (day.date === selectedDate) classes.push('selected');
+            return classes.join(' ');
+        };
+        const dayCell = (day) => {
+            const labels = labelsFor(day);
+            const hasSessions = labels.length > 0;
+            const aria = `${day.date}${day.isToday ? ', hoy' : ''}${labels.length ? `, ${labels.join(', ')}` : ', sin sesiones'}`;
+            const content = `<span class="calendar-day-number">${Number(day.date.slice(8))}</span>${day.isToday ? '<span class="calendar-today-label">Hoy</span>' : ''}${labels.length ? `<span class="calendar-day-meta">${utils.esc(labels.join(' · '))}</span>` : ''}`;
+            return hasSessions
+                ? `<button type="button" class="${classesFor(day)}" data-action="selectCalendarDay" data-date="${day.date}" aria-label="${utils.esc(aria)}" aria-pressed="${day.date === selectedDate}">${content}</button>`
+                : `<div class="${classesFor(day)}" aria-label="${utils.esc(aria)}">${content}</div>`;
+        };
+
+        let selectedHtml = '';
+        if (selectedDay) {
+            const entries = new Map();
+            const overdueKeys = new Set(selectedDay.overdue.map(ref => `${ref.week_id}:${ref.session_id}`));
+            const add = (ref, label) => {
+                const key = `${ref.week_id}:${ref.session_id}`;
+                if (!entries.has(key)) entries.set(key, { ref, labels: [] });
+                entries.get(key).labels.push(label);
+            };
+            selectedDay.planned.forEach(ref => add(ref, overdueKeys.has(`${ref.week_id}:${ref.session_id}`) ? 'Vencida' : 'Planificada'));
+            selectedDay.completedPlanned.forEach(ref => add(ref, 'Completada en plan'));
+            selectedDay.completedUnplanned.forEach(ref => add(ref, 'Completada fuera de plan'));
+            const list = [...entries.values()];
+            selectedHtml = `<section class="card mt-m">
+                <h3>${utils.esc(utils.formatDate(selectedDay.date))}</h3>
+                ${list.length
+                    ? `<div class="flex-col gap-s mt-s">${list.map(({ ref, labels }) => `<button type="button" class="secondary w-full" data-action="openCalendarSession" data-week-id="${utils.esc(ref.week_id)}" data-session-id="${utils.esc(ref.session_id)}"><span>${utils.esc(ref.title)}</span><span class="text-small text-muted">Semana ${utils.esc(ref.week_number || '?')} · ${utils.esc(labels.join(' · '))}</span></button>`).join('')}</div>`
+                    : '<p class="text-small text-muted">Sin sesiones este día.</p>'}
+            </section>`;
+        }
+
+        ui.app.innerHTML = `
+            <header>
+                <button type="button" class="ghost" data-action="goHome" aria-label="Volver al inicio">← Volver</button>
+                <h3>Calendario</h3>
+                <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
+            </header>
+            <div class="container">
+                <div class="flex justify-between align-center mb-m">
+                    <button type="button" class="icon-btn ghost" data-action="shiftCalendarMonth" data-delta="-1" aria-label="Mes anterior">←</button>
+                    <h3 aria-live="polite" style="text-transform:capitalize;">${utils.esc(monthNames[month.month])} ${month.year}</h3>
+                    <button type="button" class="icon-btn ghost" data-action="shiftCalendarMonth" data-delta="1" aria-label="Mes siguiente">→</button>
+                </div>
+                <div class="flex justify-between align-center mb-m">
+                    <span class="text-small text-muted">${month.counts.planned} plan · ${month.counts.completed} hechas · ${month.counts.completedUnplanned} fuera · ${month.counts.overdue} vencidas</span>
+                    <button type="button" class="secondary small" data-action="calendarToday">Hoy</button>
+                </div>
+                <div class="calendar-grid" role="grid" aria-label="Calendario de ${utils.esc(monthNames[month.month])} ${month.year}">
+                    ${weekdays.map(name => `<div class="calendar-weekday" role="columnheader">${name}</div>`).join('')}
+                    ${'<div class="calendar-day empty" aria-hidden="true"></div>'.repeat(firstWeekday)}
+                    ${month.days.map(dayCell).join('')}
+                    ${'<div class="calendar-day empty" aria-hidden="true"></div>'.repeat((7 - ((firstWeekday + month.days.length) % 7)) % 7)}
+                </div>
+                <div class="calendar-legend mt-m">
+                    <span><i class="legend-dot planned"></i>Planificado</span>
+                    <span><i class="legend-dot completed-planned"></i>Completado en plan</span>
+                    <span><i class="legend-dot completed-unplanned"></i>Fuera de plan</span>
+                    <span><i class="legend-dot overdue"></i>Vencido</span>
+                </div>
+                ${selectedHtml}
+                ${month.counts.planned + month.counts.completed === 0 ? '<p class="text-small text-muted text-center mt-m">No hay sesiones programadas ni completadas en este mes.</p>' : ''}
+            </div>
         `;
     },
     renderWeek: async () => {
@@ -1700,8 +1808,13 @@ export const ui = {
                     break;
                 case 'openHelp': actions.openHelp(); break;
                 case 'openPlanes': actions.openPlanes(); break;
+                case 'openCalendar': actions.openCalendar(); break;
                 case 'openHistory': actions.openHistory(); break;
                 case 'openAnalytics': actions.openAnalytics(); break;
+                case 'shiftCalendarMonth': actions.shiftCalendarMonth(parseInt(get('delta'), 10)); break;
+                case 'calendarToday': actions.calendarToday(); break;
+                case 'selectCalendarDay': actions.selectCalendarDay(get('date')); break;
+                case 'openCalendarSession': actions.openCalendarSession(get('weekId'), get('sessionId')); break;
                 case 'openBackups': actions.openBackups(); break;
                 case 'openImport': actions.openImport(); break;
                 case 'closeModal': actions.closeModal(); break;

@@ -860,6 +860,53 @@ export const actions = {
         const { ui } = await import('./ui.js');
         ui.render();
     },
+    openCalendar: async () => {
+        const state = getState();
+        const now = new Date();
+        setState({
+            ...state,
+            view: 'calendar',
+            calendarMonth: state.calendarMonth || { year: now.getFullYear(), month: now.getMonth() },
+            calendarSelectedDay: null
+        });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    shiftCalendarMonth: async (delta) => {
+        const state = getState();
+        const now = new Date();
+        const current = state.calendarMonth || { year: now.getFullYear(), month: now.getMonth() };
+        const shifted = new Date(Number(current.year), Number(current.month) + Number(delta || 0), 1, 12);
+        setState({
+            ...state,
+            calendarMonth: { year: shifted.getFullYear(), month: shifted.getMonth() },
+            calendarSelectedDay: null
+        });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    calendarToday: async () => {
+        const state = getState();
+        const now = new Date();
+        setState({
+            ...state,
+            calendarMonth: { year: now.getFullYear(), month: now.getMonth() },
+            calendarSelectedDay: null
+        });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    selectCalendarDay: async (date) => {
+        const state = getState();
+        setState({ ...state, calendarSelectedDay: date || null });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    openCalendarSession: async (weekId, sessionId) => {
+        if (!weekId || !sessionId) return;
+        setState({ ...getState(), activeWeekId: weekId, activeSessionId: sessionId });
+        await actions.openSession(sessionId);
+    },
     openAnalytics: async () => {
         const state = getState();
         setState({ ...state, view: 'analytics', analyticsObsPage: 0 });
