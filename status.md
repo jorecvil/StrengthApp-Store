@@ -1,10 +1,10 @@
 # STATUS — StrengthApp-Store
 
-**Fecha:** 2026-10-23 · **Versión:** 1.1.0 (`versionCode 10100`) · **Rama:** `master` · **HEAD de código:** `63a3244`
-**Estado:** H1 + BUGS H2 P2/P3 + UX T-30/T-31 EJECUTADOS · **PENDIENTE:** FIRMA REAL (T-02) + QA EN DISPOSITIVO + UX CORE T-32…T-41 · **NO PUBLICAR AÚN**
+**Fecha:** 2026-10-23 · **Versión:** 1.1.0 (`versionCode 10100`) · **Rama:** `master` · **HEAD de código:** `7f9e5cc`
+**Estado:** H1 + BUGS H2 P2/P3 + UX T-30/T-31/T-33/T-35/T-38 EJECUTADOS · **PENDIENTE:** FIRMA REAL (T-02) + QA EN DISPOSITIVO + UX T-32/T-34/T-36/T-37/T-41 · **NO PUBLICAR AÚN**
 
 > Detalle completo de bugs, usabilidad y backlog: [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
-> Plan de ejecución por fases, con tareas, tests y gates: [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md) (**H1, bugs H2 P2/P3 y T-30/T-31 ejecutados; T-02 pendiente de credenciales; UX T-32…T-41 por hacer**).
+> Plan de ejecución por fases, con tareas, tests y gates: [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md) (**H1, bugs H2 P2/P3 y T-30/T-31/T-33/T-35/T-38 ejecutados; T-02 pendiente de credenciales; UX T-32/T-34/T-36/T-37/T-41 por hacer**).
 > Este documento es el resumen operativo; la auditoría es la referencia técnica.
 
 ---
@@ -14,16 +14,16 @@
 | Comprobación | Resultado |
 |---|---|
 | `npm run verify` | ✅ exit 0 — build + ESLint + **30 suites** |
-| `npm run perf` | ✅ render 0,34 ms · save 1,18 ms · analytics 0,12 ms (dentro de umbral) |
-| Bundle web | ✅ `www/dist/app.js` 228 597 B min / **57 549 B gzip** |
-| Código fuente | ✅ 17 módulos ES, 6 919 líneas |
-| Tests | ✅ 30 suites, 3 449 líneas (Node ESM, sin framework) |
+| `npm run perf` | ✅ render 0,35 ms · save 1,21 ms · analytics 0,12 ms (dentro de umbral) |
+| Bundle web | ✅ `www/dist/app.js` 230 771 B min / **58 155 B gzip** |
+| Código fuente | ✅ 17 módulos ES, 6 979 líneas |
+| Tests | ✅ 30 suites, 3 476 líneas (Node ESM, sin framework) |
 | Build Android | ⚠️ No re-ejecutado en WSL2 ARM64; último AAB/APK verificado el 26-sep |
 | Firma de producción | ❌ Sigue usando credenciales de ejemplo (`Caf12345!`) |
 | Repositorio | ✅ Limpio; trabajo de septiembre + H1 + H2 P2/P3 versionado en commits coherentes |
 | Correcciones H1 | ✅ P1-1, P1-2, P1-3, P2-2 y P0-1 cerrados con tests |
 | Correcciones H2 P2/P3 | ✅ P2-1, P2-3…P2-5 y 11/12 P3 (T-14…T-24) en código con tests; P3-5 pasa a H3/T-51 y T-16/T-21/T-22 requieren QA manual |
-| UX core H2 | ✅ T-30 (borrar serie + deshacer) y T-31 (reabrir sesión); T-32…T-41 pendientes |
+| UX core H2 | ✅ T-30 (borrar serie + deshacer), T-31 (reabrir), T-33 (contexto en modal), T-35 (cronómetro) y T-38 (cerrar tocando fuera); T-32/T-34/T-36/T-37/T-41 pendientes |
 
 ### Bloqueos antes de publicar
 
@@ -80,7 +80,7 @@ Descartes documentados en `docs/PERF.md`: E.2 (`comparableRir`), E.6 (`TextEncod
 | **P2** | Búsqueda no resetea página y salta el cursor al final | `ui.js:389-404` | ✅ T-12 |
 | **P2** | No se puede reelegir el mismo archivo de importación | `actions.js:863-910` | ✅ T-13 |
 | **P3** | 12 hallazgos menores (RIR 4, versión v6.7, `capacitor.js` 404, CSV sin BOM, accesibilidad, FOUC…) | ver auditoría §3 | ✅ 11/12 con T-14…T-24; P3-5 (reporte in-app) queda en H3/T-51; QA manual de T-16/T-21/T-22 pendiente |
-| **UX** | 28 mejoras propuestas (borrar serie/undo, reabrir sesión, timer configurable, editar semana, export completo, accesibilidad…) | ver auditoría §4 | ✅ T-30/T-31; ⏳ T-32…T-41 (H2) / H3 |
+| **UX** | 28 mejoras propuestas (borrar serie/undo, reabrir sesión, timer configurable, editar semana, export completo, accesibilidad…) | ver auditoría §4 | ✅ T-30/T-31/T-33/T-35/T-38; ⏳ T-32/T-34/T-36/T-37/T-41 (H2) / H3 |
 
 Los detalles, reproducción y fix propuesto de cada uno están en [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
 La secuencia de ejecución, estimaciones y criterios de aceptación están en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
@@ -132,11 +132,14 @@ La secuencia de ejecución, estimaciones y criterios de aceptación están en [`
 11. Cambiar a tema claro, recargar y verificar que no hay flash oscuro (**T-22**); recorrer timer, tema, export y series con TalkBack (**T-21**).
 12. En una sesión en curso, borrar una serie y pulsar "Deshacer" en el toast antes de 6 s; comprobar que vuelve a su posición, que la numeración queda correlativa y que el borrado no aparece en una sesión completada (**T-30**).
 13. Finalizar una sesión, pulsar "Reabrir sesión", cancelar y repetir aceptando; comprobar que vuelve a "en curso", que `completed_at` desaparece y que se puede editar de nuevo (**T-31**).
+14. Abrir el modal de una serie posterior a la primera y comprobar que muestra el plan, la serie anterior y el 1RM sin tener que cerrar la tabla (**T-33**).
+15. En una sesión en curso, verificar que aparece "Tiempo: N min" y que avanza tras 30 s y al volver del segundo plano (**T-35**).
+16. Abrir un confirm, un formulario y el preview; tocar el fondo para cerrarlos y repetir tocando dentro del contenido para comprobar que no se cierran (**T-38**).
 
 ---
 
 ## 8. Veredicto
 
-**H1, los bugs P2/P3 de H2 y las dos primeras mejoras UX core están cerrados en código y tests.** El único bloqueo de release sigue siendo la firma real (T-02), que necesita la clave y los secrets del propietario, más la QA en dispositivo. Para cerrar el hito H2 completo quedan T-32…T-41, la verificación manual de T-16/T-21/T-22 y el tag `v1.1.1`.
+**H1, los bugs P2/P3 de H2 y cinco mejoras UX core están cerrados en código y tests.** El único bloqueo de release sigue siendo la firma real (T-02), que necesita la clave y los secrets del propietario, más la QA en dispositivo. Para cerrar el hito H2 completo quedan T-32/T-34/T-36/T-37/T-41, la verificación manual de T-16/T-21/T-22 y el tag `v1.1.1`.
 
 Con T-02 y la QA manual cerrados, el AAB es publicable; después basta completar la ficha de Play Console y las capturas reales.

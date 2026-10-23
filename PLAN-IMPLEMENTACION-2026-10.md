@@ -24,8 +24,9 @@
 | `T-10`…`T-13` bugs P2 de H2 | ✅ Hechas | `test_week_numbering`, `test_session_lock`, `test_search_state`, `test_file_input` |
 | `T-14`…`T-24` bugs P3 de H2 | ✅ Código y tests | 11/12 P3 (P3-5 pasa a H3/T-51) + 5 suites nuevas; T-16/T-21/T-22 pendientes de QA manual |
 | `T-30`…`T-31` UX core inicial | ✅ Código y tests | `test_set_delete.mjs`, `test_session_reopen.mjs` y botones en UI |
+| `T-33`, `T-35`, `T-38` UX core | ✅ Código y tests | Contexto de serie, cronómetro y cierre de modales cubiertos en `test_ui_p3.mjs` |
 
-**Verificación actual:** `npm run verify` exit 0 con **30 suites**; `npm run perf` render 0,34 ms / save 1,18 ms; árbol limpio. Para cerrar H1 solo falta `T-02`; para cerrar H2 faltan T-32…T-41 y la QA manual.
+**Verificación actual:** `npm run verify` exit 0 con **30 suites**; `npm run perf` render 0,35 ms / save 1,21 ms; árbol limpio. Para cerrar H1 solo falta `T-02`; para cerrar H2 faltan T-32/T-34/T-36/T-37/T-41 y la QA manual.
 
 ---
 
@@ -426,8 +427,9 @@ npm run sync       # assets Android sin www/js ni .map
 | D-11 | 2026-10-22 | H1 ejecutado en 5 commits de código/tests + 4 de documentación; T-03 se agrupó en 3 commits coherentes (feature, docs, auditoría) en lugar de 8. | Aceptada |
 | D-12 | 2026-10-22 | Los bugs H2 se agruparon en dos commits (`3e65de4` P2 y `72b461a` P3) porque comparten `logic.js`/`ui.js`/`actions.js` y el bundle; se añadieron 9 suites (28 en total). | Aceptada |
 | D-13 | 2026-10-23 | T-30/T-31 se agruparon en `63a3244` porque comparten `ui.js`/`actions.js`/`logic.js`; se añadieron 2 suites (30 en total). | Aceptada |
+| D-14 | 2026-10-23 | T-33/T-35/T-38 se agruparon en `7f9e5cc` porque comparten `ui.js`; la cobertura se amplió en `test_ui_p3.mjs` sin sumar suites. | Aceptada |
 
-**Constancia:** documento creado el 2026-10-22. H1, los bugs H2 P2/P3 y T-30/T-31 ya están implementados, con tests y bundle versionados; la documentación se actualiza en commits separados. T-02 sigue bloqueado por las credenciales del propietario.
+**Constancia:** documento creado el 2026-10-22. H1, los bugs H2 P2/P3 y T-30/T-31/T-33/T-35/T-38 ya están implementados, con tests y bundle versionados; la documentación se actualiza en commits separados. T-02 sigue bloqueado por las credenciales del propietario.
 
 ---
 
@@ -465,12 +467,12 @@ npm run sync       # assets Android sin www/js ni .map
 - [x] `T-30` Borrar serie + undo
 - [x] `T-31` Reabrir sesión
 - [ ] `T-32` Timer configurable
-- [ ] `T-33` Contexto en modal de serie
+- [x] `T-33` Contexto en modal de serie
 - [ ] `T-34` Siguiente serie
-- [ ] `T-35` Cronómetro de sesión
+- [x] `T-35` Cronómetro de sesión
 - [ ] `T-36` Indicador de guardado
 - [ ] `T-37` Aviso de cambios sin guardar
-- [ ] `T-38` Cerrar tocando fuera
+- [x] `T-38` Cerrar tocando fuera
 - [ ] `T-39` Preview enriquecido (fusionado)
 - [ ] `T-40` Accesibilidad completa
 - [ ] `T-41` Tema automático

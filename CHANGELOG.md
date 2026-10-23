@@ -15,6 +15,9 @@ Todas las fechas en formato ISO (`YYYY-MM-DD`).
 - Temporizador de descanso con presets, pausa, vibración y wake lock; visible ahora también en Semana y Sesión.
 - Borrado individual de series con toast "Deshacer" de 6 s y reindexado automático.
 - Reapertura de una sesión completada con confirmación, conservando el inicio original.
+- Contexto en el modal de serie: plan objetivo, serie anterior o último registro y 1RM.
+- Cronómetro de sesión basado en `started_at`, actualizado cada 30 s.
+- Confirmaciones, formularios y preview se cierran al tocar el fondo, sin disparar acciones internas.
 - 30 suites de tests Node ESM y benchmark de rendimiento.
 
 ### Corregido

@@ -20,9 +20,9 @@ mida la vista de analítica.
 
 | Operación | avg | p95 | max | wall/op |
 | --- | --- | --- | --- | --- |
-| `render` | 0,34 ms | 0,51 ms | 5,96 ms | 0,35 ms |
-| `save` | 1,18 ms | 1,58 ms | 1,93 ms | 1,19 ms |
-| `analytics.observations` | 0,12 ms | 0,00 ms | 11,55 ms | 0,12 ms |
+| `render` | 0,35 ms | 0,75 ms | 6,03 ms | 0,35 ms |
+| `save` | 1,21 ms | 1,57 ms | 1,85 ms | 1,21 ms |
+| `analytics.observations` | 0,12 ms | 0,00 ms | 11,6 ms | 0,12 ms |
 
 > Medición anterior (sept. 2026): render 0,36 ms · save 1,30 ms · analytics 0,13 ms.
 > La variación es ruido de la máquina; ambos conjuntos están muy por debajo de los umbrales.

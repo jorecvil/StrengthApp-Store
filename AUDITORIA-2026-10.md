@@ -1,13 +1,13 @@
 # Auditoría técnica y de usabilidad — Strength Tracker
 
-**Fecha:** 2026-10-22 · **Rama:** `master` · **HEAD inicial:** `95761f5` (`fix: verify pipeline and document debug APK`, 2026-09-19) · **HEAD de código:** `63a3244`
+**Fecha:** 2026-10-22 · **Rama:** `master` · **HEAD inicial:** `95761f5` (`fix: verify pipeline and document debug APK`, 2026-09-19) · **HEAD de código:** `7f9e5cc`
 **Árbol de trabajo:** limpio
 **Alcance:** código de `www/js/`, tests, scripts, build Android, documentación y estado de release.
 **Método:** lectura de código, `npm run verify`, `npm run perf`, `git status/log`, revisión de specs y docs.
 
 > Este documento es interno y no se publica en GitHub Pages (Jekyll solo construye `docs/`).
 > La ejecución está planificada en [`PLAN-IMPLEMENTACION-2026-10.md`](PLAN-IMPLEMENTACION-2026-10.md).
-> **Estado 2026-10-23:** H1 y bugs P2/P3 de H2 ejecutados (T-01, T-03…T-08, T-10…T-24; P3-5 pasa a H3/T-51), más UX core T-30/T-31. Quedan T-02 (firma real), la QA en dispositivo y T-32…T-41.
+> **Estado 2026-10-23:** H1 y bugs P2/P3 de H2 ejecutados (T-01, T-03…T-08, T-10…T-24; P3-5 pasa a H3/T-51), más UX core T-30/T-31/T-33/T-35/T-38. Quedan T-02 (firma real), la QA en dispositivo y T-32/T-34/T-36/T-37/T-41.
 
 ---
 
@@ -53,7 +53,10 @@ La aplicación está **funcionalmente completa y el quality gate pasa**, pero **
 | P3-1…P3-4 y P3-6…P3-12 | T-14…T-24 | ✅ Código + tests; T-16/T-21/T-22 pendientes de QA manual. P3-5 (reporte in-app) queda en H3/T-51. |
 | UX-1 borrar serie + deshacer | T-30 | ✅ `test_set_delete.mjs` + botón y toast con acción |
 | UX-2 reabrir sesión | T-31 | ✅ `test_session_reopen.mjs` + confirmación |
-| UX-3…UX-6 y UX-16…UX-21 | T-32…T-41 | ⏳ Planificado |
+| UX-4 contexto en modal de serie | T-33 | ✅ Plan, serie anterior y 1RM + test de render |
+| UX-6 cronómetro de sesión | T-35 | ✅ `started_at` visible y actualizado cada 30 s |
+| UX-18 cerrar tocando fuera | T-38 | ✅ Confirm/form/preview con guard de fondo |
+| UX-3, UX-5 y UX-16…UX-21 restantes | T-32/T-34/T-36/T-37/T-41 | ⏳ Planificado |
 | Resto UX | H3 | ⏳ Planificado |
 
 ---
@@ -67,14 +70,14 @@ npm run perf     → dentro de umbrales
 
 | Operación | avg | p95 | max | Umbral |
 |---|---:|---:|---:|---:|
-| `render` | 0,34 ms | 0,51 ms | 5,96 ms | < 500 ms |
-| `save` | 1,18 ms | 1,58 ms | 1,93 ms | < 50 ms |
-| `analytics.observations` | 0,12 ms | 0,0 ms | 11,55 ms | — |
+| `render` | 0,35 ms | 0,75 ms | 6,03 ms | < 500 ms |
+| `save` | 1,21 ms | 1,57 ms | 1,85 ms | < 50 ms |
+| `analytics.observations` | 0,12 ms | 0,0 ms | 11,6 ms | — |
 
 - Benchmark: 30 semanas × 3 sesiones × 6 ejercicios × 4 series (540 ejercicios), 100 iteraciones.
-- Bundle: `www/dist/app.js` = 228 597 B minificados / **57 549 B gzip** (versionado en git).
-- Fuente: **17 módulos ES, 6 919 líneas** en `www/js/`. `ui.js` y `actions.js` concentran la complejidad.
-- Tests: **30 suites, 3 449 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest). H1 añadió `test_analytics_periods.mjs` y `test_rest_timer.mjs`; H2 añadió 11 suites, incluidas numeración, bloqueo, búsqueda, archivos, versión, assets, UI P3, formularios, confirms, borrado de series y reapertura de sesión.
+- Bundle: `www/dist/app.js` = 230 771 B minificados / **58 155 B gzip** (versionado en git).
+- Fuente: **17 módulos ES, 6 979 líneas** en `www/js/`. `ui.js` y `actions.js` concentran la complejidad.
+- Tests: **30 suites, 3 476 líneas**, Node ESM con `node:assert/strict` (sin Jest/Vitest). H1 añadió `test_analytics_periods.mjs` y `test_rest_timer.mjs`; H2 añadió 11 suites, incluidas numeración, bloqueo, búsqueda, archivos, versión, assets, UI P3, formularios, confirms, borrado de series y reapertura de sesión.
 - Build Android **no se re-ejecutó** en esta máquina (WSL2 ARM64 + `aapt2` sin binario linux-aarch64; ver `EXPLICACION.md`). Último APK/AAB verificado: 2 611 670 B / 2,58 MB (26-sep-2026).
 - CI: `.github/workflows/ci.yml` (build, lint, tests, sync Android), `release.yml` (AAB firmado), `pages.yml` (Jekyll).
 
@@ -219,9 +222,9 @@ Ordenadas por impacto percibido en el uso diario (no son bugs).
 1. **Eliminar una serie individual y deshacer la última acción.** Hoy solo se puede añadir y duplicar; una serie mal creada no se puede quitar sin editar el plan o borrar el ejercicio. Un "deshacer" de 5 s tras borrar/guardar reduce el miedo a tocar. **Estado:** ✅ T-30 (botón por serie + toast "Deshacer" de 6 s).
 2. **Reabrir una sesión completada / desbloquear un ejercicio.** Errata en una nota o una serie olvidada obliga a dejar la sesión mal cerrada. Botón "Reabrir" con confirmación y registro de `modified_at`. **Estado:** ✅ T-31.
 3. **Temporizador de descanso configurable.** Auto-inicio on/off, duración recordada (60/90/120/180), sonido además de vibración (la vibración no existe en web/escritorio) y persistencia entre pantallas. Ahora siempre arranca a 90 s y es invisible fuera del ejercicio.
-4. **Contexto en el modal de serie:** mostrar el objetivo del plan (`3×8 @ 60 kg`), la serie anterior y el mejor set/1RM del ejercicio. Hoy hay que memorizarlo o cerrar el modal.
+4. **Contexto en el modal de serie:** mostrar el objetivo del plan (`3×8 @ 60 kg`), la serie anterior y el mejor set/1RM del ejercicio. Hoy hay que memorizarlo o cerrar el modal. **Estado:** ✅ T-33.
 5. **Botón "Siguiente serie"** dentro del modal para encadenar sin volver a la tabla.
-6. **Cronómetro real de sesión.** `started_at` ya se guarda pero no se usa: mostrar tiempo transcurrido frente a la duración estimada.
+6. **Cronómetro real de sesión.** `started_at` ya se guarda pero no se usa: mostrar tiempo transcurrido frente a la duración estimada. **Estado:** ✅ T-35.
 7. **Reordenar ejercicios y mover sesiones entre semanas; duplicar semana/sesión.** Muy útil al repetir rutinas.
 8. **Editar metadatos de la semana** (notas, número, fuente) y **borrar una sesión/día** concreta. Hoy no existe `editWeek` ni `deleteSession`.
 9. **Precargar la última sesión** al añadir un ejercicio nuevo (reps/kg/RIR del último entreno).
@@ -236,7 +239,7 @@ Ordenadas por impacto percibido en el uso diario (no son bugs).
 15. **Rutas/URL en web y botón atrás del navegador.** En escritorio, Atrás sale de la app en vez de navegar.
 16. **Indicador "Guardando… / Guardado" y última copia.** El guardado es debounced (400 ms) y el usuario no tiene feedback.
 17. **Aviso al cerrar un formulario/modal con cambios sin guardar.**
-18. **Cerrar modales tocando fuera** (hoy solo el modal de serie lo permite).
+18. **Cerrar modales tocando fuera** (hoy solo el modal de serie lo permite). **Estado:** ✅ T-38 para confirm, formulario y preview.
 19. **Preview de importación con nombres de ejercicios y avisos por ejercicio** (equipo desconocido, cargas 0, IDs normalizados).
 20. **Accesibilidad:** `aria-label` en todos los iconos, `aria-pressed` en el check de serie, foco inicial en el diálogo y restauración al cerrar, contraste y tamaños táctiles ≥ 44 px.
 21. **Tema automático** (seguir al sistema) y eliminar el FOUC.
@@ -279,7 +282,7 @@ Además, `npm test` encadena con `&&`: el primer fallo detiene el resto y no hay
 | `README.md` | "las seis suites automatizadas", `index.html` como app autocontenida | 30 suites, shell + 17 módulos + bundle |
 | `docs/RELEASE.md` | "12 suites de tests" | 30 suites |
 | `docs/PERF.md` | "15 suites de tests", referencia de sept. | 30 suites + medición de oct. 2026 |
-| `status.md` | "16 suites", estado de sep. | 30 suites, estado 2026-10-23, H1 + H2 P2/P3 + T-30/T-31 ejecutados |
+| `status.md` | "16 suites", estado de sep. | 30 suites, estado 2026-10-23, H1 + H2 P2/P3 + T-30/T-31/T-33/T-35/T-38 ejecutados |
 | `EXPLICACION.md` | app en 1 archivo, `minSdk 24`, `dist/`, `keystore/` en raíz, backups de 7 días | shell + módulos, `minSdk 28`, rutas reales en `android/`, backups últimos 5 |
 | `SPEC.md` | "pendiente de pruebas manuales", `test_security_merge.js` | implementada/verificada, suite eliminada y portada a `test_regression_extra.mjs` |
 | `PLAN_MEJORAS.md` | fases 0–4, sin backlog | fases 0–4 + Fase 5 abierta con el backlog priorizado |

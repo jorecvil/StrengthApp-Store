@@ -161,7 +161,8 @@ Detalle técnico en [`docs/IA-ONDEVICE.md`](docs/IA-ONDEVICE.md).
 - [x] **P2** Búsqueda: resetear página y conservar la posición del cursor — T-12
 - [x] **P2** Limpiar `input.value` tras importar para permitir reelegir el mismo archivo — T-13
 - [x] UX: borrar serie individual + undo — T-30
-- [ ] UX: contexto del plan en el modal de serie — T-33
+- [x] UX: contexto del plan en el modal de serie — T-33
+- [x] UX: cronómetro de sesión y cierre de modales tocando fuera — T-35/T-38
 - [x] Tests de los huecos: numeración, sesión bloqueada, reapertura, borrado/undo, búsqueda, archivos, versión, assets, UI P3, formularios y confirms (30 suites en total)
 
 ### 5.3 Medio plazo
