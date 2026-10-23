@@ -20,6 +20,7 @@ let state = {
     currentConflictIndex: 0,
     pendingMergeData: null,
     pendingMergeSeasons: null,
+    pendingMergeCatalogs: null,
     selectedRIR: null,
     selectedRIRIsOpenEnded: false,
     analyticsPeriod: 'active_season',

@@ -9,6 +9,7 @@ import { utils } from './utils.js';
 import { getState, setState, setDb, getDb } from './data.js';
 import { ui } from './ui.js';
 import { backup } from './backup.js';
+import { EXERCISE_CATALOG, MACHINE_CATALOG } from './exerciseCatalog.js';
 
 const TIMESTAMP_TOLERANCE_MS = 5000;
 const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -42,6 +43,31 @@ export const mergeEngine = {
         }
         return null;
     },
+    mergeCatalogs: (localCatalogs, incomingCatalogs) => {
+        const local = localCatalogs && typeof localCatalogs === 'object' ? localCatalogs : {};
+        const result = {
+            exercises: { ...(local.exercises || {}) },
+            machines: { ...(local.machines || {}) }
+        };
+
+        const apply = (type, baseCatalog, incoming) => {
+            if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return;
+            Object.entries(incoming).forEach(([key, item]) => {
+                if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+                const id = String(item.id || key || '').trim();
+                // Los catálogos base viven en código y nunca se sobrescriben.
+                if (!id || Object.prototype.hasOwnProperty.call(baseCatalog, id)) return;
+                const current = result[type][id];
+                if (!current || String(item.modified_at || '') >= String(current.modified_at || '')) {
+                    result[type][id] = item;
+                }
+            });
+        };
+
+        apply('exercises', EXERCISE_CATALOG, incomingCatalogs?.exercises);
+        apply('machines', MACHINE_CATALOG, incomingCatalogs?.machines);
+        return result;
+    },
     startDataMerge: async (importedData, actions, toastFn) => {
         toastFn('⏳ Fusionando datos...');
         await yieldToMain();
@@ -60,6 +86,7 @@ export const mergeEngine = {
         const conflicts = [];
         const mergedWeeks = { ...currentData.weeks };
         const mergedSeasons = { ...currentData.seasons };
+        const mergedCatalogs = mergeEngine.mergeCatalogs(currentData.catalogs, importedData.catalogs);
 
         const incomingSeasons = Object.values(importedData.seasons || {});
         for (let si = 0; si < incomingSeasons.length; si++) {
@@ -135,6 +162,7 @@ export const mergeEngine = {
                 ...state,
                 pendingMergeData: mergedWeeks,
                 pendingMergeSeasons: mergedSeasons,
+                pendingMergeCatalogs: mergedCatalogs,
                 conflictQueue: conflicts,
                 currentConflictIndex: 0,
                 modal: 'conflict'
@@ -143,6 +171,7 @@ export const mergeEngine = {
         } else {
             currentData.weeks = mergedWeeks;
             currentData.seasons = mergedSeasons;
+            currentData.catalogs = mergedCatalogs;
             utils.save(currentData, backup.auto, true);
             setDb(currentData);
             toastFn('✓ Datos fusionados sin conflictos');

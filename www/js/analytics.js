@@ -1,6 +1,6 @@
 import { utils } from './utils.js';
 import { getDb } from './data.js';
-import { normalizeExerciseId } from './exerciseCatalog.js';
+import { normalizeExerciseId, buildVariantKeyForExercise, resolveMachine } from './exerciseCatalog.js';
 import { perf } from './perf.js';
 
 const round = (value) => Math.round(value * 10) / 10;
@@ -53,6 +53,7 @@ function buildIndex(db) {
         const observations = [];
         const completedSessions = [];
         const plannedSessions = [];
+        const catalogs = db && db.catalogs ? db.catalogs : null;
 
         Object.entries((db && db.weeks) || {}).forEach(([weekId, week]) => {
             (week.sessions || []).forEach((session) => {
@@ -62,6 +63,8 @@ function buildIndex(db) {
                 if (session.scheduled_date) plannedSessions.push({ key, scheduled_date: session.scheduled_date });
                 if (completed && date) completedSessions.push({ key, date });
                 (session.exercises || []).forEach((exercise) => {
+                    const exerciseKey = buildVariantKeyForExercise(exercise, catalogs);
+                    const machine = resolveMachine(exercise, catalogs);
                     (exercise.execution?.sets || []).forEach((set, idx) => {
                         const confidence = analytics.classifyObservation(set, completed);
                         if (!date || confidence === 'invalid') return;
@@ -70,10 +73,11 @@ function buildIndex(db) {
                             session_id: session.session_id,
                             session_key: key,
                             date,
-                            exercise_key: analytics.exerciseKey(exercise),
+                            exercise_key: exerciseKey,
                             exercise_id: exercise.exercise_id || null,
+                            canonical_exercise_id: exercise.canonical_exercise_id || normalizeExerciseId(exercise.exercise_id) || null,
                             display_name: exercise.name || 'Ejercicio',
-                            equipment_name: exercise.equipment_csv_name || exercise.machine_name || 'General',
+                            equipment_name: machine.name || 'General',
                             set_index: set.set_index ?? idx,
                             reps: Number(set.reps),
                             load: Number(set.load),
@@ -137,12 +141,10 @@ export const analytics = {
         index.completedSessions = [];
         index.plannedSessions = [];
     },
-    exerciseKey: (exercise) => {
-        const rawId = String(exercise.exercise_id || '').trim();
-        const id = normalizeExerciseId(rawId);
-        const equipment = String(exercise.equipment_csv_name || exercise.machine_name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
-        return id ? (equipment && !id.toLowerCase().includes(equipment) ? `${id}-${equipment}` : id) : `${String(exercise.name || 'ejercicio').toLowerCase().replace(/[^a-z0-9]+/g, '_')}-${equipment || 'general'}`;
-    },
+    exerciseKey: (exercise, catalogs = null) => buildVariantKeyForExercise(
+        exercise,
+        catalogs || (getDb() ? getDb().catalogs : null)
+    ),
     estimate1RM: (load, reps) => {
         if (!valid(load) || !valid(reps)) return null;
         return round(Number(reps) === 1 ? Number(load) : Number(load) * (1 + Number(reps) / 30));

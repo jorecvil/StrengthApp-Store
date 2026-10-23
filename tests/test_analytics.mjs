@@ -28,7 +28,7 @@ assert.equal(seasons.active(db).season_id, season.season_id);
 assert.throws(() => seasons.close(db, season.season_id, '2026-07-31'));
 seasons.close(db, season.season_id, '2026-08-31');
 assert.equal(seasons.active(db), null);
-assert.equal(utils.migrateSchema({ schema_version: 2, weeks: db.weeks }).schema_version, 3);
+assert.equal(utils.migrateSchema({ schema_version: 2, weeks: db.weeks }).schema_version, 4);
 const comparableDb = structuredClone(db);
 const comparableExercise = comparableDb.weeks.one.sessions[0].exercises[0];
 comparableDb.weeks.one.sessions.push(

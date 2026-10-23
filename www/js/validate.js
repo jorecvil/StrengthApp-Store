@@ -133,6 +133,7 @@ export const validate = {
             schema_version: DB_SCHEMA_VERSION,
             weeks: cleanWeeks,
             seasons: validate.sanitizeSeasons(extractedData.seasons),
+            catalogs: validate.sanitizeCatalogs(extractedData.catalogs),
             skipped_weeks: skipped,
             modified_at: utils.isoNow()
         };
@@ -165,6 +166,8 @@ export const validate = {
                 const rawExId = validate.id(e.exercise_id, 'exercise_id');
                 const exId = normalizeExerciseId(rawExId);
                 const exName = validate.string(e.name, 100, 'name', `Ejercicio ${eIdx + 1}`);
+                const rawCanonical = validate.string(e.canonical_exercise_id, MAX_ID_LENGTH, 'canonical_exercise_id', '');
+                const canonicalExerciseId = rawCanonical ? normalizeExerciseId(rawCanonical) : null;
 
                 let baseline = null;
                 if (e.baseline && typeof e.baseline === 'object') {
@@ -230,6 +233,7 @@ export const validate = {
                 const exCompletion = e.completion || {};
                 return {
                     exercise_id: exId,
+                    canonical_exercise_id: canonicalExerciseId,
                     name: exName,
                     machine_name: validate.string(e.machine_name || e.equipment_csv_name, 100, 'machine_name', 'General'),
                     equipment_csv_name: normalizeEquipmentCsv(validate.string(e.equipment_csv_name, 100, 'equipment_csv_name', '')),
@@ -276,6 +280,50 @@ export const validate = {
         const [year, month, day] = value.split('-').map(Number);
         const date = new Date(year, month - 1, day);
         return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? value : null;
+    },
+    sanitizeCatalogs: (rawCatalogs) => {
+        const clean = { exercises: {}, machines: {} };
+        if (!rawCatalogs || typeof rawCatalogs !== 'object' || Array.isArray(rawCatalogs)) return clean;
+
+        const sanitizeList = (rawList, type) => {
+            const out = {};
+            if (!rawList || typeof rawList !== 'object' || Array.isArray(rawList)) return out;
+            const max = type === 'exercises' ? 500 : 200;
+            Object.entries(rawList).slice(0, max).forEach(([key, item]) => {
+                if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+                const id = validate.string(item.id || key, MAX_ID_LENGTH, `${type}_id`, '');
+                if (!id || !ID_PATTERN.test(id) || RESERVED_IDS.has(id)) return;
+                const name = validate.string(item.name, 100, `${type}_name`, '');
+                if (!name) return;
+                const created = item.created_at || utils.isoNow();
+                const modified = item.modified_at || created;
+                if (type === 'exercises') {
+                    out[id] = {
+                        id,
+                        name,
+                        group: validate.string(item.group, 50, 'group', ''),
+                        pattern: validate.string(item.pattern, 50, 'pattern', ''),
+                        custom: item.custom !== false,
+                        created_at: created,
+                        modified_at: modified
+                    };
+                } else {
+                    out[id] = {
+                        id,
+                        name,
+                        equipment_csv: validate.string(item.equipment_csv, 100, 'equipment_csv', name),
+                        custom: item.custom !== false,
+                        created_at: created,
+                        modified_at: modified
+                    };
+                }
+            });
+            return out;
+        };
+
+        clean.exercises = sanitizeList(rawCatalogs.exercises, 'exercises');
+        clean.machines = sanitizeList(rawCatalogs.machines, 'machines');
+        return clean;
     },
     sanitizeSeasons: (rawSeasons) => {
         if (!rawSeasons || typeof rawSeasons !== 'object' || Array.isArray(rawSeasons)) return {};

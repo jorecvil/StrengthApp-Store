@@ -869,6 +869,7 @@ export const actions = {
             currentConflictIndex: 0,
             pendingMergeData: null,
             pendingMergeSeasons: null,
+            pendingMergeCatalogs: null,
             seasonPrepared: state.modal === 'season_confirm' ? state.seasonPrepared : null
         });
         const { ui } = await import('./ui.js');
@@ -1175,7 +1176,8 @@ restoreFromBackupJSON: async (mode) => {
         const nextData = {
             ...currentData,
             weeks: state.pendingMergeData,
-            seasons: state.pendingMergeSeasons || currentData.seasons
+            seasons: state.pendingMergeSeasons || currentData.seasons,
+            catalogs: state.pendingMergeCatalogs || currentData.catalogs
         };
         const saved = utils.save(nextData, backup.auto, true);
         if (!saved) {
@@ -1190,6 +1192,7 @@ restoreFromBackupJSON: async (mode) => {
             currentConflictIndex: 0,
             pendingMergeData: null,
             pendingMergeSeasons: null,
+            pendingMergeCatalogs: null,
             modal: null
         });
         const { ui } = await import('./ui.js');

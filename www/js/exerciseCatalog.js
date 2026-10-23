@@ -926,29 +926,242 @@ export function normalizeExerciseId(rawId) {
 }
 
 /**
- * Obtiene la información canónica de un ejercicio.
- * @param {string} exerciseId - El exercise_id (puede ser legacy o canónico)
- * @returns {object|null} El objeto del catálogo o null si no existe
+ * Normaliza una clave de catálogo de forma estable:
+ * - minúsculas;
+ * - sin diacríticos (Máquina → maquina);
+ * - separadores no alfanuméricos → `_`;
+ * - sin `_` sobrantes.
+ * @param {*} value
+ * @returns {string}
  */
-export function getCanonicalExercise(exerciseId) {
-  const canonical = normalizeExerciseId(exerciseId);
-  return EXERCISE_CATALOG[canonical] || null;
+export function normalizeCatalogKey(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+const GENERAL_MACHINE_KEYS = new Set(['general', 'sin_maquina', 'sin_maquinas', 'sin_equipo']);
+const UNASSIGNED_MACHINE_KEYS = new Set(['ad_hoc', 'adhoc', 'sin_asignar', 'sin_asignacion']);
+const GENERIC_MACHINE_IDS = new Set(['machine', 'maquina']);
+
+/**
+ * Índice base de máquinas. Se construye una sola vez y nunca se muta.
+ * Incluye id, nombre, equipment_csv y todos sus alias normalizados.
+ */
+let baseMachineLookup = null;
+
+const addMachineEntry = (lookup, id, machine, custom) => {
+  const entry = {
+    id,
+    key: id,
+    name: String(machine.name || id),
+    equipment_csv: String(machine.equipment_csv || machine.name || id),
+    custom: Boolean(custom)
+  };
+  [id, entry.name, entry.equipment_csv].forEach((value) => {
+    const key = normalizeCatalogKey(value);
+    if (key && !lookup.has(key)) lookup.set(key, entry);
+  });
+};
+
+const getBaseMachineLookup = () => {
+  if (!baseMachineLookup) {
+    baseMachineLookup = new Map();
+    Object.entries(MACHINE_CATALOG).forEach(([id, machine]) => addMachineEntry(baseMachineLookup, id, machine, false));
+  }
+  return baseMachineLookup;
+};
+
+const getMachineLookup = (catalogs) => {
+  const base = getBaseMachineLookup();
+  if (!catalogs || !catalogs.machines || typeof catalogs.machines !== 'object' || Array.isArray(catalogs.machines)) {
+    return base;
+  }
+  const lookup = new Map(base);
+  Object.entries(catalogs.machines).forEach(([key, machine]) => {
+    if (!machine || typeof machine !== 'object') return;
+    const id = String(machine.id || key || '').trim();
+    if (!id) return;
+    addMachineEntry(lookup, id, machine, true);
+  });
+  return lookup;
+};
+
+const machineRank = (entry) => {
+  if (entry.key === 'general') return 0;
+  // Una máquina genérica ("Machine") cede ante "Ad-hoc" (sin asignar) y,
+  // por supuesto, ante una máquina específica.
+  if (GENERIC_MACHINE_IDS.has(entry.id) || GENERIC_MACHINE_IDS.has(entry.key)) return 1;
+  if (entry.key === 'sin_asignar') return 2;
+  return 3;
+};
+
+const normalizeMachineCandidate = (value, exerciseName) => {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const normalized = normalizeCatalogKey(raw);
+  const canonicalName = normalizeCatalogKey(exerciseName);
+  if (!normalized) return '';
+  if (canonicalName && normalized === canonicalName) return '';
+  if (canonicalName && normalized.startsWith(`${canonicalName}_`)) {
+    return normalized.slice(canonicalName.length + 1);
+  }
+  return normalized;
+};
+
+const resolveMachineCandidate = (value, lookup, displayValue) => {
+  const normalized = normalizeCatalogKey(value);
+  if (!normalized) return null;
+  if (GENERAL_MACHINE_KEYS.has(normalized)) {
+    return { id: null, key: 'general', name: 'General', equipment_csv: '', generic: true };
+  }
+  if (UNASSIGNED_MACHINE_KEYS.has(normalized)) {
+    return { id: null, key: 'sin_asignar', name: 'Máquina sin asignar', equipment_csv: '', generic: true };
+  }
+
+  const exact = lookup.get(normalized);
+  if (exact) return { ...exact, generic: false };
+
+  // Datos legacy guardaban `machine_name` como "Press de pecho Hammer
+  // Strength". Buscamos el nombre de máquina más largo dentro del texto.
+  let best = null;
+  lookup.forEach((entry, key) => {
+    if (key.length < 4 || !normalized.includes(key)) return;
+    // "Máquina A" no debe colapsar con la máquina genérica "Máquina".
+    if (GENERIC_MACHINE_IDS.has(entry.id) || GENERIC_MACHINE_IDS.has(entry.key)) return;
+    if (!best || key.length > best.matchLength) best = { entry, matchLength: key.length };
+  });
+  if (best) return { ...best.entry, generic: false };
+
+  const display = String(displayValue || value).trim();
+  return { id: null, key: normalized, name: display, equipment_csv: display, generic: false };
+};
+
+/**
+ * Resuelve la máquina de un ejercicio a una entrada estable del catálogo.
+ * @param {object|string} ref - Ejercicio o valor de máquina.
+ * @param {object} catalogs - `db.catalogs` opcional.
+ * @returns {{id: string|null, key: string, name: string, equipment_csv: string, generic: boolean}}
+ */
+export function resolveMachine(ref, catalogs = null) {
+  const lookup = getMachineLookup(catalogs);
+  const exercise = ref && typeof ref === 'object' ? ref : null;
+  const exerciseName = exercise ? (exercise.name || '') : '';
+  const candidates = [];
+
+  if (exercise) {
+    if (exercise.equipment_csv_name) candidates.push(exercise.equipment_csv_name);
+    if (exercise.machine_name) candidates.push(exercise.machine_name);
+  } else if (ref !== null && ref !== undefined) {
+    candidates.push(ref);
+  }
+
+  const resolved = candidates
+    .map((raw) => {
+      const normalized = normalizeMachineCandidate(raw, exerciseName);
+      return normalized ? resolveMachineCandidate(normalized, lookup, raw) : null;
+    })
+    .filter(Boolean);
+
+  if (resolved.length === 0) {
+    return { id: null, key: 'general', name: 'General', equipment_csv: '', generic: true };
+  }
+
+  let winner = resolved[0];
+  for (let i = 1; i < resolved.length; i += 1) {
+    if (machineRank(resolved[i]) > machineRank(winner)) winner = resolved[i];
+  }
+  return winner;
+}
+
+export function resolveMachineKey(ref, catalogs = null) {
+  return resolveMachine(ref, catalogs).key;
+}
+
+/**
+ * Construye la clave de variante a partir de un ejercicio completo.
+ * Prioriza `canonical_exercise_id`; si falta, usa `exercise_id` (datos viejos).
+ * @param {object} exercise
+ * @param {object} catalogs
+ * @returns {string}
+ */
+export function buildVariantKeyForExercise(exercise, catalogs = null) {
+  const ref = exercise && typeof exercise === 'object' ? exercise : {};
+  const rawCanonical = ref.canonical_exercise_id || ref.exercise_id || '';
+  let canonical = normalizeExerciseId(rawCanonical);
+  if (!canonical) canonical = normalizeCatalogKey(ref.name);
+  if (!canonical) canonical = 'ejercicio';
+  if (/\s/.test(canonical)) canonical = normalizeCatalogKey(canonical);
+
+  const machine = resolveMachine(ref, catalogs);
+  if (!machine.key || machine.key === 'general') return canonical;
+
+  const canonicalLower = canonical.toLowerCase();
+  const machineAliases = [machine.key, machine.id, machine.name]
+    .filter(Boolean)
+    .map((value) => String(value).toLowerCase());
+  if (machineAliases.some((value) => canonicalLower.includes(value))) return canonical;
+
+  return `${canonical}-${machine.key}`;
 }
 
 /**
  * Construye una clave estable para analytics basada en ejercicio canónico + máquina.
  * @param {string} exerciseId - El exercise_id original
- * @param {string} machineId - El ID de la máquina o equipment_csv_name
+ * @param {string|object} machineRef - ID/nombre de máquina o ejercicio completo
+ * @param {object} catalogs - Catálogos personalizados opcionales
  * @returns {string} Una clave estable como "press_pecho-hammer_strength"
  */
+export function buildVariantKey(exerciseId, machineRef, catalogs = null) {
+  const ref = machineRef && typeof machineRef === 'object'
+    ? { ...machineRef, exercise_id: exerciseId }
+    : { exercise_id: exerciseId, equipment_csv_name: machineRef };
+  return buildVariantKeyForExercise(ref, catalogs);
+}
+
+/**
+ * Compatibilidad con llamadas antiguas. Ahora delega en la identidad nueva.
+ */
 export function buildExerciseKey(exerciseId, machineId) {
-  const canonical = normalizeExerciseId(exerciseId);
-  const machine = String(machineId || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  if (!canonical) return machine || 'unknown';
-  if (machine && !canonical.toLowerCase().includes(machine)) {
-    return `${canonical}-${machine}`;
+  return buildVariantKey(exerciseId, machineId);
+}
+
+/**
+ * Normaliza una clave de variante ya persistida (temporadas, filtros).
+ * @param {string} key
+ * @returns {string}
+ */
+export function normalizeVariantKey(key) {
+  const raw = String(key || '').trim();
+  if (!raw) return '';
+  const parts = raw.split('-').map((part) => normalizeCatalogKey(part)).filter(Boolean);
+  if (parts.length === 0) return '';
+  const last = parts[parts.length - 1];
+  if (last === 'general' || last === 'sin_maquina') {
+    return parts.slice(0, -1).join('-') || raw;
   }
-  return canonical;
+  if (last === 'ad_hoc' || last === 'adhoc') parts[parts.length - 1] = 'sin_asignar';
+  if (last === 'maquina') parts[parts.length - 1] = 'machine';
+  return parts.join('-');
+}
+
+/**
+ * Obtiene la información canónica de un ejercicio (base o personalizado).
+ * @param {string} exerciseId - El exercise_id (puede ser legacy o canónico)
+ * @param {object} catalogs - Catálogos personalizados opcionales
+ * @returns {object|null} El objeto del catálogo o null si no existe
+ */
+export function getCanonicalExercise(exerciseId, catalogs = null) {
+  const canonical = normalizeExerciseId(exerciseId);
+  const base = EXERCISE_CATALOG[canonical];
+  if (base) return base;
+  const custom = catalogs && catalogs.exercises ? catalogs.exercises[canonical] : null;
+  return custom || null;
 }
 
 /**
@@ -1008,12 +1221,13 @@ export function normalizeExercise(exercise) {
   if (!exercise || typeof exercise !== 'object') return exercise;
 
   const rawId = exercise.exercise_id || '';
-  const canonicalId = normalizeExerciseId(rawId);
+  const canonicalId = normalizeExerciseId(exercise.canonical_exercise_id || rawId);
   const canonical = EXERCISE_CATALOG[canonicalId];
 
   return {
     ...exercise,
-    exercise_id: canonicalId,
+    exercise_id: normalizeExerciseId(rawId),
+    canonical_exercise_id: canonicalId || null,
     name: canonical ? canonical.name : normalizeDisplayName(exercise.name),
     equipment_csv_name: normalizeEquipmentCsv(exercise.equipment_csv_name),
     machine_name: canonical

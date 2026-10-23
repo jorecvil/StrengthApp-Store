@@ -73,6 +73,13 @@ await test('semana: acepta BOM', () => {
     assert.equal(clean.week.week_id, 'w_f1');
 });
 
+await test('semana: conserva canonical_exercise_id', () => {
+    const payload = structuredClone(WEEK);
+    payload.sessions[0].exercises[0].canonical_exercise_id = 'press_pecho';
+    const clean = validate.json(JSON.stringify(payload));
+    assert.equal(clean.sessions[0].exercises[0].canonical_exercise_id, 'press_pecho');
+});
+
 await test('semana: acepta fences y prosa', () => {
     const clean = validate.json(fenced(WEEK));
     assert.equal(clean.week.week_id, 'w_f1');
@@ -127,4 +134,4 @@ await test('semana: sigue rechazando week_ref array', () => {
     );
 });
 
-console.log(`Validación tolerante: ${passed}/10 superados`);
+console.log(`Validación tolerante: ${passed}/11 superados`);

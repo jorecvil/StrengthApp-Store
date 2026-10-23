@@ -13,6 +13,7 @@ import {
     LOCALSTORAGE_QUOTA_MAX
 } from './config.js';
 import { perf } from './perf.js';
+import { buildVariantKeyForExercise, normalizeExerciseId, normalizeVariantKey } from './exerciseCatalog.js';
 
 const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -32,6 +33,64 @@ let lastQuotaCheckAt = 0;
 // datos en silencio cuando la cuota de localStorage se llena.
 let lastSaveErrorToastAt = 0;
 const SAVE_ERROR_TOAST_MS = 30000;
+
+const emptyCatalogs = () => ({ exercises: {}, machines: {} });
+
+const emptyDb = () => ({
+    schema_version: DB_SCHEMA_VERSION,
+    weeks: {},
+    seasons: {},
+    catalogs: emptyCatalogs(),
+    created_at: utils.isoNow(),
+    modified_at: utils.isoNow()
+});
+
+const normalizeCatalogs = (raw) => {
+    const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const exercises = source.exercises && typeof source.exercises === 'object' && !Array.isArray(source.exercises) ? source.exercises : {};
+    const machines = source.machines && typeof source.machines === 'object' && !Array.isArray(source.machines) ? source.machines : {};
+    return { exercises, machines };
+};
+
+const legacyExerciseKey = (exercise) => {
+    const rawId = String(exercise?.exercise_id || '').trim();
+    const id = normalizeExerciseId(rawId);
+    const equipment = String(exercise?.equipment_csv_name || exercise?.machine_name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    return id
+        ? (equipment && !id.toLowerCase().includes(equipment) ? `${id}-${equipment}` : id)
+        : `${String(exercise?.name || 'ejercicio').toLowerCase().replace(/[^a-z0-9]+/g, '_')}-${equipment || 'general'}`;
+};
+
+const remapPriorityKeys = (seasons, weeks, catalogs) => {
+    const oldToNew = new Map();
+    Object.values(weeks || {}).forEach((week) => {
+        (week?.sessions || []).forEach((session) => {
+            (session?.exercises || []).forEach((exercise) => {
+                const oldKey = legacyExerciseKey(exercise);
+                const newKey = buildVariantKeyForExercise(exercise, catalogs);
+                if (oldKey && newKey && oldKey !== newKey) oldToNew.set(oldKey, newKey);
+            });
+        });
+    });
+
+    const result = {};
+    Object.entries(seasons || {}).forEach(([id, season]) => {
+        if (!season || typeof season !== 'object' || Array.isArray(season)) return;
+        const copy = { ...season };
+        if (Array.isArray(season.priority_exercise_keys)) {
+            const seen = new Set();
+            copy.priority_exercise_keys = season.priority_exercise_keys
+                .map((key) => oldToNew.get(key) || normalizeVariantKey(key))
+                .filter((key) => {
+                    if (!key || seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                });
+        }
+        result[id] = copy;
+    });
+    return result;
+};
 
 export const utils = {
     esc: (str) => {
@@ -258,7 +317,7 @@ export const utils = {
     load: () => {
         const raw = localStorage.getItem(STORE_KEY);
         if (!raw) {
-            return { schema_version: DB_SCHEMA_VERSION, weeks: {}, seasons: {}, created_at: utils.isoNow(), modified_at: utils.isoNow() };
+            return emptyDb();
         }
         try {
             const data = JSON.parse(raw);
@@ -274,12 +333,12 @@ export const utils = {
                 localStorage.setItem(`${STORE_KEY}__recover__${utils.isoNow()}`, raw);
                 localStorage.removeItem(STORE_KEY);
             } catch (_recoverErr) { /* sin cuota ni para la copia: noop */ }
-            return { schema_version: DB_SCHEMA_VERSION, weeks: {}, seasons: {}, created_at: utils.isoNow(), modified_at: utils.isoNow() };
+            return emptyDb();
         }
     },
     migrateSchema: (data) => {
         if (!data || typeof data !== 'object') {
-            return { schema_version: DB_SCHEMA_VERSION, weeks: {}, seasons: {}, created_at: utils.isoNow(), modified_at: utils.isoNow() };
+            return emptyDb();
         }
         if (!data.weeks || typeof data.weeks !== 'object') {
             data.weeks = {};
@@ -336,6 +395,36 @@ export const utils = {
             try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (err) { console.warn('No se pudo guardar la migración v3:', err); }
         }
         if (!data.seasons || typeof data.seasons !== 'object') data.seasons = {};
+
+        // [F2] Migración aditiva v3 → v4. Antes de persistir se guarda una
+        // copia pre-v4; si falla la copia o la escritura, se devuelve la BD
+        // original sin marcar schema 4.
+        if (data.schema_version < 4) {
+            const catalogs = normalizeCatalogs(data.catalogs);
+            const seasons = remapPriorityKeys(data.seasons, data.weeks, catalogs);
+            const v4Data = {
+                ...data,
+                schema_version: 4,
+                catalogs,
+                seasons,
+                modified_at: utils.isoNow()
+            };
+            try {
+                localStorage.setItem(`${STORE_KEY}__pre_v4`, JSON.stringify(data));
+            } catch (err) {
+                console.warn('No se pudo guardar la copia pre-v4; migración cancelada:', err);
+                return data;
+            }
+            try {
+                localStorage.setItem(STORE_KEY, JSON.stringify(v4Data));
+            } catch (err) {
+                console.warn('No se pudo persistir la migración v4; datos v3 intactos:', err);
+                return data;
+            }
+            return v4Data;
+        }
+
+        data.catalogs = normalizeCatalogs(data.catalogs);
         return data;
     },
     download: async (data, filename) => {
