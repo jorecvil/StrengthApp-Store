@@ -3,6 +3,8 @@
 **Fecha:** 2026-10-22 · **Origen:** [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md) · **Estado:** **EN EJECUCIÓN — H1 y bugs H2 P2/P3 cerrados; T-02 y UX core H2 pendientes**
 **Alcance:** convertir los hallazgos P0/P1/P2/P3/P4 y las 28 mejoras UX en tareas ejecutables, con orden, criterios de aceptación, tests y verificación.
 
+> **Plan completo 2026-10:** [`PLAN-COMPLETO-2026-10.md`](PLAN-COMPLETO-2026-10.md) — integra importación robusta, variantes/catálogos, creación manual, estadísticas, día/sesión, agenda y calendario. El detalle de importación está en [`PLAN-IMPORTACION-ROBUSTA.md`](PLAN-IMPORTACION-ROBUSTA.md).
+
 > **Regla de oro:** este documento no autoriza a tocar código. La implementación
 > empieza por `T-01` solo cuando el propietario dé el visto bueno. Cada tarea debe
 > entrar con su test (si aplica), pasar `npm run verify` y actualizar su estado aquí.
