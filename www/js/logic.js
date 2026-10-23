@@ -37,6 +37,8 @@ async function getLogicDeps() {
     return logicModule;
 }
 
+const cloneValue = (value) => JSON.parse(JSON.stringify(value));
+
 const plannedNumber = (value, fallback, min, max) => {
     const number = Number(value);
     if (!Number.isFinite(number)) return fallback;
@@ -195,6 +197,79 @@ export const logic = {
         const { getDb } = await getLogicDeps();
         const db = getDb();
         return db.weeks[wId]?.sessions?.find(s => s.session_id === sId);
+    },
+    buildSessionExport: async (wId, sId) => {
+        const week = await logic.getWeek(wId);
+        const session = await logic.getSession(wId, sId);
+        if (!week || !session) throw new Error('Sesión no encontrada');
+        return {
+            payload_type: 'session',
+            schema_version: DB_SCHEMA_VERSION,
+            exported_at: utils.isoNow(),
+            source_week: {
+                week_id: week.week.week_id,
+                week_number: week.week.week_number
+            },
+            session: cloneValue(session)
+        };
+    },
+    importSessionIntoWeek: async (cleanSession, targetWeekId, options = {}) => {
+        if (!cleanSession || typeof cleanSession !== 'object' || Array.isArray(cleanSession)) {
+            throw new Error('Día no válido');
+        }
+        const { getDb, setDb } = await getLogicDeps();
+        const db = getDb();
+        if (!db.weeks || typeof db.weeks !== 'object') db.weeks = {};
+        const now = utils.isoNow();
+        let weekId = targetWeekId;
+        let createdWeek = false;
+        let target = weekId && weekId !== '__new__' ? db.weeks[weekId] : null;
+
+        if (!target) {
+            weekId = utils.uuid();
+            target = {
+                week: {
+                    week_id: weekId,
+                    week_number: logic.nextWeekNumber(db),
+                    source: 'Importado',
+                    notes: '',
+                    modified_at: now
+                },
+                sessions: [],
+                generated_at: now
+            };
+            db.weeks[weekId] = target;
+            createdWeek = true;
+        }
+        if (!Array.isArray(target.sessions)) target.sessions = [];
+
+        const copy = cloneValue(cleanSession);
+        if (Object.prototype.hasOwnProperty.call(options, 'scheduledDate')) {
+            copy.scheduled_date = options.scheduledDate || null;
+        }
+        copy.modified_at = now;
+        let sessionId = copy.session_id || utils.uuid();
+
+        if (options.mode === 'replace') {
+            const replaceId = options.replaceSessionId || copy.session_id;
+            const index = target.sessions.findIndex((session) => session.session_id === replaceId);
+            if (index < 0) throw new Error('No existe la sesión de destino que se quiere reemplazar');
+            sessionId = target.sessions[index].session_id;
+            copy.session_id = sessionId;
+            target.sessions[index] = copy;
+        } else {
+            if (target.sessions.some((session) => session.session_id === sessionId)) {
+                sessionId = utils.uuid();
+                copy.session_id = sessionId;
+            }
+            target.sessions.push(copy);
+        }
+
+        target.modified_at = now;
+        if (target.week) target.week.modified_at = now;
+        utils.save(db, backup.auto);
+        setDb(db);
+        return { weekId, sessionId, createdWeek };
     },
     getExercise: async (wId, sId, exId) => {
         const session = await logic.getSession(wId, sId);

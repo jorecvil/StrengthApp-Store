@@ -195,7 +195,7 @@ function assertType(detected, expected) {
         throw new Error('El archivo es una semana completa, no un día/sesión. Usa Importar plan.');
     }
     if (expected === 'session' && detected === 'backup') {
-        throw new Error('El archivo parece un backup, no un día/sesión.');
+        throw new Error('El archivo parece un backup. Usa Backups para restaurarlo.');
     }
 
     const expectedLabel = TYPE_LABEL[expected] || expected;

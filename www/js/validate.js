@@ -69,6 +69,50 @@ export const validate = {
             schema_version: schemaVersion
         });
     },
+    sessionPayload: (str) => {
+        if (!str || typeof str !== 'string') throw new Error("Entrada de día vacía");
+        if (str.length > MAX_IMPORT_BYTES) throw new Error("El archivo de día supera el límite permitido");
+
+        const obj = importPayload.parse(str, { maxChars: MAX_IMPORT_BYTES });
+        importPayload.assertType(importPayload.detectType(obj), 'session');
+
+        const rawSession = obj.session && typeof obj.session === 'object' && !Array.isArray(obj.session)
+            ? obj.session
+            : (Array.isArray(obj.sessions) && obj.sessions.length === 1 ? obj.sessions[0] : null);
+        if (!rawSession || typeof rawSession !== 'object' || Array.isArray(rawSession)) {
+            throw new Error("El día debe contener un objeto 'session' o un único elemento en 'sessions'");
+        }
+
+        // Reutilizamos el saneado de semana con una semana ficticia segura:
+        // así el día conserva exactamente las mismas reglas que una sesión
+        // importada dentro de una semana (límites, IDs, máquina, series).
+        const cleanWeek = validate.sanitizeWeekObject({
+            week: { week_id: utils.uuid(), week_number: 1 },
+            sessions: [rawSession],
+            generated_at: obj.exported_at || utils.isoNow(),
+            schema_version: obj.schema_version || DB_SCHEMA_VERSION
+        });
+
+        let sourceWeek = null;
+        if (obj.source_week && typeof obj.source_week === 'object' && !Array.isArray(obj.source_week)) {
+            const rawId = validate.string(obj.source_week.week_id, MAX_ID_LENGTH, 'source_week_id', '');
+            const sourceId = rawId && ID_PATTERN.test(rawId) && !RESERVED_IDS.has(rawId) ? rawId : null;
+            if (sourceId) {
+                sourceWeek = {
+                    week_id: sourceId,
+                    week_number: parseInt(obj.source_week.week_number, 10) || null
+                };
+            }
+        }
+
+        return {
+            payload_type: 'session',
+            schema_version: DB_SCHEMA_VERSION,
+            exported_at: validate.string(obj.exported_at, 50, 'exported_at', ''),
+            source_week: sourceWeek,
+            session: cleanWeek.sessions[0]
+        };
+    },
     backupJSON: async (str) => {
         if (!str || typeof str !== 'string') throw new Error("Entrada de backup vacía");
         if (str.length > MAX_IMPORT_BYTES * 2) throw new Error("El archivo de backup supera el límite permitido");

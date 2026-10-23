@@ -12,6 +12,7 @@ import { backup } from './backup.js';
 import { analytics } from './analytics.js';
 import { mergeEngine } from './merge.js';
 import { logic } from './logic.js';
+import { importPayload } from './importPayload.js';
 import {
     MACHINE_CATALOG,
     listExerciseCatalog,
@@ -23,6 +24,8 @@ import { getState, setState } from './data.js';
 import { restTimer } from './restTimer.js';
 
 let pendingImportWeek = null;
+let pendingImportSession = null;
+
 // [T-30] Última serie borrada en esta sesión de la app. Vive en memoria: el
 // botón "Deshacer" del toast solo tiene sentido mientras seguimos en la vista.
 let lastDeletedSet = null;
@@ -400,6 +403,75 @@ export const actions = {
         });
         if (!ok) return;
         await backup.restore(timestamp, actions, ui.toast);
+    },
+    openSessionImportPreview: async (clean) => {
+        const { getDb } = await import('./data.js');
+        const db = getDb();
+        const state = getState();
+        const sourceId = clean.source_week?.week_id || null;
+        const defaultTarget = state.activeWeekId && state.activeWeekId !== sourceId && db.weeks?.[state.activeWeekId]
+            ? state.activeWeekId
+            : '__new__';
+        const exercises = clean.session.exercises?.length || 0;
+        const sets = (clean.session.exercises || []).reduce((total, ex) => (
+            total + (ex.execution?.sets?.length || ex.baseline?.set_plan?.length || Number(ex.baseline?.planned_sets) || 0)
+        ), 0);
+        setState({
+            ...state,
+            modal: 'import_session_preview',
+            importPreview: null,
+            importSessionPreview: {
+                session: clean.session,
+                sourceWeek: clean.source_week,
+                exportedAt: clean.exported_at,
+                targetWeekId: defaultTarget,
+                scheduledDate: clean.session.scheduled_date || '',
+                mode: 'copy',
+                exercises,
+                sets,
+                warnings: []
+            }
+        });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    updateImportSessionField: async (field, value) => {
+        const state = getState();
+        const preview = state.importSessionPreview;
+        if (!preview) return;
+        const next = { ...preview, [field]: value };
+        if (field === 'targetWeekId') next.mode = 'copy';
+        setState({ ...state, importSessionPreview: next });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
+    confirmImportSession: async () => {
+        if (!pendingImportSession) return;
+        const preview = getState().importSessionPreview;
+        if (!preview) return;
+        const clean = pendingImportSession;
+        setState({ ...getState(), modal: null, importSessionPreview: null });
+        try {
+            const result = await logic.importSessionIntoWeek(clean.session, preview.targetWeekId, {
+                mode: preview.mode,
+                scheduledDate: preview.scheduledDate || null,
+                replaceSessionId: preview.session.session_id
+            });
+            pendingImportSession = null;
+            await actions.openWeek(result.weekId);
+            const { ui } = await import('./ui.js');
+            ui.toast(preview.mode === 'replace' ? '✓ Día reemplazado' : '✓ Día importado');
+        } catch (e) {
+            pendingImportSession = clean;
+            setState({
+                ...getState(),
+                modal: 'import_session_preview',
+                importSessionPreview: preview
+            });
+            const { ui } = await import('./ui.js');
+            ui.toast(`⚠️ No se pudo importar el día: ${e.message}`);
+            await ui.render();
+        }
     },
     confirmImportPreview: async () => {
         if (!pendingImportWeek) return;
@@ -915,12 +987,14 @@ export const actions = {
         // [B.4] Al cerrar se descarta también la cola de conflictos y el merge
         // pendiente: antes quedaban colgando y sin forma de cancelarlos.
         pendingImportWeek = null;
+        pendingImportSession = null;
         setState({
             ...state,
             modal: null,
             dialog: null,
             form: null,
             importPreview: null,
+            importSessionPreview: null,
             conflictQueue: [],
             currentConflictIndex: 0,
             pendingMergeData: null,
@@ -1063,7 +1137,19 @@ export const actions = {
                 ui.toast("⚠️ Contenido vacío");
                 return;
             }
+            const detected = importPayload.detectType(importPayload.parse(val));
+            if (detected === 'session') {
+                const cleanSession = validate.sessionPayload(val);
+                pendingImportWeek = null;
+                pendingImportSession = cleanSession;
+                await actions.openSessionImportPreview(cleanSession);
+                return;
+            }
+            if (detected === 'backup') {
+                throw new Error('El archivo parece un backup. Usa Backups para restaurarlo.');
+            }
             const cleanWeek = validate.json(val);
+            pendingImportSession = null;
             pendingImportWeek = cleanWeek;
             const { getDb } = await import('./data.js');
             const db = getDb();
@@ -1105,6 +1191,7 @@ export const actions = {
             setState({
                 ...state,
                 modal: 'import_preview',
+                importSessionPreview: null,
                 importPreview: {
                     weekNumber: cleanWeek.week.week_number,
                     source: cleanWeek.week.source || 'Importado',
@@ -1121,6 +1208,7 @@ export const actions = {
         } catch(e) {
             console.error('Error durante importación:', e);
             pendingImportWeek = null;
+            pendingImportSession = null;
             const { ui } = await import('./ui.js');
             ui.toast(`⚠️ ${e.message}`);
         }
@@ -1291,6 +1379,18 @@ restoreFromBackupJSON: async (mode) => {
         await utils.download(w, `week_${w.week.week_number}_${new Date().toISOString().split('T')[0]}.json`);
         const { ui } = await import('./ui.js');
         ui.toast("✓ Semana exportada");
+    },
+    exportSession: async (weekId, sessionId) => {
+        const state = getState();
+        const wId = weekId || state.activeWeekId;
+        const sId = sessionId || state.activeSessionId;
+        if (!wId || !sId) return;
+        const payload = await logic.buildSessionExport(wId, sId);
+        const date = payload.session.scheduled_date || new Date().toISOString().split('T')[0];
+        const safeId = String(sId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
+        await utils.download(payload, `session_${safeId}_${date}.json`);
+        const { ui } = await import('./ui.js');
+        ui.toast('✓ Día exportado');
     },
     exportExerciseCSV: async (exerciseKey) => {
         const csv = analytics.exportToCSV(exerciseKey);

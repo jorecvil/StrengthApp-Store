@@ -138,6 +138,7 @@ export const ui = {
         state.dialog ? `${state.dialog.title}|${state.dialog.message}` : '',
         state.form ? `${state.form.formId}|${Object.keys(state.form.errors || {}).join(',')}` : '',
         state.importPreview ? JSON.stringify(state.importPreview) : '',
+        state.importSessionPreview ? JSON.stringify(state.importSessionPreview) : '',
         state.aiSupported ? 'ai1' : 'ai0',
         state.aiStatus || '',
         state.aiOutput ? JSON.stringify(state.aiOutput) : '',
@@ -612,9 +613,12 @@ export const ui = {
                             <span class="badge ${st}">${utils.esc(st.replace('_', ' '))}</span>
                         </div>
                         <p class="text-small note-text mb-m">${utils.esc(s.goal_summary || '')}</p>
-                        <button class="primary w-full" data-action="openSession" data-session-id="${utils.esc(s.session_id)}">
-                            ${st === 'completed' ? 'Ver Resultados' : 'Abrir Sesión'}
-                        </button>
+                        <div class="flex gap-s">
+                            <button class="primary w-full" data-action="openSession" data-session-id="${utils.esc(s.session_id)}">
+                                ${st === 'completed' ? 'Ver Resultados' : 'Abrir Sesión'}
+                            </button>
+                            <button class="secondary small" data-action="exportSession" data-week-id="${utils.esc(w.week.week_id)}" data-session-id="${utils.esc(s.session_id)}" aria-label="Exportar día en JSON">JSON</button>
+                        </div>
                     </div>`;
                 }).join('')}
                 <button class="secondary w-full mt-m" data-action="addSessionToWeek" data-week-id="${utils.esc(w.week.week_id)}">
@@ -668,7 +672,10 @@ export const ui = {
             <header>
                 <button class="ghost" data-action="openWeek" data-week-id="${utils.esc(wId)}">← Semana</button>
                 <h3>Sesión ${utils.esc(sId)}</h3>
-                <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
+                <div class="flex gap-s">
+                    <button class="secondary small" data-action="exportSession" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" aria-label="Exportar día en JSON">JSON</button>
+                    <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
+                </div>
             </header>
             <div class="container">
                 ${ui.renderTimerBar()}
@@ -1134,6 +1141,58 @@ export const ui = {
             document.getElementById(`form_${state.form.fields[0]?.name}`)?.focus();
             return;
         }
+        if (state.modal === 'import_session_preview' && state.importSessionPreview) {
+            const preview = state.importSessionPreview;
+            const { getDb } = await getUiDeps();
+            const db = getDb();
+            const weeks = Object.values(db.weeks || {}).sort((a, b) => (Number(a.week?.week_number) || 0) - (Number(b.week?.week_number) || 0));
+            const targetWeek = preview.targetWeekId === '__new__' ? null : db.weeks?.[preview.targetWeekId];
+            const collision = targetWeek?.sessions?.find(s => s.session_id === preview.session.session_id);
+            const sourceId = preview.sourceWeek?.week_id || null;
+            const sourceLabel = preview.sourceWeek
+                ? `#${utils.esc(preview.sourceWeek.week_number || '?')} (${utils.esc(String(preview.sourceWeek.week_id).slice(0, 8))}…)`
+                : 'Sin origen declarado';
+            const targetIsSource = Boolean(sourceId && preview.targetWeekId === sourceId);
+            const session = preview.session;
+            ui.app.innerHTML = `
+                <div class="modal-overlay" data-action="closeModalOnOverlay">
+                    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="session-preview-title">
+                        <h3 id="session-preview-title">Importar día</h3>
+                        <div class="card mt-m">
+                            <div class="flex justify-between mb-s"><span class="text-small text-muted">Día</span><strong>${utils.esc(session.title || session.session_id)}</strong></div>
+                            <div class="flex justify-between mb-s"><span class="text-small text-muted">Origen</span><strong>${sourceLabel}</strong></div>
+                            <div class="flex justify-between mb-s"><span class="text-small text-muted">Ejercicios</span><strong>${preview.exercises}</strong></div>
+                            <div class="flex justify-between"><span class="text-small text-muted">Series</span><strong>${preview.sets}</strong></div>
+                        </div>
+                        <label class="text-small text-muted display-block">Fecha programada
+                            <input type="date" value="${utils.esc(preview.scheduledDate || '')}" data-change-action="updateImportSessionField" data-field="scheduledDate">
+                        </label>
+                        <label class="text-small text-muted display-block">Destino
+                            <select data-change-action="updateImportSessionField" data-field="targetWeekId">
+                                <option value="__new__" ${preview.targetWeekId === '__new__' ? 'selected' : ''}>➕ Nueva semana</option>
+                                ${weeks.map(w => `<option value="${utils.esc(w.week.week_id)}" ${preview.targetWeekId === w.week.week_id ? 'selected' : ''}>#${utils.esc(w.week.week_number)} · ${utils.esc(w.week.source || 'Semana')}</option>`).join('')}
+                            </select>
+                        </label>
+                        ${collision ? `
+                            <label class="text-small text-muted display-block">Colisión de ID
+                                <select data-change-action="updateImportSessionField" data-field="mode">
+                                    <option value="copy" ${preview.mode !== 'replace' ? 'selected' : ''}>Crear copia con ID nuevo</option>
+                                    <option value="replace" ${preview.mode === 'replace' ? 'selected' : ''}>Reemplazar la sesión existente</option>
+                                </select>
+                            </label>
+                            <p class="text-small text-muted">Ya existe una sesión con ese ID en el destino. La copia es la opción segura; reemplazar requiere confirmación explícita.</p>
+                        ` : '<p class="text-small text-muted">Se añadirá como sesión nueva en el destino.</p>'}
+                        ${targetIsSource ? '<p class="text-small" style="color: var(--warning, #f59e0b);">⚠️ Has elegido la semana de origen como destino. Solo se modificará porque lo has seleccionado explícitamente.</p>' : '<p class="text-small text-muted">La semana de origen no se modificará salvo que la elijas como destino.</p>'}
+                        ${(session.exercises || []).length ? `<details class="mt-m"><summary class="text-small">Ver ejercicios</summary><ul class="metric-list">${session.exercises.map(ex => `<li>${utils.esc(ex.name)} · ${utils.esc(ex.equipment_csv_name || ex.machine_name || 'Sin máquina')} · ${utils.esc((ex.execution?.sets?.length || ex.baseline?.set_plan?.length || Number(ex.baseline?.planned_sets) || 0))} series</li>`).join('')}</ul></details>` : ''}
+                        ${preview.warnings?.length ? `<div class="card" style="border-color: var(--warning, #f59e0b);"><strong>⚠️ Avisos</strong><ul class="metric-list">${preview.warnings.map(w => `<li>${utils.esc(w)}</li>`).join('')}</ul></div>` : ''}
+                        <div class="flex gap-s mt-m">
+                            <button type="button" class="primary w-full" data-action="confirmImportSession">Importar día</button>
+                            <button type="button" class="ghost w-full" data-action="discardImport">Cancelar</button>
+                        </div>
+                    </div>
+                </div>`;
+            return;
+        }
         if (state.modal === 'import_preview' && state.importPreview) {
             const preview = state.importPreview;
             ui.app.innerHTML = `
@@ -1262,7 +1321,7 @@ export const ui = {
                         </div>
                         <div class="divider">o</div>
                         <div class="card mb-s" style="background: var(--accent-light); color: var(--text-main); padding: 10px 12px; font-size: 0.9rem;">
-                            👇 <strong>Pega aquí</strong> tu JSON (mantén pulsado → Pegar, o Ctrl+V / botón del teclado).
+                            👇 <strong>Pega aquí</strong> un plan de semana o un día exportado (mantén pulsado → Pegar, o Ctrl+V / botón del teclado).
                         </div>
                         <textarea id="jsonInput" rows="12" autofocus placeholder='Mantén pulsado y elige "Pegar", o usa el atajo del teclado.'></textarea>
                         <div class="flex gap-s mt-m">
@@ -1649,6 +1708,8 @@ export const ui = {
                 case 'copyLLMPrompt': actions.copyLLMPrompt(); break;
                 case 'pasteFromClipboard': actions.pasteFromClipboard(); break;
                 case 'doImport': actions.doImport(); break;
+                case 'confirmImportSession': actions.confirmImportSession(); break;
+                case 'exportSession': actions.exportSession(get('weekId'), get('sessionId')); break;
                 case 'downloadAllBackups': backup.downloadAll(); break;
                 case 'pasteBackupFromClipboard': actions.pasteBackupFromClipboard(); break;
                 case 'restoreFromBackupJSON': actions.restoreFromBackupJSON(get('mode')); break;
@@ -1726,6 +1787,7 @@ export const ui = {
                 case 'selectAnalyticsPeriod': actions.selectAnalyticsPeriod(target.value); break;
                 case 'selectAnalyticsVariant': actions.selectAnalyticsVariant(target.value); break;
                 case 'updateScheduledDate': actions.updateScheduledDate(target.value); break;
+                case 'updateImportSessionField': actions.updateImportSessionField(get('field'), target.value); break;
                 case 'handleFileSelect':
                     await actions.handleFileSelect(target).catch((error) => console.warn('Error al cargar archivo:', error));
                     break;
