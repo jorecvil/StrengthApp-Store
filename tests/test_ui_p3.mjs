@@ -114,6 +114,33 @@ await test('la cabecera de semana etiqueta los botones solo-icono', async () => 
     assert.match(html, /data-action="deleteWeek"[^>]*aria-label="Borrar semana"|aria-label="Borrar semana"[^>]*data-action="deleteWeek"/);
 });
 
+await test('el modal de serie muestra plan y serie anterior', async () => {
+    const clone = JSON.parse(JSON.stringify(db));
+    clone.weeks.w1.sessions[0].exercises[0].execution.sets.push({ reps: 8, load: 80, rir: 2, rir_is_open_ended: false, notes: '' });
+    setDb(clone);
+    setState({ ...getState(), setModal: { wId: 'w1', sId: 's1', exId: 'e1', setIndex: 1 }, selectedRIR: null, selectedRIRIsOpenEnded: false });
+    await ui.renderSetModal();
+    const html = app.innerHTML;
+    assert.match(html, /Contexto/);
+    assert.match(html, /Plan/);
+    assert.match(html, /Serie anterior/);
+});
+
+await test('confirm y formulario se pueden cerrar tocando el fondo', async () => {
+    assert.match(ui.renderConfirmDialog({ title: 'T', message: 'M', confirmText: 'Sí', cancelText: 'No' }), /data-action="closeModalOnOverlay"/);
+    assert.match(ui.renderFormDialog({ title: 'T', fields: [], errors: {} }), /data-action="closeModalOnOverlay"/);
+});
+
+await test('la sesión en curso muestra el tiempo transcurrido', async () => {
+    const timed = JSON.parse(JSON.stringify(db));
+    timed.weeks.w1.sessions[0].session_completion = { status: 'in_progress', started_at: '2026-10-22T08:00:00Z', completed_at: null };
+    setDb(timed);
+    setState({ ...getState(), view: 'session', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: null });
+    await ui.renderSession();
+    assert.match(app.innerHTML, /id="session_chrono"/);
+    assert.match(app.innerHTML, /Tiempo:/);
+});
+
 await test('las series tienen borrar y la sesión cerrada ofrece reabrir', async () => {
     const clone = () => JSON.parse(JSON.stringify(db));
     const openDb = clone();

@@ -307,7 +307,7 @@ export const ui = {
         await actions.submitForm(formId, values);
     },
     renderConfirmDialog: (dialog) => `
-        <div class="modal-overlay">
+        <div class="modal-overlay" data-action="closeModalOnOverlay">
             <div class="modal-content" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
                 <h3 id="confirm-title">${utils.esc(dialog.title)}</h3>
                 <p class="mt-m mb-m" style="white-space: pre-line;">${utils.esc(dialog.message)}</p>
@@ -318,7 +318,7 @@ export const ui = {
             </div>
         </div>`,
     renderFormDialog: (form) => `
-        <div class="modal-overlay">
+        <div class="modal-overlay" data-action="closeModalOnOverlay">
             <form class="modal-content" role="dialog" aria-modal="true" aria-labelledby="form-title" data-submit-action="submitGenericForm">
                 <h3 id="form-title">${utils.esc(form.title)}</h3>
                 <div class="mt-m">
@@ -623,6 +623,34 @@ export const ui = {
         `;
         ui.bindTimerBar();
     },
+    // [T-35] Tiempo transcurrido desde started_at, sin depender de un render.
+    formatElapsed: (startedAt) => {
+        const start = new Date(startedAt).getTime();
+        const elapsed = Date.now() - start;
+        if (!Number.isFinite(elapsed) || elapsed < 0) return '—';
+        const totalMinutes = Math.floor(elapsed / 60000);
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+        return hours > 0 ? `${hours} h ${String(minutes).padStart(2, '0')} min` : `${minutes} min`;
+    },
+    startSessionChrono: (startedAt) => {
+        ui.stopSessionChrono();
+        if (!startedAt || typeof setInterval !== 'function') return;
+        const update = () => {
+            const el = document.getElementById('session_chrono');
+            if (!el) {
+                ui.stopSessionChrono();
+                return false;
+            }
+            el.textContent = ui.formatElapsed(startedAt);
+            return true;
+        };
+        if (update()) ui._chronoTimer = setInterval(update, 30000);
+    },
+    stopSessionChrono: () => {
+        if (ui._chronoTimer) clearInterval(ui._chronoTimer);
+        ui._chronoTimer = null;
+    },
     renderSession: async () => {
         const { getState } = await getUiDeps();
         const state = getState();
@@ -648,7 +676,7 @@ export const ui = {
                         <h2>${utils.esc(s.title || 'Sin Título')}</h2>
                         <button type="button" class="ghost small" data-action="editSession">✎ Editar</button>
                     </div>
-                    <p class="text-small text-muted">Duración: ~${utils.esc(s.estimated_duration_min || '?')} min · Objetivo: ${utils.esc(s.goal_summary || '—')}</p>
+                    <p class="text-small text-muted">Duración: ~${utils.esc(s.estimated_duration_min || '?')} min · Objetivo: ${utils.esc(s.goal_summary || '—')}${!locked && s.session_completion.started_at ? ` · Tiempo: <span id="session_chrono">${ui.formatElapsed(s.session_completion.started_at)}</span>` : ''}</p>
                     <label class="text-small text-muted display-block">Fecha programada
                         <input type="date" value="${utils.esc(s.scheduled_date || '')}" data-change-action="updateScheduledDate">
                     </label>
@@ -705,6 +733,7 @@ export const ui = {
             </div>
         `;
         ui.bindTimerBar();
+        ui.startSessionChrono(!locked ? s.session_completion.started_at : null);
     },
     renderExercise: async () => {
         const { getState } = await getUiDeps();
@@ -1087,7 +1116,7 @@ export const ui = {
         if (state.modal === 'import_preview' && state.importPreview) {
             const preview = state.importPreview;
             ui.app.innerHTML = `
-                <div class="modal-overlay">
+                <div class="modal-overlay" data-action="closeModalOnOverlay">
                     <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="preview-title">
                         <h3 id="preview-title">Preview de importación</h3>
                         <div class="card mt-m">
@@ -1416,10 +1445,31 @@ export const ui = {
             ? set.rir === 4 && Boolean(set.rir_is_open_ended)
             : selectedRIR === 4 && selectedRIRIsOpenEnded;
 
+        // [T-33] Contexto para no tener que memorizar el plan ni la serie previa.
+        const planSet = planArr[setIndex] || planArr[planArr.length - 1] || null;
+        const previousSet = setIndex > 0 ? ex.execution.sets[setIndex - 1] : null;
+        const exerciseKey = analytics.exerciseKey(ex);
+        const history = analytics.getExerciseHistory(exerciseKey).filter(item => item.reps > 0 && item.load > 0);
+        const lastHistory = history[0] || null;
+        const best1rm = ex.target_1rm?.value || analytics.getBest1RM(exerciseKey);
+        const formatContextSet = (item) => `${item.reps ?? '—'} × ${item.load ?? '—'} kg`;
+
         const modalHtml = `
             <div class="modal-overlay" data-action="closeSetModalOnOverlay">
                 <div class="modal-content">
                     <h3>✓ Guardar Set ${setIndex + 1} de ${totalSets}</h3>
+                    <div class="card mt-m">
+                        <div class="flex justify-between align-center mb-s">
+                            <span class="text-small text-muted">Contexto</span>
+                            ${best1rm ? `<span class="badge">1RM ${utils.esc(best1rm)} kg</span>` : ''}
+                        </div>
+                        <div class="flex justify-between text-small">
+                            <span>Plan</span>
+                            <strong>${planSet ? utils.esc(formatContextSet(planSet)) : 'Sin plan'}</strong>
+                        </div>
+                        ${previousSet ? `<div class="flex justify-between text-small mt-s"><span>Serie anterior</span><strong>${utils.esc(formatContextSet(previousSet))}</strong></div>` : ''}
+                        ${!previousSet && lastHistory ? `<div class="flex justify-between text-small mt-s"><span>Último registro</span><strong>${utils.esc(formatContextSet(lastHistory))}</strong></div>` : ''}
+                    </div>
                     <div class="card mt-m">
                         <div class="flex gap-s mb-m">
                             <div class="flex-col w-full">
@@ -1561,6 +1611,16 @@ export const ui = {
                 case 'openBackups': actions.openBackups(); break;
                 case 'openImport': actions.openImport(); break;
                 case 'closeModal': actions.closeModal(); break;
+                case 'closeModalOnOverlay': {
+                    // [T-38] Solo cerramos si el toque fue en el fondo, no en el contenido.
+                    if (target !== e.target) break;
+                    const { getState } = await getUiDeps();
+                    const modalState = getState();
+                    if (modalState.modal === 'confirm') ui.resolveConfirm(false);
+                    else if (modalState.modal === 'form') await ui.closeForm();
+                    else await actions.closeModal();
+                    break;
+                }
                 case 'discardImport': actions.discardImport(); break;
                 case 'confirmSeasonCreate': actions.confirmSeasonCreate(); break;
                 case 'deleteSeasonFromManage': actions.deleteSeasonFromManage(get('seasonId')); break;
