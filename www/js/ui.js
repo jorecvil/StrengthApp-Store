@@ -613,6 +613,9 @@ export const ui = {
                             <span class="badge ${st}">${utils.esc(st.replace('_', ' '))}</span>
                         </div>
                         <p class="text-small note-text mb-m">${utils.esc(s.goal_summary || '')}</p>
+                        <label class="text-small text-muted display-block mb-m">Fecha programada
+                            <input type="date" value="${utils.esc(s.scheduled_date || '')}" data-change-action="updateScheduledDate" data-week-id="${utils.esc(w.week.week_id)}" data-session-id="${utils.esc(s.session_id)}">
+                        </label>
                         <div class="flex gap-s">
                             <button class="primary w-full" data-action="openSession" data-session-id="${utils.esc(s.session_id)}">
                                 ${st === 'completed' ? 'Ver Resultados' : 'Abrir Sesión'}
@@ -686,7 +689,7 @@ export const ui = {
                     </div>
                     <p class="text-small text-muted">Duración: ~${utils.esc(s.estimated_duration_min || '?')} min · Objetivo: ${utils.esc(s.goal_summary || '—')}${!locked && s.session_completion.started_at ? ` · Tiempo: <span id="session_chrono">${ui.formatElapsed(s.session_completion.started_at)}</span>` : ''}</p>
                     <label class="text-small text-muted display-block">Fecha programada
-                        <input type="date" value="${utils.esc(s.scheduled_date || '')}" data-change-action="updateScheduledDate">
+                        <input type="date" value="${utils.esc(s.scheduled_date || '')}" data-change-action="updateScheduledDate" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}">
                     </label>
                 </div>
                 ${s.exercises.map(ex => {
@@ -1209,6 +1212,16 @@ export const ui = {
                             ? `<div class="card"><div class="text-small text-muted mb-s">Ejercicios por día:</div>${preview.sessionDetails.map((ses, idx) => `<details ${idx === 0 ? 'open' : ''} class="mb-s"><summary class="text-small"><strong>${utils.esc(ses.title)}</strong> · ${ses.exercises.length} ejercicio(s)</summary><ul class="metric-list">${ses.exercises.map(ex => `<li>${utils.esc(ex.name)} · ${utils.esc(ex.equipment)} · ${utils.esc(ex.sets)}×${utils.esc(ex.reps ?? '—')} @ ${utils.esc(ex.load ?? '—')} kg</li>`).join('')}</ul></details>`).join('')}</div>`
                             : (preview.sessionTitles?.length ? `<div class="card"><div class="text-small text-muted mb-s">Días:</div><ul class="metric-list">${preview.sessionTitles.map(t => `<li>${utils.esc(t)}</li>`).join('')}</ul></div>` : '')}
                         ${preview.warnings?.length ? `<div class="card" style="border-color: var(--warning, #f59e0b);"><strong>⚠️ Avisos</strong><ul class="metric-list">${preview.warnings.map(w => `<li>${utils.esc(w)}</li>`).join('')}</ul></div>` : ''}
+                        ${preview.schedule ? `<div class="card mt-m">
+                            <div class="flex justify-between align-center mb-s"><strong>Agenda</strong><span class="text-small text-muted">${utils.esc(preview.schedule.preservedCount)} fechas existentes se conservan</span></div>
+                            <label class="flex align-center gap-s text-small"><input type="checkbox" ${preview.schedule.enabled ? 'checked' : ''} data-change-action="updateImportScheduleField" data-field="enabled"> Programar automáticamente</label>
+                            ${preview.schedule.enabled ? `<div class="flex gap-s mt-s">
+                                <label class="text-small text-muted w-full">Inicio<input type="date" value="${utils.esc(preview.schedule.startDate)}" data-change-action="updateImportScheduleField" data-field="startDate"></label>
+                                <label class="text-small text-muted w-full">Cadencia<select data-change-action="updateImportScheduleField" data-field="cadenceDays"><option value="1" ${preview.schedule.cadenceDays === 1 ? 'selected' : ''}>1 día</option><option value="2" ${preview.schedule.cadenceDays === 2 ? 'selected' : ''}>2 días</option><option value="3" ${preview.schedule.cadenceDays === 3 ? 'selected' : ''}>3 días</option></select></label>
+                            </div>
+                            <ul class="metric-list mt-s">${preview.schedule.rows.map(row => `<li><span>${utils.esc(row.title)}</span><strong>${utils.esc(row.date || 'Sin fecha')}${row.preserved ? ' · conservada' : ''}${row.completed ? ' · completada' : ''}</strong></li>`).join('')}</ul>
+                            <p class="text-small text-muted">${utils.esc(preview.schedule.assignedCount)} fechas se rellenarán al confirmar. Las existentes no se mueven.</p>` : '<p class="text-small text-muted">No se asignarán fechas automáticamente.</p>'}
+                        </div>` : ''}
                         <div class="flex gap-s mt-m">
                             <button type="button" class="primary w-full" data-action="confirmImportPreview">Importar</button>
                             <button type="button" class="ghost w-full" data-action="discardImport">Cancelar</button>
@@ -1786,8 +1799,9 @@ export const ui = {
             switch (action) {
                 case 'selectAnalyticsPeriod': actions.selectAnalyticsPeriod(target.value); break;
                 case 'selectAnalyticsVariant': actions.selectAnalyticsVariant(target.value); break;
-                case 'updateScheduledDate': actions.updateScheduledDate(target.value); break;
+                case 'updateScheduledDate': actions.updateScheduledDate(target.type === 'checkbox' ? target.checked : target.value, get('weekId'), get('sessionId')); break;
                 case 'updateImportSessionField': actions.updateImportSessionField(get('field'), target.value); break;
+                case 'updateImportScheduleField': actions.updateImportScheduleField(get('field'), target.type === 'checkbox' ? target.checked : target.value); break;
                 case 'handleFileSelect':
                     await actions.handleFileSelect(target).catch((error) => console.warn('Error al cargar archivo:', error));
                     break;

@@ -391,8 +391,9 @@ export const logic = {
     },
     updateScheduledDate: async (wId, sId, date) => {
         const session = await logic.getSession(wId, sId);
-        const cleanDate = validate.date(date);
-        if (!session || !cleanDate) throw new Error('Fecha programada inválida');
+        const raw = typeof date === 'string' ? date.trim() : '';
+        const cleanDate = raw ? validate.date(raw) : null;
+        if (!session || (raw && !cleanDate)) throw new Error('Fecha programada inválida');
         session.scheduled_date = cleanDate;
         session.modified_at = utils.isoNow();
         const { getDb, setDb } = await getLogicDeps();

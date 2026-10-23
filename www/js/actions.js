@@ -13,6 +13,7 @@ import { analytics } from './analytics.js';
 import { mergeEngine } from './merge.js';
 import { logic } from './logic.js';
 import { importPayload } from './importPayload.js';
+import { scheduling } from './scheduling.js';
 import {
     MACHINE_CATALOG,
     listExerciseCatalog,
@@ -26,6 +27,41 @@ import { restTimer } from './restTimer.js';
 let pendingImportWeek = null;
 let pendingImportSession = null;
 
+// [F6] La agenda del preview es sólo una propuesta: se aplica al confirmar.
+const buildScheduleState = (sessions, overrides = {}) => {
+    const list = Array.isArray(sessions) ? sessions : [];
+    const hasGaps = list.some(session => !validate.date(session?.scheduled_date));
+    const enabled = overrides.enabled === undefined ? hasGaps : Boolean(overrides.enabled);
+    const startDate = validate.date(overrides.startDate) ? overrides.startDate : scheduling.today();
+    const cadenceDays = Number.isFinite(Number(overrides.cadenceDays))
+        ? Math.min(3, Math.max(1, Math.round(Number(overrides.cadenceDays))))
+        : scheduling.defaultCadence(list);
+    const preservedCount = list.filter(session => validate.date(session?.scheduled_date)).length;
+    if (!enabled) {
+        return {
+            enabled: false,
+            startDate,
+            cadenceDays,
+            preservedCount,
+            assignedCount: 0,
+            rows: list.map((session, index) => ({
+                title: session.title || session.session_id || `Día ${index + 1}`,
+                date: session.scheduled_date || '',
+                preserved: Boolean(validate.date(session?.scheduled_date)),
+                completed: session.session_completion?.status === 'completed'
+            }))
+        };
+    }
+    const preview = scheduling.preview(list, { startDate, cadenceDays });
+    return {
+        enabled: true,
+        startDate,
+        cadenceDays,
+        preservedCount: preview.preservedCount,
+        assignedCount: preview.assignedCount,
+        rows: preview.rows
+    };
+};
 // [T-30] Última serie borrada en esta sesión de la app. Vive en memoria: el
 // botón "Deshacer" del toast solo tiene sentido mientras seguimos en la vista.
 let lastDeletedSet = null;
@@ -445,6 +481,16 @@ export const actions = {
         const { ui } = await import('./ui.js');
         ui.render();
     },
+    updateImportScheduleField: async (field, value) => {
+        const state = getState();
+        const preview = state.importPreview;
+        if (!preview || !pendingImportWeek) return;
+        const current = preview.schedule || buildScheduleState(pendingImportWeek.sessions);
+        const next = buildScheduleState(pendingImportWeek.sessions, { ...current, [field]: value });
+        setState({ ...state, importPreview: { ...preview, schedule: next } });
+        const { ui } = await import('./ui.js');
+        ui.render();
+    },
     confirmImportSession: async () => {
         if (!pendingImportSession) return;
         const preview = getState().importSessionPreview;
@@ -475,8 +521,16 @@ export const actions = {
     },
     confirmImportPreview: async () => {
         if (!pendingImportWeek) return;
-        const week = pendingImportWeek;
         const preview = getState().importPreview;
+        const week = preview?.schedule?.enabled
+            ? {
+                ...pendingImportWeek,
+                sessions: scheduling.scheduleSessions(pendingImportWeek.sessions, {
+                    startDate: preview.schedule.startDate,
+                    cadenceDays: preview.schedule.cadenceDays
+                })
+            }
+            : pendingImportWeek;
         setState({ ...getState(), modal: null, importPreview: null });
         try {
             await logic.createWeekFromImport(week, actions);
@@ -749,6 +803,7 @@ export const actions = {
                 exercises,
                 sets,
                 sessionTitles: cleanWeek.sessions.map(s => s.title),
+                schedule: buildScheduleState(cleanWeek.sessions),
                 warnings
             }
         });
@@ -847,10 +902,12 @@ export const actions = {
         const { ui } = await import('./ui.js');
         ui.render();
     },
-    updateScheduledDate: async (date) => {
+    updateScheduledDate: async (date, weekId, sessionId) => {
         const state = getState();
+        const wId = weekId || state.activeWeekId;
+        const sId = sessionId || state.activeSessionId;
         try {
-            await logic.updateScheduledDate(state.activeWeekId, state.activeSessionId, date);
+            await logic.updateScheduledDate(wId, sId, date);
             const { ui } = await import('./ui.js');
             ui.toast('✓ Fecha programada actualizada');
         } catch (error) {
@@ -1200,6 +1257,7 @@ export const actions = {
                     sets,
                     sessionTitles: cleanWeek.sessions.map(s => s.title || s.session_id),
                     sessionDetails,
+                    schedule: buildScheduleState(cleanWeek.sessions),
                     warnings
                 }
             });
