@@ -22,7 +22,7 @@ const metrics = analytics.summarize(db, analytics.getVariants(db)[0].exercise_ke
 assert.equal(metrics.tonnage, 640);
 assert.equal(metrics.adherence, 100);
 assert.deepEqual(analytics.weeklyLoad(db, analytics.getVariants(db)[0].exercise_key, { start: '2026-08-01', end: '2026-08-01' }).map(item => item.tonnage), [640]);
-assert.equal(analytics.intensityDistribution(db, analytics.getVariants(db)[0].exercise_key, { start: '2026-08-01', end: '2026-08-01' }).reduce((sum, item) => sum + item.reps, 0), 8);
+assert.equal(analytics.intensityDistribution(db, analytics.getVariants(db)[0].exercise_key, { start: '2026-08-01', end: '2026-08-01' }).reduce((sum, item) => sum + item.reps, 0), 0);
 const season = seasons.create(db, { name: 'Fuerza', start_date: '2026-08-01', objective: 'strength' });
 assert.equal(seasons.active(db).season_id, season.season_id);
 assert.throws(() => seasons.close(db, season.season_id, '2026-07-31'));

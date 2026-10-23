@@ -61,7 +61,7 @@ function buildIndex(db) {
                 const date = completed ? day(session.session_completion.completed_at || session.session_completion.started_at) : null;
                 const key = sessionKey(weekId, session.session_id);
                 if (session.scheduled_date) plannedSessions.push({ key, scheduled_date: session.scheduled_date });
-                if (completed && date) completedSessions.push({ key, date });
+                if (completed) completedSessions.push({ key, date, scheduled_date: session.scheduled_date || null });
                 (session.exercises || []).forEach((exercise) => {
                     const exerciseKey = buildVariantKeyForExercise(exercise, catalogs);
                     const machine = resolveMachine(exercise, catalogs);
@@ -120,13 +120,52 @@ function buildIndex(db) {
         index.observationsByKey = observationsByKey;
         index.exposuresByKey = exposuresByKey;
         index.allExposures = buildExposuresFrom(observations);
-        index.completedSessions = completedSessions.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
+        index.completedSessions = completedSessions.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || a.key.localeCompare(b.key));
         index.plannedSessions = plannedSessions;
     } finally {
         perf.end('analytics.index');
     }
     return index;
 }
+
+const dateInBounds = (date, bounds) => {
+    if (!date || bounds === null) return false;
+    if (bounds.start === null && bounds.end === null) return true;
+    return (!bounds.start || date >= bounds.start) && (!bounds.end || date <= bounds.end);
+};
+
+const buildAdherence = (idx, bounds) => {
+    const planned = bounds === null
+        ? []
+        : idx.plannedSessions.filter((item) => dateInBounds(item.scheduled_date, bounds));
+    const plannedKeys = new Set(planned.map((item) => item.key));
+    const completedKeys = new Set();
+    const unplannedKeys = [];
+    const seenUnplanned = new Set();
+
+    idx.completedSessions.forEach((session) => {
+        const isPlanned = plannedKeys.has(session.key);
+        const occurredInPeriod = dateInBounds(session.date, bounds)
+            || (bounds && bounds.start === null && bounds.end === null);
+        if (isPlanned || occurredInPeriod) completedKeys.add(session.key);
+        if (!isPlanned && occurredInPeriod && !seenUnplanned.has(session.key)) {
+            seenUnplanned.add(session.key);
+            unplannedKeys.push(session.key);
+        }
+    });
+
+    const completedPlannedKeys = [...plannedKeys].filter((key) => completedKeys.has(key)).sort();
+    return {
+        planned_session_keys: [...plannedKeys].sort(),
+        completed_planned_session_keys: completedPlannedKeys,
+        unplanned_completed_session_keys: unplannedKeys,
+        planned_sessions: plannedKeys.size,
+        completed_sessions: completedPlannedKeys.length,
+        completed_planned_sessions: completedPlannedKeys.length,
+        unplanned_completed_sessions: unplannedKeys.length,
+        adherence: plannedKeys.size ? round(completedPlannedKeys.length / plannedKeys.size * 100) : null
+    };
+};
 
 export const analytics = {
     invalidate: () => {
@@ -177,7 +216,7 @@ export const analytics = {
         const today = day(now);
         if (period === 'active_season') { const active = Object.values(seasons).find(item => !item.end_date); return active ? { start: active.start_date, end: today } : null; }
         if (period?.startsWith('season:')) { const season = seasons[period.slice(7)]; return season ? { start: season.start_date, end: season.end_date || today } : null; }
-        if (period === 'last_30_days') return { start: day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30)), end: today };
+        if (period === 'last_30_days') return { start: day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), end: today };
         const months = { last_3_months: 3, last_6_months: 6, last_year: 12 }[period];
         return months ? { start: day(subtractNaturalMonths(now, months)), end: today } : { start: null, end: today };
     },
@@ -193,14 +232,13 @@ export const analytics = {
         const observations = analytics.filterPeriod(baseObs, bounds);
         const exposures = analytics.filterPeriod(exerciseKey ? (idx.exposuresByKey.get(exerciseKey) || []) : idx.allExposures, bounds);
         const hard = observations.filter(item => item.rir !== null && !item.rir_is_open_ended && item.rir >= 0 && item.rir <= 3);
-        const planned = idx.plannedSessions.filter(item => (!bounds?.start || item.scheduled_date >= bounds.start) && (!bounds?.end || item.scheduled_date <= bounds.end));
-        const completed = analytics.completedSessions(db, bounds);
+        const adherence = buildAdherence(idx, bounds);
         const first = exposures[0] || null; const last = exposures[exposures.length - 1] || null; const best = exposures.reduce((winner, item) => !winner || item.adjusted_e1rm > winner.adjusted_e1rm ? item : winner, null);
-        const actualCompleted = completed.length;
         return { observations, exposures, reference_e1rm: last?.adjusted_e1rm ?? null, reference_date: last?.date ?? null, first_e1rm: first?.adjusted_e1rm ?? null, last_e1rm: last?.adjusted_e1rm ?? null,
             change: first && last ? round(last.adjusted_e1rm - first.adjusted_e1rm) : null, change_percent: first && last ? round((last.adjusted_e1rm - first.adjusted_e1rm) / first.adjusted_e1rm * 100) : null,
             best_e1rm: best?.adjusted_e1rm ?? null, best_date: best?.date ?? null, tonnage: round(observations.reduce((sum, item) => sum + item.load * item.reps, 0)), reps: observations.reduce((sum, item) => sum + item.reps, 0), registered_sets: observations.length,
-            hard_sets: hard.length, average_rir: hard.length ? round(hard.reduce((sum, item) => sum + item.rir, 0) / hard.length) : null, adherence: planned.length ? Math.min(100, round(actualCompleted / planned.length * 100)) : null, completed_sessions: actualCompleted, planned_sessions: planned.length, completed_session_keys: completed.map(item => item.key) };
+            hard_sets: hard.length, average_rir: hard.length ? round(hard.reduce((sum, item) => sum + item.rir, 0) / hard.length) : null,
+            ...adherence, completed_session_keys: adherence.completed_planned_session_keys };
     },
     isoWeek: (text) => { const date = new Date(`${text}T12:00:00`); date.setDate(date.getDate() - ((date.getDay() + 6) % 7)); return day(date); },
     weeklyLoad: (db = getDb(), exerciseKey = null, bounds) => {
@@ -220,27 +258,28 @@ export const analytics = {
         const idx = buildIndex(db);
         const base = exerciseKey ? (idx.observationsByKey.get(exerciseKey) || []) : idx.observations;
         const sessions = new Map();
-        analytics.filterPeriod(base, bounds).forEach(item => sessions.set(`${item.exercise_key}:${item.session_key}`, item));
+        analytics.filterPeriod(base, bounds).forEach((item) => {
+            const key = `${item.exercise_key}:${item.session_key}`;
+            if (!sessions.has(key)) sessions.set(key, { exercise_key: item.exercise_key, session_key: item.session_key, date: item.date });
+        });
         if (!sessions.size) return new Map();
 
-        const exposureBySession = new Map();
-        const keysNeeded = new Set();
-        sessions.forEach(item => keysNeeded.add(item.exercise_key));
-        keysNeeded.forEach((key) => {
-            const lookup = new Map();
-            analytics.filterPeriod(idx.exposuresByKey.get(key) || [], bounds).forEach((exp) => {
-                lookup.set(exp.session_key, exp);
-            });
-            exposureBySession.set(key, lookup);
-        });
-
+        // La referencia es el último e1RM `high` estrictamente anterior a la
+        // sesión en el histórico completo, no dentro del periodo seleccionado.
         const references = new Map();
-        const prior = new Map();
-        [...sessions.values()].sort(sortObs).forEach((session) => {
-            const key = session.exercise_key;
-            const current = exposureBySession.get(key)?.get(session.session_key) || null;
-            references.set(`${key}:${session.session_key}`, prior.get(key) || current?.adjusted_e1rm || null);
-            if (current) prior.set(key, current.adjusted_e1rm);
+        sessions.forEach((session) => {
+            const exposures = idx.exposuresByKey.get(session.exercise_key) || [];
+            let prior = null;
+            for (const exposure of exposures) {
+                const before = exposure.date < session.date
+                    || (exposure.date === session.date && exposure.session_key < session.session_key);
+                if (!before) break;
+                prior = exposure;
+            }
+            references.set(
+                `${session.exercise_key}:${session.session_key}`,
+                prior?.adjusted_e1rm ?? null
+            );
         });
         return references;
     },
@@ -312,7 +351,7 @@ export const analytics = {
     getRecentSets: (exerciseKey, days = 30) => {
         const cutoff = new Date();
         cutoff.setDate(cutoff.getDate() - days);
-        return analytics.getExerciseHistory(exerciseKey).filter(item => new Date(`${item.date}T12:00:00`) >= cutoff).map(item => ({ ...item, estimated1RM: item.raw_e1rm }));
+        return analytics.getExerciseHistory(exerciseKey).filter(item => new Date(`${item.date}T12:00:00`) >= cutoff).map(item => ({ ...item, estimated1RM: item.raw_e1rm, adjusted1RM: item.adjusted_e1rm }));
     },
     exportToCSV: (exerciseKey, period = 'all_time', db = getDb()) => {
         const history = analytics.filterPeriod(buildIndex(db).observationsByKey.get(exerciseKey) || [], analytics.periodBounds(period, db.seasons));
