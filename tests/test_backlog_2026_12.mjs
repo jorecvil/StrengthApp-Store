@@ -178,12 +178,12 @@ await test('saveSet con RIR seleccionado lo persiste', async () => {
 await test('tocar de nuevo un RIR seleccionado lo quita (toggle off)', async () => {
     setDb(baseDb());
     setState({ ...setModalState(), selectedRIR: 3, selectedRIRIsOpenEnded: false });
-    const btnSeleccionado = { classList: { contains: () => true, add: () => {}, remove: () => {} } };
+    const btnSeleccionado = { classList: { contains: () => true, add: () => {}, remove: () => {} }, setAttribute: () => {} };
     await actions.selectRIR(3, false, btnSeleccionado);
     assert.equal(getState().selectedRIR, null, 'el segundo tap debe limpiar la selección');
     assert.equal(getState().selectedRIRIsOpenEnded, false);
 
-    const btnNuevo = { classList: { contains: () => false, add: () => {}, remove: () => {} } };
+    const btnNuevo = { classList: { contains: () => false, add: () => {}, remove: () => {} }, setAttribute: () => {} };
     await actions.selectRIR(1, false, btnNuevo);
     assert.equal(getState().selectedRIR, 1, 'un tap nuevo selecciona');
 });
@@ -543,6 +543,8 @@ await test('U-4/U-9b/U-15: diálogo de serie, filas de grid y pares label/for', 
     assert.equal(rirPressed, 6, 'los 6 botones RIR exponen aria-pressed');
     const actionsSrc = await fs.readFile(new URL('../www/js/actions.js', import.meta.url), 'utf8');
     assert.match(actionsSrc, /focus\(\{ preventScroll: true \}\)/, 'al abrir, el foco entra en el diálogo sin abrir el teclado');
+    assert.match(actionsSrc, /setAttribute\('aria-pressed', 'false'\)/, 'selectRIR resetea aria-pressed en todos los botones');
+    assert.match(actionsSrc, /setAttribute\('aria-pressed', 'true'\)/, 'selectRIR marca aria-pressed en el elegido (parcheo en sitio)');
     // U-9b: el grid agrupa celdas en filas ARIA reales.
     assert.match(src, /class="calendar-row" role="row"/);
     assert.match(src, /role="gridcell"/);

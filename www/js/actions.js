@@ -1177,13 +1177,15 @@ export const actions = {
         // [AUD26-1/S-1] RIR opcional: tocar de nuevo el botón ya seleccionado
         // lo quita (estado null) en lugar de dejar una selección fija.
         const alreadySelected = Boolean(source && source.classList && source.classList.contains('selected'));
-        document.querySelectorAll('.rir-btn').forEach(btn => btn.classList.remove('selected'));
+        // [AUD26-1/U-4] La selección se parchea en sitio (sin re-render):
+        // aria-pressed va en el mismo paso que la clase 'selected'.
+        document.querySelectorAll('.rir-btn').forEach(btn => { btn.classList.remove('selected'); btn.setAttribute('aria-pressed', 'false'); });
         const state = getState();
         if (alreadySelected) {
             setState({ ...state, selectedRIR: null, selectedRIRIsOpenEnded: false });
             return;
         }
-        if (source) source.classList.add('selected');
+        if (source) { source.classList.add('selected'); source.setAttribute('aria-pressed', 'true'); }
         setState({ ...state, selectedRIR: value, selectedRIRIsOpenEnded: isOpenEnded });
     },
     // [AUD26-1/S-1] Un único guardado: sustituye a saveSetWithRIR +
