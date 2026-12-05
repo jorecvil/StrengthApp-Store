@@ -5,7 +5,7 @@
  * ============================================================================
  */
 
-import { MAX_IMPORT_BYTES, wakeLock } from './config.js';
+import { MAX_IMPORT_BYTES } from './config.js';
 import { utils } from './utils.js';
 import { validate } from './validate.js';
 import { backup } from './backup.js';
@@ -818,8 +818,11 @@ export const actions = {
             activeSessionId: null,
             activeExerciseId: null
         });
-        restTimer.stop();
-        await wakeLock.release();
+        // [AUD26-1/U-8] Navegar a Home NO cancela el descanso ni suelta el
+        // Wake Lock: el timer es duradero (persistido y con barra global
+        // fija) y la referencia de sesión la libera finishSession. Antes
+        // restTimer.stop() + wakeLock.release() mataban el descanso en
+        // cuanto el usuario volvía atrás.
         const { ui } = await import('./ui.js');
         ui.render();
     },

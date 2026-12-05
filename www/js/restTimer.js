@@ -5,13 +5,40 @@
  * ============================================================================
  */
 
-import { wakeLock } from './config.js';
+import { wakeLock, REST_TIMER_KEY } from './config.js';
 
 let intervalId = null;
 const listeners = new Set();
 
 const emptyState = () => ({ running: false, paused: false, duration: 0, remaining: 0, endsAt: 0 });
 let timerState = emptyState();
+// [AUD26-1/U-8] Sólo soltamos la referencia de Wake Lock si la tomamos:
+// un stop() sin timer corriendo no debe decrementar la referencia de la
+// sesión (antes el release incondicional podía apagar la pantalla a mitad
+// del entreno).
+let holdsWakeLock = false;
+
+// [AUD26-1/U-8] Durabilidad del descanso: el estado {endsAt,duration,paused,
+// remaining} vive en localStorage para que un cierre del proceso o una
+// recarga no pierdan la cuenta atrás. Se rearma con restTimer.restore().
+const persistTimer = () => {
+    try {
+        if (typeof localStorage === 'undefined') return;
+        localStorage.setItem(REST_TIMER_KEY, JSON.stringify({
+            endsAt: timerState.endsAt,
+            duration: timerState.duration,
+            paused: timerState.paused,
+            remaining: timerState.remaining
+        }));
+    } catch (_e) { /* noop */ }
+};
+
+const clearPersistedTimer = () => {
+    try {
+        if (typeof localStorage === 'undefined') return;
+        localStorage.removeItem(REST_TIMER_KEY);
+    } catch (_e) { /* noop */ }
+};
 
 const emit = () => {
     const snapshot = { ...timerState };
@@ -42,7 +69,9 @@ export const restTimer = {
             remaining: duration,
             endsAt: Date.now() + duration * 1000
         };
+        persistTimer();
         wakeLock.request();
+        holdsWakeLock = true;
         intervalId = setInterval(restTimer.tick, 250);
         emit();
     },
@@ -50,12 +79,14 @@ export const restTimer = {
         if (!timerState.running || timerState.paused) return;
         timerState.remaining = Math.max(0, Math.ceil((timerState.endsAt - Date.now()) / 1000));
         timerState.paused = true;
+        persistTimer();
         emit();
     },
     resume: () => {
         if (!timerState.running || !timerState.paused) return;
         timerState.paused = false;
         timerState.endsAt = Date.now() + timerState.remaining * 1000;
+        persistTimer();
         emit();
     },
     toggle: () => {
@@ -69,10 +100,43 @@ export const restTimer = {
         }
         const wasRunning = timerState.running;
         timerState = emptyState();
-        wakeLock.release();
+        clearPersistedTimer();
+        if (holdsWakeLock) {
+            holdsWakeLock = false;
+            wakeLock.release();
+        }
         if (wasRunning) emit();
     },
     cancel: () => restTimer.stop(),
+    // [AUD26-1/U-8] Rearme al arrancar: si quedó un descanso pendiente
+    // (proceso muerto o recarga), se reanuda con el plazo persistido. Si el
+    // plazo venció durante la ausencia, se limpia en silencio (sin vibrar:
+    // el descanso terminó fuera de la app).
+    restore: () => {
+        if (timerState.running || intervalId) return;
+        let raw = null;
+        try {
+            raw = typeof localStorage !== 'undefined' ? localStorage.getItem(REST_TIMER_KEY) : null;
+        } catch (_e) { /* noop */ }
+        if (!raw) return;
+        clearPersistedTimer();
+        let saved = null;
+        try { saved = JSON.parse(raw); } catch (_e) { /* JSON corrupto: se descarta */ }
+        if (!saved || typeof saved.endsAt !== 'number' || !Number.isFinite(saved.endsAt)) return;
+        const duration = Math.max(10, Math.min(600, Number(saved.duration) || 90));
+        if (saved.paused) {
+            const remaining = Math.max(0, Math.floor(Number(saved.remaining) || 0));
+            timerState = { running: true, paused: true, duration, remaining, endsAt: saved.endsAt };
+        } else {
+            const remaining = Math.max(0, Math.ceil((saved.endsAt - Date.now()) / 1000));
+            if (remaining <= 0) return; // vencido durante la ausencia: limpio.
+            timerState = { running: true, paused: false, duration, remaining, endsAt: saved.endsAt };
+        }
+        wakeLock.request();
+        holdsWakeLock = true;
+        intervalId = setInterval(restTimer.tick, 250);
+        emit();
+    },
     tick: () => {
         if (!timerState.running || timerState.paused) return;
         const remaining = Math.max(0, Math.ceil((timerState.endsAt - Date.now()) / 1000));
@@ -88,7 +152,11 @@ export const restTimer = {
             intervalId = null;
         }
         timerState = { ...timerState, running: false, paused: false, remaining: 0, endsAt: 0 };
-        wakeLock.release();
+        clearPersistedTimer();
+        if (holdsWakeLock) {
+            holdsWakeLock = false;
+            wakeLock.release();
+        }
         vibrate([220, 90, 220]);
         emit();
     },

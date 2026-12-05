@@ -413,10 +413,25 @@ export const ui = {
                 </div>
             </div>`;
     },
+    // [AUD26-1/U-8] Barra de descanso a nivel de app: se monta UNA vez,
+    // fuera de #app (hijo directo de <body>), para que sobreviva a los
+    // re-renders de vista y sea visible desde cualquier pantalla (antes sólo
+    // se renderizaba en Semana/Sesión/Ejercicio y en Home/Planes/Calendario
+    // el timer corría invisible). position:fixed ya la ancla abajo.
+    ensureTimerBar: () => {
+        try {
+            if (typeof document === 'undefined' || !document.body) return;
+            if (document.getElementById('rest_timer_root')) return;
+            const root = document.createElement('div');
+            root.id = 'rest_timer_root';
+            root.innerHTML = ui.renderTimerBar();
+            document.body.appendChild(root);
+        } catch (_e) { /* noop: entornos sin DOM completo nunca deben romper el render */ }
+    },
     bindTimerBar: () => {
         if (ui._timerBound) return;
         ui._timerBound = true;
-        restTimer.subscribe((t) => {
+        const apply = (t) => {
             try {
                 const bar = document.getElementById('rest_timer_bar');
                 const display = document.getElementById('rest_timer_display');
@@ -426,13 +441,21 @@ export const ui = {
                     bar.hidden = false;
                     bar.classList.add('active');
                     display.textContent = restTimer.format(t.remaining);
-                    if (toggle) toggle.textContent = t.paused ? '▶' : '⏸';
+                    if (toggle) {
+                        toggle.textContent = t.paused ? '▶' : '⏸';
+                        toggle.setAttribute('aria-label', t.paused ? 'Reanudar temporizador' : 'Pausar temporizador');
+                        toggle.setAttribute('aria-pressed', String(Boolean(t.paused)));
+                    }
                 } else {
                     bar.hidden = true;
                     bar.classList.remove('active');
                 }
             } catch (_e) { /* noop */ }
-        });
+        };
+        restTimer.subscribe(apply);
+        // [AUD26-1/U-8] Aplicar el estado actual al vincular: si restore()
+        // rearmó el timer antes del bind, la barra arranca ya visible.
+        apply(restTimer.get());
     },
     // [C.4] Texto de búsqueda de cada tarjeta, única fuente para el filtro de render.
     weekSearchText: (w) => [
@@ -741,7 +764,6 @@ export const ui = {
                 </div>
             </header>
             <div class="container">
-                ${ui.renderTimerBar()}
                 <div class="flex justify-end mb-m">
                     <button class="danger small" data-action="deleteWeek" data-week-id="${utils.esc(w.week.week_id)}" aria-label="Borrar semana">Borrar</button>
                 </div>
@@ -823,7 +845,6 @@ export const ui = {
                 </div>
             </header>
             <div class="container">
-                ${ui.renderTimerBar()}
                 <div class="mb-m">
                     <div class="flex justify-between align-center">
                         <h2>${utils.esc(s.title || 'Sin Título')}</h2>
@@ -921,7 +942,6 @@ export const ui = {
                 </button>`}
             </header>
             <div class="container">
-                ${ui.renderTimerBar()}
                 <div class="flex justify-between align-center mb-m">
                     <h2>${utils.esc(ex.name)}</h2>
                     <button class="secondary small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
@@ -1817,7 +1837,11 @@ export const ui = {
             target.click();
         });
 
-        ui.app.addEventListener('click', async (e) => {
+        // [AUD26-1/U-8] La delegación vive en `document` (no en ui.app) para
+        // que la barra de descanso global —montada fuera de #app— dispatche
+        // sus acciones por el mismo switch. Todo elemento con data-action
+        // dentro de #app se comporta igual.
+        document.addEventListener?.('click', async (e) => {
             const target = e.target.closest('[data-action]');
             if (!target) return;
             const action = target.getAttribute('data-action');
@@ -2046,5 +2070,11 @@ export const ui = {
                 await ui.submitForm();
             }
         });
+
+        // [AUD26-1/U-8] Arranque de la barra de descanso global: se monta una
+        // sola vez fuera de #app y queda suscrita al timer (idempotente: los
+        // bindTimerBar sueltos de las vistas antiguas siguen siendo no-op).
+        ui.ensureTimerBar();
+        ui.bindTimerBar();
     }
 };

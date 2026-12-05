@@ -70,14 +70,18 @@ await test('start/pause/resume/stop mantienen un único intervalo', () => {
     assert.equal(restTimer.format(-5), '00:00');
 });
 
-await test('goHome detiene el temporizador y libera el wake lock', async () => {
+await test('goHome NO detiene el temporizador (U-8: descanso duradero)', async () => {
+    // [AUD26-1/U-8] El contrato antiguo (goHome mataba el descanso) era el
+    // bug U-8: el timer corría invisible en Home/Planes/Calendario sin forma
+    // de cancelarlo. Ahora persiste, la barra global es visible en todas las
+    // pantallas y se cancela desde ella.
     const originalRender = ui.render;
     ui.render = async () => {};
     try {
         restTimer.start(90);
         assert.equal(restTimer.isActive(), true);
         await actions.goHome();
-        assert.equal(restTimer.isActive(), false, 'no debe seguir vibrando fuera del entrenamiento');
+        assert.equal(restTimer.isActive(), true, 'navegar a Home no cancela el descanso en curso');
     } finally {
         ui.render = originalRender;
         restTimer.stop();

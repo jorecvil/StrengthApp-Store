@@ -571,4 +571,110 @@ await test('U-10/M-5: tokens AA y insets laterales en el CSS', async () => {
     assert.match(css, /padding-right: max\(0px, env\(safe-area-inset-right\)\)/, 'M-5: inset lateral derecho');
 });
 
+console.log('--- Backlog 2026-12 U-8: durabilidad del timer de descanso ---');
+
+const { REST_TIMER_KEY, wakeLock } = await import(moduleUrl('config.js'));
+
+await test('U-8a: start() persiste {endsAt,duration} y stop() limpia la clave', async () => {
+    restTimer.stop(); // estado limpio
+    assert.equal(localStorage.getItem(REST_TIMER_KEY), null, 'sin timer, sin clave persistida');
+    restTimer.start(90);
+    const raw = localStorage.getItem(REST_TIMER_KEY);
+    assert.ok(raw, 'start() deja el descanso persistido');
+    const saved = JSON.parse(raw);
+    assert.equal(saved.duration, 90);
+    assert.equal(saved.paused, false);
+    assert.ok(saved.endsAt > Date.now() + 85 * 1000, 'endsAt = ahora + duración');
+    restTimer.stop();
+    assert.equal(localStorage.getItem(REST_TIMER_KEY), null, 'stop() limpia la clave');
+});
+
+await test('U-8b: restore() rearma un descanso pendiente tras un cierre del proceso', async () => {
+    restTimer.stop();
+    const endsAt = Date.now() + 60 * 1000;
+    localStorage.setItem(REST_TIMER_KEY, JSON.stringify({ endsAt, duration: 90, paused: false, remaining: 60 }));
+    restTimer.restore();
+    const t = restTimer.get();
+    assert.equal(t.running, true, 'el timer rearma al cargar');
+    assert.equal(t.paused, false);
+    assert.ok(t.remaining >= 58 && t.remaining <= 60, `remaining ≈ 60 (obtenido ${t.remaining})`);
+    restTimer.stop();
+    assert.equal(restTimer.get().running, false);
+});
+
+await test('U-8c: restore() limpia en silencio un descanso vencido durante la ausencia', async () => {
+    restTimer.stop();
+    localStorage.setItem(REST_TIMER_KEY, JSON.stringify({ endsAt: Date.now() - 5000, duration: 90, paused: false, remaining: 0 }));
+    restTimer.restore();
+    const t = restTimer.get();
+    assert.equal(t.running, false, 'vencido fuera: no se rearma');
+    assert.equal(localStorage.getItem(REST_TIMER_KEY), null, 'la clave vencida se limpia');
+});
+
+await test('U-8d: restore() conserva un descanso pausado con su remaining', async () => {
+    restTimer.stop();
+    localStorage.setItem(REST_TIMER_KEY, JSON.stringify({ endsAt: Date.now() + 42 * 1000, duration: 120, paused: true, remaining: 42 }));
+    restTimer.restore();
+    const t = restTimer.get();
+    assert.equal(t.running, true);
+    assert.equal(t.paused, true, 'sigue pausado: el usuario retoma cuando quiera');
+    assert.equal(t.remaining, 42);
+    restTimer.stop();
+});
+
+await test('U-8e: goHome NO cancela el descanso en curso', async () => {
+    restTimer.stop();
+    restTimer.start(90);
+    await actions.goHome();
+    assert.equal(restTimer.get().running, true, 'navegar a Home no mata el timer (U-8)');
+    restTimer.stop();
+});
+
+await test('U-8f: Wake Lock con recuento de referencias (sesión + timer)', async () => {
+    // Aislar el recuento: soltar cualquier referencia colgada de tests previos.
+    while (wakeLock.refs() > 0) await wakeLock.release();
+    wakeLock.lock = null; // sin lock nativo colgado
+    let nativeRequests = 0;
+    let nativeReleases = 0;
+    const fakeLock = { released: false, release: async () => { nativeReleases += 1; } };
+    globalThis.navigator.wakeLock = { request: async () => { nativeRequests += 1; return fakeLock; } };
+    try {
+        await wakeLock.request(); // referencia de "sesión"
+        await wakeLock.request(); // referencia de "timer de descanso"
+        assert.equal(nativeRequests, 1, 'dos referencias = una sola petición nativa');
+        await wakeLock.release(); // suelta el timer…
+        assert.equal(nativeReleases, 0, '…pero la sesión aún lo mantiene');
+        assert.equal(wakeLock.refs(), 1);
+        await wakeLock.release(); // suelta la sesión
+        assert.equal(nativeReleases, 1, 'la última referencia sí suelta el cerrojo nativo');
+        assert.equal(wakeLock.refs(), 0);
+        // reacquire: el navegador soltó el lock al ocultarse; no toca el recuento.
+        await wakeLock.request();
+        assert.equal(nativeRequests, 2);
+        wakeLock.lock = null; // el navegador lo soltó al ocultarse la página
+        const refsBefore = wakeLock.refs();
+        await wakeLock.reacquire();
+        assert.equal(wakeLock.refs(), refsBefore, 'reacquire no altera el recuento');
+        assert.equal(nativeRequests, 3, 'reacquire pide el lock de nuevo');
+        await wakeLock.release(); // cleanup
+        assert.equal(wakeLock.refs(), 0);
+    } finally {
+        delete globalThis.navigator.wakeLock;
+    }
+});
+
+await test('U-8g: la barra de descanso es única y vive a nivel de app', async () => {
+    const fs = await import('node:fs/promises');
+    const src = await fs.readFile(new URL('../www/js/ui.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /\$\{ui\.renderTimerBar\(\)\}/, 'las vistas ya no incrustan la barra (era 1 de 3 pantallas)');
+    assert.match(src, /ensureTimerBar: \(\) => \{/, 'existe el montaje único');
+    assert.match(src, /id = 'rest_timer_root'/, 'la barra se monta fuera de #app, en <body>');
+    assert.match(src, /document\.body\.appendChild\(root\)/);
+    assert.match(src, /ui\.ensureTimerBar\(\);\s*\n\s*ui\.bindTimerBar\(\);/, 'bindDelegated monta y suscribe la barra al arrancar');
+    const appSrc = await fs.readFile(new URL('../www/js/app.js', import.meta.url), 'utf8');
+    assert.match(appSrc, /restTimer\.restore\(\)/, 'el arranque rearma el descanso persistido');
+    assert.doesNotMatch(appSrc, /wakeLock\.request\(\)/, 'visibilitychange usa reacquire (sin referencias fantasma)');
+    assert.match(appSrc, /wakeLock\.reacquire\(\)/);
+});
+
 console.log(`Backlog 2026-12: ${passed} regresiones superadas`);

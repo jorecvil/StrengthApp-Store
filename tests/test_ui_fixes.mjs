@@ -27,7 +27,9 @@ globalThis.localStorage = storage;
 globalThis.document = {
     body: { className: 'dark' },
     getElementById: (id) => (id === 'app' ? app : (nodeOverrides[id] ?? null)),
-    addEventListener: () => {},
+    // [AUD26-1/U-8] La delegación de click vive en document (la barra de
+    // descanso global se monta fuera de #app); el stub captura ambos planos.
+    addEventListener: (type, handler) => handlers.set(type, handler),
     querySelector: () => null,
     querySelectorAll: () => []
 };

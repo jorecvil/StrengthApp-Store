@@ -13,6 +13,9 @@ export const APP_VERSION = '1.1.0';
 export const STORE_KEY = 'strength_app_v6_data';
 export const THEME_KEY = 'strength_app_theme';
 export const BACKUP_PREFIX = 'strength_app_backup_';
+// [AUD26-1/U-8] Descanso duradero: {endsAt,duration,paused,remaining} para
+// rearmar el timer si el proceso muere o se recarga la página.
+export const REST_TIMER_KEY = '***';
 export const DB_SCHEMA_VERSION = 4;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -261,27 +264,51 @@ Máximo 6 ejercicios. Ejemplo de exercise_id: press_pecho`;
 // sigue esperando cuando `release()` se ejecuta, el lock nunca se libera
 // y la pantalla queda encendida. Coalescemos peticiones y hacemos que
 // `release()` espere al `request()` en vuelo antes de soltar.
+// [AUD26-1/U-8] Recuento de referencias: sesión y timer de descanso pueden
+// solaparse; el cerrojo nativo sólo se pide con la primera referencia y sólo
+// se suelta con la última. Antes, `restTimer.finish()` liberaba el lock que
+// `startSession` había pedido y la pantalla podía apagarse a mitad del
+// entreno.
 let pendingWakeRequest = null;
+let wakeRefs = 0;
+
+const acquireNativeWakeLock = async () => {
+    try {
+        if ('wakeLock' in navigator) {
+            wakeLock.lock = await navigator.wakeLock.request('screen');
+        }
+    } catch (err) {
+        console.warn('Wake Lock no disponible:', err);
+    }
+};
 
 export const wakeLock = {
     lock: null,
+    refs: () => wakeRefs,
     request: async () => {
+        wakeRefs += 1;
+        if (wakeLock.lock) return;
         if (pendingWakeRequest) return pendingWakeRequest;
         pendingWakeRequest = (async () => {
-            try {
-                if ('wakeLock' in navigator) {
-                    wakeLock.lock = await navigator.wakeLock.request('screen');
-                }
-            } catch (err) {
-                console.warn('Wake Lock no disponible:', err);
-            } finally {
-                pendingWakeRequest = null;
-            }
+            await acquireNativeWakeLock();
+            pendingWakeRequest = null;
         })();
         return pendingWakeRequest;
     },
+    // [AUD26-1/U-8] Re-adquisición sin tocar el recuento: el navegador suelta
+    // el cerrojo al ocultarse la página; al volver, si alguien mantiene aún
+    // referencia (sesión o timer), se pide de nuevo.
+    reacquire: async () => {
+        if (wakeRefs <= 0) return;
+        if (wakeLock.lock && wakeLock.lock.released !== true) return;
+        await acquireNativeWakeLock();
+    },
     release: async () => {
+        wakeRefs = Math.max(0, wakeRefs - 1);
+        if (wakeRefs > 0) return;
         if (pendingWakeRequest) { try { await pendingWakeRequest; } catch (_e) { /* noop */ } }
+        // Alguien pudo volver a pedir el lock mientras esperábamos.
+        if (wakeRefs > 0) return;
         if (wakeLock.lock) {
             try {
                 await wakeLock.lock.release();

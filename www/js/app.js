@@ -9,6 +9,7 @@ import { utils } from './utils.js';
 import { initAppListeners } from './capacitor-adapter.js';
 import { ui } from './ui.js';
 import { APP_VERSION } from './config.js';
+import { restTimer } from './restTimer.js';
 
 /**
  * [D.1] El dispatcher lanza las acciones sin `await`, así que cualquier
@@ -52,19 +53,19 @@ export const init = async () => {
         console.error('No se pudo inicializar la integración nativa:', error);
     }
     utils.initTheme();
+    // [AUD26-1/U-8] Durabilidad del descanso: rearmar cualquier timer
+    // pendiente antes del primer render (proceso muerto o recarga de página).
+    restTimer.restore();
     ui.bindDelegated();
     try {
         if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'hidden') utils.flushSave({ final: true });
                 // FIX [H4]: la API suelta el cerrojo al ocultarse; re-adquirir
-                // sólo si el temporizador sigue corriendo.
-                else if (document.visibilityState === 'visible') {
-                    import('./restTimer.js').then(({ restTimer }) => {
-                        if (restTimer.isActive()) {
-                            import('./config.js').then(({ wakeLock }) => wakeLock.request()).catch(() => { /* noop */ });
-                        }
-                    }).catch(() => { /* noop */ });
+                // sólo si el temporizador sigue corriendo. [AUD26-1/U-8]
+                // `reacquire` no toca el recuento de referencias.
+                else if (document.visibilityState === 'visible' && restTimer.isActive()) {
+                    import('./config.js').then(({ wakeLock }) => wakeLock.reacquire()).catch(() => { /* noop */ });
                 }
             });
         }
