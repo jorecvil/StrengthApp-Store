@@ -27,8 +27,9 @@ export const validate = {
         return utils.uuid();
     },
     number: (value, min, max, name) => {
-        const num = parseFloat(value);
-        if (isNaN(num)) throw new Error(`${name} debe ser un número válido`);
+        // [AUD26-1/U-11] Normaliza coma/punto decimal antes de validar.
+        const num = utils.parseDecimal(value);
+        if (num === null) throw new Error(`${name} debe ser un número válido`);
         if (num < min || num > max) throw new Error(`${name} debe estar entre ${min} y ${max}`);
         return num;
     },

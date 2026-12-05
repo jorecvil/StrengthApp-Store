@@ -356,12 +356,34 @@ export const logic = {
         }
         const set = ex.execution.sets[setIndex];
         if (data.reps !== undefined) {
-            const repsVal = data.reps !== null && data.reps !== '' ? parseFloat(data.reps) : null;
-            set.reps = (repsVal !== null && !Number.isNaN(repsVal)) ? repsVal : null;
+            // [AUD26-1/U-11] Parsing con coma/punto decimal (teclado es-ES).
+            const repsVal = utils.parseDecimal(data.reps);
+            if (repsVal === null) {
+                set.reps = null;
+            } else {
+                // [AUD26-1/U-13] Clamp al mismo rango que applyFlatOverride:
+                // antes cualquier parseFloat pasaba ("5000" reps se guardaba
+                // sin queja y falseaba e1RM/adherencia).
+                const clamped = Math.min(200, Math.max(1, repsVal));
+                if (clamped !== repsVal) {
+                    const { ui: uiMod } = await import('./ui.js');
+                    uiMod.toast(`⚠️ Reps ajustadas al rango 1-200 (${clamped})`);
+                }
+                set.reps = clamped;
+            }
         }
         if (data.load !== undefined) {
-            const loadVal = data.load !== null && data.load !== '' ? parseFloat(data.load) : null;
-            set.load = (loadVal !== null && !Number.isNaN(loadVal)) ? loadVal : null;
+            const loadVal = utils.parseDecimal(data.load);
+            if (loadVal === null) {
+                set.load = null;
+            } else {
+                const clamped = Math.min(2000, Math.max(0, loadVal));
+                if (clamped !== loadVal) {
+                    const { ui: uiMod } = await import('./ui.js');
+                    uiMod.toast(`⚠️ Carga ajustada al rango 0-2000 kg (${clamped})`);
+                }
+                set.load = clamped;
+            }
         }
         if (data.rir !== undefined) {
             const rir = data.rir === null || data.rir === '' ? null : Number(data.rir);
@@ -372,7 +394,10 @@ export const logic = {
             set.rir_is_open_ended = set.rir === 4 && Boolean(data.rir_is_open_ended);
         }
         if (data.notes !== undefined) set.notes = validate.string(data.notes, 500);
-        set.completed_at = utils.isoNow();
+        // [AUD26-1/U-14] Preservar el cierre original: sobrescribir completed_at
+        // en cada edición corrompía la adherencia (editar la serie de ayer la
+        // fechan a hoy). Solo se estampa la primera vez.
+        if (!set.completed_at) set.completed_at = utils.isoNow();
         ex.modified_at = utils.isoNow();
         const { getDb, setDb } = await getLogicDeps();
         const db = getDb();

@@ -577,6 +577,12 @@ button.fab:active {
     transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
+/* [AUD26-1/S-2] Las tiles informativas (div, no botón — p. ej. estado de la
+   IA) no deben sugerir pulsación. */
+.setting-tile:not(button) {
+    cursor: default;
+}
+
 .setting-tile:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-md);

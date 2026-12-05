@@ -5,6 +5,12 @@
  * S-1  Modal de serie: un único "Guardar" (RIR opcional); tocar de nuevo un
  *      RIR seleccionado lo quita. Sustituye a saveSetWithRIR +
  *      saveSetWithoutRIR (dos CTAs que competían, pedido explícito §4).
+ * S-2  IDs internos y jerga fuera de la UI: badge IA → rejilla de
+ *      configuración, sin "ID:"/"session_id • title"/"Sesión <id>", confianza
+ *      y estados de sesión en español, RPE → RIR.
+ * S-7  Calendario: 3 estados únicos (done > overdue > planned) + leyenda.
+ * U-11…U-14  Entrada numérica es-ES: coma/punto (parseDecimal), enterkeyhint
+ *      + Enter, clamp de rangos con aviso y preservación de completed_at.
  *
  * Los casos se irán añadiendo aquí conforme se cierren el resto de ítems
  * (mismo patrón que tests/test_audit_2026_12.mjs).
@@ -40,6 +46,8 @@ const { ui } = await import(moduleUrl('ui.js'));
 const { actions } = await import(moduleUrl('actions.js'));
 const { restTimer } = await import(moduleUrl('restTimer.js'));
 const { getDb, setDb, getState, setState } = await import(moduleUrl('data.js'));
+const { utils } = await import(moduleUrl('utils.js'));
+const { validate } = await import(moduleUrl('validate.js'));
 
 // Silenciar efectos de UI (patrón test_audit_2026_12.mjs).
 ui.render = async () => {};
@@ -234,4 +242,123 @@ await test('S-7: cada día luce un único estado de datos (done > vencido > plan
     assert.doesNotMatch(html, /Fuera de plan<\/span>/, 'la leyenda se queda en 3 estados');
 });
 
-console.log(`Backlog 2026-12 fase 3: ${passed} regresiones superadas`);
+console.log('--- Backlog 2026-12 Fase 3: S-2 IDs y jerga fuera de la UI ---');
+
+await test('S-2: el estado de la IA vive en la rejilla de configuración, no como badge de Home', async () => {
+    setDb(baseDb());
+    setState({ ...getState(), view: 'home', aiSupported: false, aiStatus: 'unavailable' });
+    await ui.renderHome();
+    let html = app.innerHTML;
+    assert.doesNotMatch(html, /ai-badge/, 'el badge antiguo ha desaparecido');
+    assert.match(html, /settings-grid/, 'la rejilla de configuración sigue ahí');
+    assert.match(html, /IA no disponible/, 'el estado de la IA se muestra como tile');
+
+    setState({ ...getState(), aiStatus: 'downloadable' });
+    await ui.renderHome();
+    html = app.innerHTML;
+    assert.match(html, /data-action="aiDownload"/, 'la descarga del modelo sigue accesible desde la tile');
+    assert.match(html, /Descargar IA/);
+});
+
+await test('S-2: la semana no muestra IDs internos y los estados van en español', async () => {
+    setDb(baseDb());
+    setState({ ...getState(), view: 'week', activeWeekId: 'w1', activeSessionId: null });
+    await ui.renderWeek();
+    const html = app.innerHTML;
+    assert.doesNotMatch(html, /ID:/, 'el id de semana ya no se muestra');
+    assert.match(html, /<h3>Día 1<\/h3>/, 'la sesión se etiqueta por su título, sin session_id');
+    assert.doesNotMatch(html, /s1\s*•/, 'no queda "session_id • title"');
+    assert.match(html, /badge in_progress">En curso<\/span>/, 'el estado se muestra en español');
+});
+
+await test('S-2: la sesión se titula con su nombre, no con el id crudo', async () => {
+    setDb(baseDb());
+    setState({ ...getState(), view: 'session', activeWeekId: 'w1', activeSessionId: 's1' });
+    await ui.renderSession();
+    const html = app.innerHTML;
+    assert.doesNotMatch(html, /Sesión s1/, 'el h3 ya no lleva el id crudo');
+    assert.match(html, /<h3>Día 1<\/h3>/);
+});
+
+console.log('--- Backlog 2026-12 Fase 4: U-11…U-14 entrada numérica es-ES ---');
+
+await test('U-11: parseDecimal acepta coma o punto y rechaza basura', async () => {
+    assert.equal(utils.parseDecimal('72,5'), 72.5);
+    assert.equal(utils.parseDecimal('82.5'), 82.5);
+    assert.equal(utils.parseDecimal(' 12,5 '), 12.5);
+    assert.equal(utils.parseDecimal('80'), 80);
+    assert.equal(utils.parseDecimal(72.5), 72.5);
+    assert.equal(utils.parseDecimal('abc'), null);
+    assert.equal(utils.parseDecimal(''), null);
+    assert.equal(utils.parseDecimal(null), null);
+});
+
+await test('U-11: validate.number normaliza la coma (ruta Ajustar Plan)', async () => {
+    assert.equal(validate.number('72,5', 0, 2000, 'Carga'), 72.5);
+    assert.throws(() => validate.number('abc', 0, 2000, 'Carga'), /número válido/);
+});
+
+await test('U-11: saveSet persiste coma decimal sin truncar', async () => {
+    setDb(baseDb());
+    setState(setModalState());
+    nodes.modal_reps = { value: '7,5' };
+    nodes.modal_load = { value: '82,5' };
+    nodes.modal_notes = { value: '' };
+    await actions.saveSet();
+    restTimer.stop();
+    const set = firstSet();
+    assert.equal(set.reps, 7.5, '"7,5" no debe truncarse a 7');
+    assert.equal(set.load, 82.5);
+});
+
+await test('U-13: reps y carga fuera de rango se ajustan al rango', async () => {
+    setDb(baseDb());
+    setState(setModalState());
+    nodes.modal_reps = { value: '5000' };
+    nodes.modal_load = { value: '9999' };
+    nodes.modal_notes = { value: '' };
+    await actions.saveSet();
+    restTimer.stop();
+    const set = firstSet();
+    assert.equal(set.reps, 200, 'reps se clampa al máximo 200');
+    assert.equal(set.load, 2000, 'carga se clampa al máximo 2000 kg');
+});
+
+await test('U-13: un valor inválido no se guarda y el modal sigue abierto', async () => {
+    setDb(baseDb());
+    setState(setModalState());
+    nodes.modal_reps = { value: 'abc' };
+    nodes.modal_load = { value: '80' };
+    nodes.modal_notes = { value: '' };
+    await actions.saveSet();
+    restTimer.stop();
+    const set = firstSet();
+    assert.equal(set.reps, 8, 'la serie no se toca');
+    assert.ok(getState().setModal, 'el modal permanece abierto para corregir');
+});
+
+await test('U-14: editar una serie preserva su completed_at original', async () => {
+    setDb(baseDb());
+    getDb().weeks.w1.sessions[0].exercises[0].execution.sets[0].completed_at = '2026-12-01T10:00:00Z';
+    setState(setModalState());
+    nodes.modal_reps = { value: '9' };
+    nodes.modal_load = { value: '84' };
+    nodes.modal_notes = { value: '' };
+    await actions.saveSet();
+    restTimer.stop();
+    const set = firstSet();
+    assert.equal(set.reps, 9);
+    assert.equal(set.completed_at, '2026-12-01T10:00:00Z', 'la fecha de cierre no se sobrescribe');
+});
+
+await test('U-12: el modal usa type=text con enterkeyhint (teclado es-ES)', async () => {
+    setDb(baseDb());
+    setState(setModalState());
+    await ui.renderSetModal();
+    const html = app.innerHTML;
+    assert.doesNotMatch(html, /type="number"/, 'los inputs ya no son type=number');
+    assert.match(html, /id="modal_reps"[^>]*enterkeyhint="next"/);
+    assert.match(html, /id="modal_load"[^>]*enterkeyhint="go"/);
+});
+
+console.log(`Backlog 2026-12: ${passed} regresiones superadas`);

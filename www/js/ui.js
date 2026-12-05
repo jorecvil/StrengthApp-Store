@@ -44,6 +44,10 @@ const setModalActionsHtml = () => `
         Cancelar
     </button>`;
 
+// [AUD26-1/S-2] El estado de una sesión se muestra en español (el modelo
+// conserva las claves en inglés porque son dato, no etiqueta).
+const statusLabel = (status) => ({ pending: 'Pendiente', in_progress: 'En curso', completed: 'Completada' })[status] || status;
+
 /**
  * [E.3] Caché del bundle de analítica. Los cálculos caros (summarize,
  * movingTrend, weeklyLoad, intensityDistribution, comparableRir) sólo dependen
@@ -481,15 +485,17 @@ export const ui = {
     renderHome: async () => {
         const { getState } = await getUiDeps();
         const state = getState();
-        const aiBadge = state.aiSupported
-            ? `<span class="ai-badge available" title="Gemini Nano disponible en este dispositivo">✨ IA local</span>`
+        // [AUD26-1/S-2] El badge de IA ya no encabeza Home: pasa a la rejilla
+        // de configuración (junto a Backups/Importar). Home queda solo navegación.
+        const aiTile = state.aiSupported
+            ? `<div class="setting-tile" role="status" style="grid-column: 1 / -1;" aria-label="IA local disponible en este dispositivo"><div class="setting-tile-icon" aria-hidden="true">✨</div><div class="setting-tile-title">IA local</div></div>`
             : (state.aiStatus === 'downloadable'
-                ? `<button type="button" class="ai-badge downloadable" data-action="aiDownload" title="Descargar modelo de IA">✨ Descargar IA</button>`
+                ? `<button type="button" class="setting-tile" data-action="aiDownload" style="grid-column: 1 / -1;" aria-label="Descargar el modelo de IA local"><div class="setting-tile-icon" aria-hidden="true">✨</div><div class="setting-tile-title">Descargar IA</div></button>`
                 // [T-17] Mientras `ai.init()` resuelve no sabemos si hay IA:
                 // no debemos afirmar que no está disponible.
                 : (state.aiStatus === 'unknown'
-                    ? `<span class="ai-badge checking" role="status" aria-live="polite" title="Comprobando disponibilidad de la IA local">✨ Comprobando IA…</span>`
-                    : `<span class="ai-badge unavailable" title="La IA on-device no está disponible aquí; el flujo manual sigue funcionando">IA no disponible</span>`));
+                    ? `<div class="setting-tile" role="status" aria-live="polite" style="grid-column: 1 / -1;" aria-label="Comprobando disponibilidad de la IA local"><div class="setting-tile-icon" aria-hidden="true">✨</div><div class="setting-tile-title">Comprobando IA…</div></div>`
+                    : `<div class="setting-tile" role="status" style="grid-column: 1 / -1;" aria-label="La IA on-device no está disponible aquí; el flujo manual sigue funcionando"><div class="setting-tile-icon" aria-hidden="true">✨</div><div class="setting-tile-title">IA no disponible</div></div>`));
         ui.app.innerHTML = `
             <header>
                 <h1>Strength Tracker</h1>
@@ -499,7 +505,6 @@ export const ui = {
                 </div>
             </header>
             <div class="container">
-                <div class="mb-m" style="display:flex; justify-content:flex-end;">${aiBadge}</div>
                 <div class="nav-tiles">
                 <button type="button" class="nav-tile" data-action="openPlanes" aria-label="Abrir Mis Planes">
                     <div class="nav-tile-icon" aria-hidden="true">📝</div>
@@ -521,7 +526,7 @@ export const ui = {
                     <div class="nav-tile-icon" aria-hidden="true">📈</div>
                     <div class="nav-tile-body">
                         <div class="nav-tile-title">Análisis de Esfuerzo</div>
-                        <div class="nav-tile-desc">Métricas de volumen, RPE y carga</div>
+                        <div class="nav-tile-desc">Métricas de volumen, RIR y carga</div>
                     </div>
                 </button>
 
@@ -545,6 +550,7 @@ export const ui = {
                         <div class="setting-tile-icon" aria-hidden="true">📥</div>
                         <div class="setting-tile-title">Importar</div>
                     </button>
+                    ${aiTile}
                 </div>
             </div>
             <button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vacía" title="Crear semana">＋</button>
@@ -723,8 +729,7 @@ export const ui = {
             </header>
             <div class="container">
                 ${ui.renderTimerBar()}
-                <div class="flex justify-between mb-m">
-                    <span class="text-small text-muted">ID: ${utils.esc(String(w.week.week_id).slice(0,8))}...</span>
+                <div class="flex justify-end mb-m">
                     <button class="danger small" data-action="deleteWeek" data-week-id="${utils.esc(w.week.week_id)}" aria-label="Borrar semana">Borrar</button>
                 </div>
                 ${w.sessions.length === 0 ? '<div class="card text-center text-muted">Semana vacía</div>' : ''}
@@ -733,8 +738,8 @@ export const ui = {
                     return `
                     <div class="card ${st === 'in_progress' ? 'active' : ''}">
                         <div class="flex justify-between mb-m">
-                            <h3>${utils.esc(s.session_id)} • ${utils.esc(s.title || 'Entreno')}</h3>
-                            <span class="badge ${st}">${utils.esc(st.replace('_', ' '))}</span>
+                            <h3>${utils.esc(s.title || 'Entreno')}</h3>
+                            <span class="badge ${st}">${utils.esc(statusLabel(st))}</span>
                         </div>
                         <p class="text-small note-text mb-m">${utils.esc(s.goal_summary || '')}</p>
                         <label class="text-small text-muted display-block mb-m">Fecha programada
@@ -798,7 +803,7 @@ export const ui = {
         ui.app.innerHTML = `
             <header>
                 <button class="ghost" data-action="openWeek" data-week-id="${utils.esc(wId)}">← Semana</button>
-                <h3>Sesión ${utils.esc(sId)}</h3>
+                <h3>${utils.esc(s.title || 'Sesión')}</h3>
                 <div class="flex gap-s">
                     <button class="secondary small" data-action="exportSession" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" aria-label="Exportar día en JSON">JSON</button>
                     <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
@@ -925,9 +930,9 @@ export const ui = {
                     <summary class="text-small text-muted" style="cursor:pointer; padding: 10px 0;">⚙️ Ajustar Plan</summary>
                     <div class="card mt-m">
                         <div class="flex gap-s">
-                            <input id="ov_sets" type="number" inputmode="numeric" placeholder="Sets" value="${utils.esc(planArr.length)}">
-                            <input id="ov_reps" type="number" inputmode="numeric" placeholder="Reps" value="${utils.esc(lastPlan.reps)}">
-                            <input id="ov_load" type="number" inputmode="decimal" placeholder="Kg" value="${utils.esc(lastPlan.load)}" step="0.5">
+                            <input id="ov_sets" type="text" inputmode="numeric" enterkeyhint="next" placeholder="Sets" value="${utils.esc(planArr.length)}">
+                            <input id="ov_reps" type="text" inputmode="numeric" enterkeyhint="next" placeholder="Reps" value="${utils.esc(lastPlan.reps)}">
+                            <input id="ov_load" type="text" inputmode="decimal" enterkeyhint="go" placeholder="Kg" value="${utils.esc(lastPlan.load)}">
                         </div>
                         <button type="button" class="primary w-full mt-m" data-action="applyFlatOverride" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">Aplicar Nuevo Plan</button>
                     </div>
@@ -956,10 +961,10 @@ export const ui = {
                                 <span class="text-small text-muted">${utils.esc(p.load)}</span>
                             </div>
                             <div class="flex gap-s">
-                                <input type="number" inputmode="numeric" id="reps_${i}" class="stat-input" placeholder="Reps"
+                                <input type="text" inputmode="numeric" enterkeyhint="next" id="reps_${i}" class="stat-input" placeholder="Reps"
                                     value="${utils.esc(showReps)}" ${locked ? 'disabled' : ''}
                                     data-change-action="updateSetReps" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
-                                <input type="number" inputmode="decimal" step="0.5" id="load_${i}" class="stat-input" placeholder="Kg"
+                                <input type="text" inputmode="decimal" enterkeyhint="done" id="load_${i}" class="stat-input" placeholder="Kg"
                                     value="${utils.esc(showLoad)}" ${locked ? 'disabled' : ''}
                                     data-change-action="updateSetLoad" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
                             </div>
@@ -1017,6 +1022,9 @@ export const ui = {
         const activeSeason = Object.values(db.seasons || {}).find(season => !season.end_date);
         const period = analytics.effectivePeriod(state.analyticsPeriod, db.seasons);
         const display = (value, suffix = '') => value === null || value === undefined ? '—' : `${value}${suffix}`;
+        // [AUD26-1/S-2] La confianza se muestra en español (el modelo conserva
+        // las claves en inglés porque son dato, no etiqueta).
+        const confidenceLabel = (value) => ({ high: 'Alta', low: 'Baja', informational: 'Informativa' })[value] || '—';
         const selectedVariant = variants.find(item => item.exercise_key === selected) || null;
         const variantLabel = selectedVariant
             ? `${selectedVariant.display_name}${selectedVariant.equipment_name && selectedVariant.equipment_name !== 'General' ? ` · ${selectedVariant.equipment_name}` : ''}`
@@ -1080,7 +1088,7 @@ export const ui = {
                     const obsPage = state.analyticsObsPage || 0;
                     const visibleObs = metrics.observations.slice(0, (obsPage + 1) * PAGE_SIZE);
                     const obsRemaining = metrics.observations.length - visibleObs.length;
-                    return `<div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Carga</th><th>RIR</th><th>e1RM ajustado</th><th>e1RM bruto</th><th>Confianza</th></tr></thead><tbody>${visibleObs.map(item => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} × ${item.reps}</td><td>${item.rir_is_open_ended ? '4+' : item.rir ?? '—'}</td><td>${display(item.adjusted_e1rm, ' kg')}</td><td>${display(item.raw_e1rm, ' kg')}</td><td>${utils.esc(item.confidence)}</td></tr>`).join('')}</tbody></table></div>${obsRemaining > 0 ? `<button type="button" class="secondary w-full mt-m" data-action="loadMoreObservations">Ver más (${obsRemaining} restantes)</button>` : ''}`;
+                    return `<div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Carga</th><th>RIR</th><th>e1RM ajustado</th><th>e1RM bruto</th><th>Confianza</th></tr></thead><tbody>${visibleObs.map(item => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} × ${item.reps}</td><td>${item.rir_is_open_ended ? '4+' : item.rir ?? '—'}</td><td>${display(item.adjusted_e1rm, ' kg')}</td><td>${display(item.raw_e1rm, ' kg')}</td><td>${confidenceLabel(item.confidence)}</td></tr>`).join('')}</tbody></table></div>${obsRemaining > 0 ? `<button type="button" class="secondary w-full mt-m" data-action="loadMoreObservations">Ver más (${obsRemaining} restantes)</button>` : ''}`;
                 })() : '<p class="text-muted">No hay series completadas para este periodo.</p>'}</section>
             </main>`;
     },
@@ -1403,7 +1411,7 @@ export const ui = {
                         <div class="flex-col gap-m">
                             <p><strong>📝 Mis Planes</strong> — Gestiona y consulta tus semanas de entrenamiento o crea una nueva.</p>
                             <p><strong>📊 Historial</strong> — Consulta tu progreso y los récords de 1RM estimados.</p>
-                            <p><strong>📈 Análisis</strong> — Métricas de volumen, esfuerzo RIR/RPE y carga total.</p>
+                            <p><strong>📈 Análisis</strong> — Métricas de volumen, esfuerzo (RIR) y carga total.</p>
                             <p><strong>💾 Backups</strong> — Crea copias de seguridad automáticas o restaura versiones anteriores.</p>
                             <p><strong>📥 Importar</strong> — Carga rutinas generadas manualmente o por Inteligencia Artificial.</p>
                         </div>
@@ -1553,7 +1561,7 @@ export const ui = {
                         <div class="comparison-box">
                             <div class="flex justify-between align-center mb-m">
                                 <strong>🏠 En este dispositivo (Local)</strong>
-                                <span class="badge ${conflict.local.session_completion.status}">${utils.esc(conflict.local.session_completion.status)}</span>
+                                <span class="badge ${conflict.local.session_completion.status}">${utils.esc(statusLabel(conflict.local.session_completion.status))}</span>
                             </div>
                             <div class="text-small text-muted">
                                 • Series completadas: <strong>${localSets}</strong><br>
@@ -1565,7 +1573,7 @@ export const ui = {
                         <div class="comparison-box">
                             <div class="flex justify-between align-center mb-m">
                                 <strong>📥 Archivo importado</strong>
-                                <span class="badge ${conflict.incoming.session_completion.status}">${utils.esc(conflict.incoming.session_completion.status)}</span>
+                                <span class="badge ${conflict.incoming.session_completion.status}">${utils.esc(statusLabel(conflict.incoming.session_completion.status))}</span>
                             </div>
                             <div class="text-small text-muted">
                                 • Series completadas: <strong>${incomingSets}</strong><br>
@@ -1691,12 +1699,12 @@ export const ui = {
                         <div class="flex gap-s mb-m">
                             <div class="flex-col w-full">
                                 <label class="text-small text-muted mb-m">Reps</label>
-                                <input id="modal_reps" type="number" inputmode="numeric" value="${utils.esc(reps)}">
+                                <input id="modal_reps" type="text" inputmode="numeric" enterkeyhint="next" value="${utils.esc(reps)}">
                             </div>
                             <div class="flex-col w-full">
                                 <label class="text-small text-muted mb-m">Carga (kg)</label>
                                 <div class="flex gap-s">
-                                    <input id="modal_load" type="number" inputmode="decimal" step="0.5" value="${utils.esc(load)}">
+                                    <input id="modal_load" type="text" inputmode="decimal" enterkeyhint="go" value="${utils.esc(load)}">
                                     <button type="button" class="icon-btn ghost ai-btn" data-action="aiSuggestLoad" title="Sugerir carga con IA local" aria-label="Sugerir carga con IA local">✨</button>
                                 </div>
                             </div>
@@ -1967,8 +1975,9 @@ export const ui = {
                     logic.updateSet(get('weekId'), get('sessionId'), get('exerciseId'), setIdx, { reps: target.value });
                     // [C.3] Refrescar el check ○/✔: sin esto la fila quedaba
                     // con el estado anterior hasta el siguiente render completo.
-                    const parsedReps = parseFloat(target.value);
-                    ui.patchSetRow(setIdx, { reps: target.value, isDone: !Number.isNaN(parsedReps) && parsedReps > 0 });
+                    // [AUD26-1/U-11] Parsing coma/punto para el check.
+                    const parsedReps = utils.parseDecimal(target.value);
+                    ui.patchSetRow(setIdx, { reps: target.value, isDone: parsedReps !== null && parsedReps > 0 });
                     break;
                 }
                 case 'updateSetLoad': {
@@ -1989,6 +1998,27 @@ export const ui = {
             if (action === 'filterSeasonPriorities') ui.filterSeasonPriorities(target);
             else if (action === 'filterPlanes') ui.setListQuery('planesQuery', target.value, 'filterPlanes', target.selectionStart);
             else if (action === 'filterHistory') ui.setListQuery('historyQuery', target.value, 'filterHistory', target.selectionStart);
+        });
+
+        // [AUD26-1/U-12] Enter en los campos numéricos: en el modal de serie
+        // salta al siguiente campo (reps → carga) o guarda (carga → ✓ Guardar);
+        // en filas en línea y "Ajustar Plan" solo confirma (blur → change).
+        ui.app.addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const target = e.target;
+            if (!target || target.tagName !== 'INPUT') return;
+            if (target.id === 'modal_reps') {
+                e.preventDefault();
+                document.getElementById('modal_load')?.focus();
+            } else if (target.id === 'modal_load') {
+                e.preventDefault();
+                target.blur();
+                const { actions } = await import('./actions.js');
+                await actions.saveSet();
+            } else if (/^(reps|load)_\d+$/.test(target.id) || /^(ov_sets|ov_reps|ov_load)$/.test(target.id)) {
+                e.preventDefault();
+                target.blur();
+            }
         });
 
         ui.app.addEventListener('submit', async (e) => {

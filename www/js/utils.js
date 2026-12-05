@@ -162,6 +162,14 @@ export const utils = {
     },
     uuid: () => Date.now().toString(36) + Math.random().toString(36).substring(2, 10),
     isoNow: () => new Date().toISOString(),
+    // [AUD26-1/U-11] Parsing decimal para teclados es-ES: acepta coma o punto
+    // como separador decimal. Con type="text" inputmode="decimal" el IME puede
+    // escribir cualquiera de los dos y un parseFloat pelado trunca "72,5" a 72.
+    parseDecimal: (value) => {
+        if (value === null || value === undefined || value === '') return null;
+        const n = parseFloat(String(value).trim().replace(',', '.'));
+        return Number.isFinite(n) ? n : null;
+    },
     haptic: (pattern = 15) => {
         try {
             if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);

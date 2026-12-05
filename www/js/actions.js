@@ -1197,9 +1197,19 @@ export const actions = {
             return;
         }
 
+        // [AUD26-1/U-11] Parsing decimal coma/punto (teclado es-ES): un valor
+        // inválido se rechaza aquí en vez de truncarse en silencio.
+        const repsVal = utils.parseDecimal(reps);
+        const loadVal = utils.parseDecimal(load);
+        if (repsVal === null || loadVal === null) {
+            const { ui } = await import('./ui.js');
+            ui.toast('⚠️ Completa reps y carga');
+            return;
+        }
+
         await logic.updateSet(wId, sId, exId, setIndex, {
-            reps: parseFloat(reps),
-            load: parseFloat(load),
+            reps: repsVal,
+            load: loadVal,
             rir: (rir === null || rir === undefined) ? null : rir,
             rir_is_open_ended: (rir === null || rir === undefined) ? false : Boolean(state.selectedRIRIsOpenEnded),
             notes: notes
@@ -1207,7 +1217,7 @@ export const actions = {
         setState({ ...state, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });
         const { ui } = await import('./ui.js');
         ui.closeSetModalOverlay();
-        ui.patchSetRow(setIndex, { reps: parseFloat(reps), load: parseFloat(load), isDone: true });
+        ui.patchSetRow(setIndex, { reps: repsVal, load: loadVal, isDone: true });
         ui.syncRenderKey();
         ui.toast('✓ Set guardado');
         utils.haptic(15);
