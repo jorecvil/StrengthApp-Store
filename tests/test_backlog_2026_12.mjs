@@ -153,4 +153,85 @@ await test('tocar de nuevo un RIR seleccionado lo quita (toggle off)', async () 
     assert.equal(getState().selectedRIR, 1, 'un tap nuevo selecciona');
 });
 
+console.log('--- Backlog 2026-12 Fase 3: S-7 calendario (3 estados + tipografía) ---');
+
+const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const shiftDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const cellHtml = (html, date) => {
+    const idx = html.indexOf(`data-date="${date}"`);
+    assert.notEqual(idx, -1, `debe existir la celda ${date}`);
+    // La celda es un <button …>…</button>: tomamos el tramo desde su clase.
+    const start = html.lastIndexOf('class="calendar-day', idx);
+    const end = html.indexOf('</button>', idx);
+    return html.slice(start, end);
+};
+
+await test('S-7: cada día luce un único estado de datos (done > vencido > planificado)', async () => {
+    const today = new Date();
+    const hoy = isoDate(today);
+    // Ancla robusta sin depender del día del mes: el último día del mes
+    // anterior y sus vecinos (siempre dentro del mes anterior).
+    const lastPrev = new Date(today.getFullYear(), today.getMonth(), 0);
+    const dOverdue = isoDate(shiftDays(lastPrev, -2)); // pendiente → vencido
+    const dDone = isoDate(lastPrev);                    // completada con plan → hecho
+    const dUnplanned = isoDate(shiftDays(lastPrev, -1)); // completada sin plan → hecho
+    const dPureOverdue = isoDate(shiftDays(lastPrev, -3)); // pendiente sola → vencido puro
+
+    setDb({
+        schema_version: 3,
+        seasons: {},
+        modified_at: '2026-12-05T10:00:00Z',
+        weeks: {
+            w1: {
+                week: { week_id: 'w1', week_number: 1, source: 'Manual' },
+                sessions: [
+                    // Hoy pendiente → planificado (+ hoy).
+                    { session_id: 's1', title: 'Hoy', scheduled_date: hoy, session_completion: { status: 'in_progress', started_at: null, completed_at: null } },
+                    // Pendiente en el pasado → vencido.
+                    { session_id: 's2', title: 'Sin hacer', scheduled_date: dOverdue, session_completion: { status: 'pending', started_at: null, completed_at: null } },
+                    // Completada con plan en el mismo día vencido → hecho gana.
+                    { session_id: 's3', title: 'Hecha', scheduled_date: dOverdue, session_completion: { status: 'completed', started_at: dOverdue, completed_at: dOverdue } },
+                    // Completada sin plan → también "hecho".
+                    { session_id: 's4', title: 'Fuera', scheduled_date: null, session_completion: { status: 'completed', started_at: dUnplanned, completed_at: dUnplanned } },
+                    // Completada con plan el último día del mes anterior.
+                    { session_id: 's5', title: 'Hecha con plan', scheduled_date: dDone, session_completion: { status: 'completed', started_at: dDone, completed_at: dDone } },
+                    // Pendiente sola en el pasado → vencido puro.
+                    { session_id: 's6', title: 'Vencida', scheduled_date: dPureOverdue, session_completion: { status: 'pending', started_at: null, completed_at: null } }
+                ]
+            }
+        }
+    });
+
+    // Mes actual: la celda de hoy es planificado.
+    setState({ ...getState(), view: 'calendar', calendarMonth: { year: today.getFullYear(), month: today.getMonth() }, calendarSelectedDay: null, setModal: null, modal: null });
+    await ui.renderCalendar();
+    const hoyCell = cellHtml(app.innerHTML, hoy);
+    assert.match(hoyCell, /calendar-day planned/, 'hoy pendiente → planned');
+    assert.doesNotMatch(hoyCell, /calendar-day done|calendar-day overdue/, 'hoy no debe mezclar estados');
+
+    // Mes anterior: estados vencido/hecho con prioridad y clase única.
+    const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    setState({ ...getState(), calendarMonth: { year: prev.getFullYear(), month: prev.getMonth() } });
+    await ui.renderCalendar();
+    const html = app.innerHTML;
+
+    const doneCell = cellHtml(html, dOverdue);
+    assert.match(doneCell, /calendar-day done/, 'día con sesión completada → done');
+    assert.doesNotMatch(doneCell, /calendar-day overdue|calendar-day planned/, 'done tiene prioridad (estado único)');
+
+    const unplannedCell = cellHtml(html, dUnplanned);
+    assert.match(unplannedCell, /calendar-day done/, 'completada fuera de plan se integra en done');
+
+    const plannedDoneCell = cellHtml(html, dDone);
+    assert.match(plannedDoneCell, /calendar-day done/, 'completada con plan → done');
+
+    const pureOverdueCell = cellHtml(html, dPureOverdue);
+    assert.match(pureOverdueCell, /calendar-day overdue/, 'día solo con sesiones vencidas → overdue');
+    assert.doesNotMatch(pureOverdueCell, /calendar-day planned|calendar-day done/, 'overdue es estado único');
+
+    assert.doesNotMatch(html, /completed-planned|completed-unplanned/, 'las clases de 4 estados han desaparecido');
+    assert.match(html, /legend-dot done/, 'la leyenda muestra el estado hecho');
+    assert.doesNotMatch(html, /Fuera de plan<\/span>/, 'la leyenda se queda en 3 estados');
+});
+
 console.log(`Backlog 2026-12 fase 3: ${passed} regresiones superadas`);

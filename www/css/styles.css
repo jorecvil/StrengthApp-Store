@@ -292,13 +292,14 @@ button.secondary:hover {
     border-color: var(--secondary-border);
 }
 
-/* 3. Botón Fantasma: Discreto para Navegación y Back */
+/* 3. Botón Fantasma: Discreto para Navegación y Back
+   [AUD26-1/S-9] diana mínima 48 px (antes 40). */
 button.ghost {
     background: transparent;
     color: var(--text-muted);
     font-weight: 600;
-    min-height: 40px;
-    padding: 8px 14px;
+    min-height: 48px;
+    padding: 10px 14px;
 }
 button.ghost:hover {
     background: var(--bg-hover);
@@ -315,19 +316,23 @@ button.danger:hover {
     background: rgba(239, 68, 68, 0.2);
 }
 
-/* 5. Modificador Pequeño */
+/* 5. Modificador Pequeño
+   [AUD26-1/S-9] La diana mínima sigue siendo 48 px (antes 38): los presets
+   de descanso, "Borrar" y los botones compactos se pulsan con el gym en la
+   mano; "pequeño" recorta tipografía/padding, nunca la diana. */
 button.small {
-    padding: 9px 14px;
-    min-height: 38px;
+    padding: 10px 14px;
+    min-height: 48px;
     font-size: 0.875rem;
     border-radius: var(--radius-sm);
 }
 
-/* 6. Botones de Icono Redondos (Header, Actions) */
+/* 6. Botones de Icono Redondos (Header, Actions)
+   [AUD26-1/S-9] 44 → 48 px. */
 button.icon-btn {
-    width: 44px;
-    height: 44px;
-    min-height: 44px;
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
     padding: 0;
     border-radius: var(--radius-full);
     display: inline-flex;
@@ -352,11 +357,12 @@ button.icon-btn.ghost:hover {
     background: var(--bg-hover);
 }
 
-/* 7. Botón de Registro de Serie (Check Button - Clave en Gym) */
+/* 7. Botón de Registro de Serie (Check Button - Clave en Gym)
+   [AUD26-1/S-9] 46 → 48 px (coherente con la columna minmax(48px,auto) de U-2). */
 button.check-btn {
-    width: 46px;
-    height: 46px;
-    min-height: 46px;
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
     padding: 0;
     border-radius: 12px;
     background: var(--bg-input);
@@ -453,6 +459,12 @@ button.fab:active {
 .card.conflict {
     border: 2px solid var(--warning);
     background: var(--warning-bg);
+}
+
+/* [AUD26-1/S-8] Feedback táctil en cards clicables (role="button"): el
+   :hover no existe en pantallas táctiles y estas cards no eran <button>. */
+.card[role="button"]:active {
+    transform: scale(0.985);
 }
 
 /* --- TARJETAS DE NAVEGACIÓN PRINCIPAL (HOME TILES) --- */
@@ -619,7 +631,7 @@ input:disabled, textarea:disabled {
     text-align: center;
     font-weight: 700;
     background: var(--bg-input);
-    min-height: 44px;
+    min-height: 48px; /* [AUD26-1/S-9] diana mínima 48 px (antes 44) */
     padding: 0 6px;
     font-size: 1.05rem;
     border-radius: 8px;
@@ -1056,18 +1068,22 @@ textarea:focus {
     background: transparent;
 }
 
+/* [AUD26-1/S-7] Tres estados de datos mutuamente excluyentes por celda
+   (clase única: done > overdue > planned). El contraste del texto sobre
+   accent se resolverá en U-10 (tokens). */
 .calendar-day.planned { border: 2px solid var(--accent); }
-.calendar-day.completed-planned { background: var(--accent); color: #ffffff; }
-.calendar-day.completed-unplanned { border: 2px solid var(--danger); background: var(--danger-bg); }
-.calendar-day.overdue { box-shadow: inset 0 -4px 0 var(--warning); }
+.calendar-day.done { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+.calendar-day.overdue { border: 2px solid var(--warning); background: var(--warning-bg); }
 .calendar-day.today { outline: 3px solid var(--text-main); outline-offset: 1px; }
 .calendar-day.selected { box-shadow: 0 0 0 2px var(--accent); }
 .calendar-day:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
+/* [AUD26-1/S-7] Microtipografía legible: antes 0,6rem (~9,6 px) y 0,55rem
+   (~8,8 px); mínimo 0,7rem (~11,2 px). */
 .calendar-day-number { font-weight: 800; font-size: 0.9rem; line-height: 1; }
-.calendar-day-meta { font-size: 0.6rem; line-height: 1.1; opacity: .92; }
-.calendar-today-label { font-size: 0.55rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-.calendar-day.completed-planned .calendar-today-label { color: #ffffff; }
+.calendar-day-meta { font-size: 0.7rem; line-height: 1.15; opacity: .92; }
+.calendar-today-label { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.calendar-day.done .calendar-today-label { color: #ffffff; }
 
 .calendar-legend {
     display: flex;
@@ -1085,9 +1101,8 @@ textarea:focus {
     border: 2px solid var(--border);
 }
 .legend-dot.planned { border-color: var(--accent); }
-.legend-dot.completed-planned { background: var(--accent); border-color: var(--accent); }
-.legend-dot.completed-unplanned { background: var(--danger-bg); border-color: var(--danger); }
-.legend-dot.overdue { box-shadow: inset 0 -3px 0 var(--warning); background: var(--bg-card); }
+.legend-dot.done { background: var(--accent); border-color: var(--accent); }
+.legend-dot.overdue { border-color: var(--warning); background: var(--warning-bg); }
 
 /* --- ADAPTATIVO (Tier 2/3 Play): plegable desplegado / tablet / ventana desktop ---
    Ver docs/AUDITORIA-TIER3-PLAY-2026-12.md y docs/FASE-A-BREAKPOINTS-PROPUESTA-2026-12.md.

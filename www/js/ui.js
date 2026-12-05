@@ -628,11 +628,15 @@ export const ui = {
             return labels;
         };
         const classesFor = (day) => {
+            // [AUD26-1/S-7] Un único estado de datos por celda, prioritario:
+            // hecho > vencido > planificado. "Fuera de plan" se integra en
+            // "hecho"; el detalle fino sigue en las etiquetas y en el
+            // desglose del día seleccionado. Antes se apilaban hasta 4
+            // decoraciones a la vez (fondo+borde+sombra+outline).
             const classes = ['calendar-day'];
-            if (day.planned.length) classes.push('planned');
-            if (day.completedPlanned.length) classes.push('completed-planned');
-            if (day.completedUnplanned.length) classes.push('completed-unplanned');
-            if (day.overdue.length) classes.push('overdue');
+            if (day.completedPlanned.length || day.completedUnplanned.length) classes.push('done');
+            else if (day.overdue.length) classes.push('overdue');
+            else if (day.planned.length) classes.push('planned');
             if (day.isToday) classes.push('today');
             if (day.date === selectedDate) classes.push('selected');
             return classes.join(' ');
@@ -692,8 +696,7 @@ export const ui = {
                 </div>
                 <div class="calendar-legend mt-m">
                     <span><i class="legend-dot planned"></i>Planificado</span>
-                    <span><i class="legend-dot completed-planned"></i>Completado en plan</span>
-                    <span><i class="legend-dot completed-unplanned"></i>Fuera de plan</span>
+                    <span><i class="legend-dot done"></i>Hecho</span>
                     <span><i class="legend-dot overdue"></i>Vencido</span>
                 </div>
                 ${selectedHtml}
