@@ -19,6 +19,7 @@ Correcciones de la auditoría de bugs y manejabilidad (`docs/AUDITORIA-2026-12.m
 - **A-2:** `pages.yml` habilita GitHub Pages (`configure-pages@v5` con `enablement: true`) para que la política de privacidad deje de dar 404 (Play lo exige en el formulario de seguridad de datos).
 - **A-3:** guard Gradle `verifyNoWebSourceLeak` enganchado a `preBuild`: el build falla si `assets/public/js` o `*.map` se filtran (p. ej. tras un `cap sync` manual sin prune).
 - **M-1:** `release.yml` acepta tags con prefijo `v` (`v1.1.0` == `1.1.0`).
+- **M-2:** el buildType `qa` firmaba con la clave de release cuando existía `keystore.properties` (el comentario prometía una clave de test inexistente). Ahora `qa` firma **siempre** con la clave de debug (sideload); la clave de casa (`~/.keys/android/covaelabs-upload.jks`, alias `strengthapp`, generada 2026-12-05) solo firma `release` (AAB de subida a Play). Convención de casa documentada en la skill `android-signing-casa`.
 
 ### Corregido — UX móvil / Pixel 11 Pro (Fase 2 rápida)
 

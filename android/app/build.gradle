@@ -51,10 +51,13 @@ android {
             versionNameSuffix "-dev"
             matchingFallbacks = ['debug']
         }
-        // Variante "qa": instala en paralelo (com.strength.app.qa) con la
-        // firma dedicada de android/keystore/strengthapp-test.jks. Mismo
+        // Variante "qa": instala en paralelo (com.strength.app.qa). Mismo
         // contenido que release pero distinto applicationId para evitar el
         // diálogo de actualización cuando ya hay otra versión instalada.
+        // [AUD26-1/M-2] Firma SIEMPRE con la clave de debug: los APK qa son
+        // para sideload local y nunca deben llevar la clave de release (que
+        // vive en android/keystore.properties → gitignore). Lo que se sube a
+        // Play es el AAB release firmado con la clave de casa.
         qa {
             initWith release
             applicationIdSuffix ".qa"
@@ -64,7 +67,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig signingConfigs.debug
         }
         release {
             minifyEnabled true
