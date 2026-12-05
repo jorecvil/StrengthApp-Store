@@ -131,7 +131,19 @@ export const validate = {
         } else if (obj.weeks && typeof obj.weeks === 'object') {
             extractedData = obj;
         } else if (obj.export_meta && Array.isArray(obj.backups) && obj.backups.length > 0) {
-            extractedData = obj.backups[0].data;
+            // [AUD26-1/F-6] Se escanean las copias en orden (la más reciente
+            // primero): una exportación de emergencia puede contener null en
+            // los backups ilegibles, y tomar solo backups[0] rechazaba un
+            // archivo que aún tenía copias sanas.
+            for (const entry of obj.backups) {
+                const candidate = entry && entry.data;
+                if (candidate && typeof candidate === 'object' && candidate.weeks
+                    && typeof candidate.weeks === 'object' && !Array.isArray(candidate.weeks)
+                    && Object.keys(candidate.weeks).length > 0) {
+                    extractedData = candidate;
+                    break;
+                }
+            }
         }
         
         if (!extractedData || !extractedData.weeks || typeof extractedData.weeks !== 'object' || Array.isArray(extractedData.weeks)) {
@@ -174,11 +186,19 @@ export const validate = {
             throw new Error(`Ninguna semana del backup es válida (${skipped} ignoradas)`);
         }
 
+        const cleanSeasons = validate.sanitizeSeasons(extractedData.seasons);
+        const cleanCatalogs = validate.sanitizeCatalogs(extractedData.catalogs);
+        // [AUD26-1/F-5] El backup se estampa con schema v4: sin remapear aquí
+        // las claves legacy de prioridad quedan muertas para temporadas y
+        // analytics (migrateSchema solo remapea < 4).
+        const catalogs = utils.normalizeCatalogs(cleanCatalogs);
+        const seasons = utils.remapPriorityKeys(cleanSeasons, cleanWeeks, catalogs);
+
         return {
             schema_version: DB_SCHEMA_VERSION,
             weeks: cleanWeeks,
-            seasons: validate.sanitizeSeasons(extractedData.seasons),
-            catalogs: validate.sanitizeCatalogs(extractedData.catalogs),
+            seasons,
+            catalogs,
             skipped_weeks: skipped,
             modified_at: utils.isoNow()
         };
@@ -197,17 +217,22 @@ export const validate = {
             week_number: weekNum,
             source: validate.string(rawWeek.source, 50, 'source', 'Importado'),
             notes: validate.string(rawWeek.notes, 1000, 'notes', ''),
-            modified_at: rawWeek.modified_at || raw.generated_at || utils.isoNow()
+            // [AUD26-1/F-8] Timestamps normalizados (basura → null → default).
+            modified_at: validate.timestamp(rawWeek.modified_at) || validate.timestamp(raw.generated_at) || utils.isoNow()
         };
 
         const rawSessions = Array.isArray(raw.sessions) ? raw.sessions : [];
-        const cleanSessions = rawSessions.slice(0, 50).map((s, sIdx) => {
+        // [AUD26-1/F-9] Rechazo explícito en vez de truncamiento silencioso
+        // (la importación de semana ya rechazaba >50 sesiones: misma regla).
+        if (rawSessions.length > 50) throw new Error('La semana contiene demasiadas sesiones (máximo 50)');
+        const cleanSessions = rawSessions.map((s, sIdx) => {
             const sId = validate.id(s.session_id, 'session_id', `Día ${sIdx + 1}`);
             const completion = s.session_completion || {};
             const validStatus = ['pending', 'in_progress', 'completed'].includes(completion.status) ? completion.status : 'pending';
 
             const rawExercises = Array.isArray(s.exercises) ? s.exercises : [];
-            const cleanExercises = rawExercises.slice(0, 50).map((e, eIdx) => {
+            if (rawExercises.length > 50) throw new Error('El día contiene demasiados ejercicios (máximo 50)'); // [AUD26-1/F-9]
+            const cleanExercises = rawExercises.map((e, eIdx) => {
                 const rawExId = validate.id(e.exercise_id, 'exercise_id');
                 const exId = normalizeExerciseId(rawExId);
                 const exName = validate.string(e.name, 100, 'name', `Ejercicio ${eIdx + 1}`);
@@ -217,8 +242,9 @@ export const validate = {
                 let baseline = null;
                 if (e.baseline && typeof e.baseline === 'object') {
                     if (Array.isArray(e.baseline.set_plan)) {
+                        if (e.baseline.set_plan.length > 50) throw new Error('El plan base contiene demasiadas series (máximo 50)'); // [AUD26-1/F-9]
                         baseline = {
-                            set_plan: e.baseline.set_plan.slice(0, 50).map((sp, spIdx) => ({
+                            set_plan: e.baseline.set_plan.map((sp, spIdx) => ({
                                 set_index: Number.isFinite(parseInt(sp.set_index, 10)) ? parseInt(sp.set_index, 10) : (spIdx + 1),
                                 reps: Math.min(200, Math.max(1, parseInt(sp.reps, 10) || 10)),
                                 load: Math.min(2000, Math.max(0, parseFloat(sp.load) || 0)),
@@ -257,7 +283,8 @@ export const validate = {
                 }
 
                 const rawSets = e.execution && Array.isArray(e.execution.sets) ? e.execution.sets : [];
-                const cleanSets = rawSets.slice(0, 50).map((st, stIdx) => {
+                if (rawSets.length > 50) throw new Error('El ejercicio contiene demasiadas series (máximo 50)'); // [AUD26-1/F-9]
+                const cleanSets = rawSets.map((st, stIdx) => {
                     const reps = st.reps !== null && st.reps !== undefined && st.reps !== '' ? Math.min(999, Math.max(0, parseFloat(st.reps))) : null;
                     const load = st.load !== null && st.load !== undefined && st.load !== '' ? Math.min(9999, Math.max(0, parseFloat(st.load))) : null;
                     let rir = st.rir !== null && st.rir !== undefined && st.rir !== '' ? parseInt(st.rir, 10) : null;
@@ -270,7 +297,7 @@ export const validate = {
                         rir: rir,
                         rir_is_open_ended: rir === 4 && Boolean(st.rir_is_open_ended),
                         notes: validate.string(st.notes, 500, 'set_notes', ''),
-                        completed_at: st.completed_at || null,
+                        completed_at: validate.timestamp(st.completed_at), // [AUD26-1/F-8]
                         is_extra: Boolean(st.is_extra)
                     };
                 });
@@ -289,10 +316,10 @@ export const validate = {
                     execution: { sets: cleanSets },
                     completion: {
                         status: exCompletion.status === 'completed' ? 'completed' : 'pending',
-                        completed_at: exCompletion.completed_at || null
+                        completed_at: validate.timestamp(exCompletion.completed_at) // [AUD26-1/F-8]
                     },
                     notes: validate.string(e.notes, 2000, 'notes', ''),
-                    modified_at: e.modified_at || utils.isoNow()
+                    modified_at: validate.timestamp(e.modified_at) || utils.isoNow() // [AUD26-1/F-8]
                 };
             });
 
@@ -303,8 +330,9 @@ export const validate = {
                 estimated_duration_min: parseInt(s.estimated_duration_min, 10) || 45,
                 session_completion: {
                     status: validStatus,
-                    started_at: completion.started_at || null,
-                    completed_at: completion.completed_at || null
+                    // [AUD26-1/F-8] Timestamps normalizados: basura → null.
+                    started_at: validate.timestamp(completion.started_at),
+                    completed_at: validate.timestamp(completion.completed_at)
                 },
                 scheduled_date: validate.date(s.scheduled_date),
                 session_notes: validate.string(s.session_notes, 2000, 'session_notes', ''),
@@ -329,6 +357,15 @@ export const validate = {
         const [year, month, day] = value.split('-').map(Number);
         const date = new Date(year, month - 1, day);
         return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? value : null;
+    },
+    // [AUD26-1/F-8] Timestamps: lo que no parsea se normaliza a null. Basura
+    // como 'no-es-fecha' colaba en completed_at/started_at/modified_at y
+    // corrompía agenda (sesión fantasma en "hoy"), analytics (día null) y
+    // merge (NaN descartaba el incoming en silencio).
+    timestamp: (value) => {
+        if (value === null || value === undefined || value === '') return null;
+        const parsed = new Date(value);
+        return Number.isNaN(parsed.getTime()) ? null : value;
     },
     sanitizeCatalogs: (rawCatalogs) => {
         const clean = { exercises: {}, machines: {} };

@@ -93,6 +93,11 @@ const remapPriorityKeys = (seasons, weeks, catalogs) => {
 };
 
 export const utils = {
+    // [AUD26-1/F-5] Expuestos para las rutas de backup/restore: un backup
+    // estampado como v4 necesita el remapeo aquí porque migrateSchema solo
+    // remapea < 4.
+    normalizeCatalogs,
+    remapPriorityKeys,
     esc: (str) => {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -340,10 +345,23 @@ export const utils = {
             // bajo un prefijo distinto al de backups para no contaminar
             // `backup.list()`. El load siguiente partirá de BD vacía y la
             // copia de recuperación queda accesible manualmente.
+            let preserved = false;
             try {
                 localStorage.setItem(`${STORE_KEY}__recover__${utils.isoNow()}`, raw);
-                localStorage.removeItem(STORE_KEY);
-            } catch (_recoverErr) { /* sin cuota ni para la copia: noop */ }
+                preserved = true;
+            } catch (_recoverErr) { /* sin cuota ni para la copia */ }
+            if (!preserved) {
+                // [AUD26-1/F-7] Sin copia de recuperación, el próximo save
+                // normal pisaría el blob corrupto sin rastro: se deja un
+                // marcador pequeño (prefijo truncado) y se hace visible la
+                // pérdida — el trago de datos silencioso es peor que el ruido.
+                try {
+                    localStorage.setItem(`${STORE_KEY}__corrupt__${utils.isoNow()}`,
+                        `CORRUPTO (sin cuota para la copia completa) — prefijo:\n${String(raw).slice(0, 2000)}`);
+                } catch (_markerErr) { /* cuota cero real: el console queda como rastro */ }
+                import('./ui.js').then(({ ui }) => ui.toast('⚠️ Datos corruptos sin copia de recuperación (almacenamiento lleno)')).catch(() => {});
+            }
+            try { localStorage.removeItem(STORE_KEY); } catch (_removeErr) { /* noop */ }
             return emptyDb();
         }
     },

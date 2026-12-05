@@ -11,6 +11,9 @@
  * S-7  Calendario: 3 estados únicos (done > overdue > planned) + leyenda.
  * U-11…U-14  Entrada numérica es-ES: coma/punto (parseDecimal), enterkeyhint
  *      + Enter, clamp de rangos con aviso y preservación de completed_at.
+ * F-5…F-9  Integridad: remapeo de prioridad en backup/restore, exportación
+ *      todos-backups sin nulos, marcador de pérdida sin cuota, timestamps
+ *      basura → null y rechazo explícito >50 (sin truncamiento silencioso).
  *
  * Los casos se irán añadiendo aquí conforme se cierren el resto de ítems
  * (mismo patrón que tests/test_audit_2026_12.mjs).
@@ -18,11 +21,34 @@
 import assert from 'node:assert/strict';
 
 const storage = Object.create(null);
-globalThis.localStorage = {
-    getItem: (key) => Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null,
-    setItem: (key, value) => { storage[key] = String(value); },
-    removeItem: (key) => { delete storage[key]; }
-};
+// [AUD26-1/F-7] writeLimit simula cuota llena: setItem lanza QuotaExceededError
+// por encima del límite (Infinity = sin límite, como antes).
+let writeLimit = Infinity;
+// Proxy: Object.keys(localStorage) debe enumerar las claves guardadas
+// (backup.list() y backup.auto() dependen de ello) — misma semántica que el
+// localStorage real, con el backing `storage` fuera del alcance del enumerado.
+globalThis.localStorage = new Proxy(Object.create(null), {
+    get: (_target, key) => {
+        if (key === 'getItem') return (k) => Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null;
+        if (key === 'setItem') return (k, v) => {
+            if (String(v).length > writeLimit) {
+                const err = new Error('QuotaExceededError');
+                err.name = 'QuotaExceededError';
+                throw err;
+            }
+            storage[k] = String(v);
+        };
+        if (key === 'removeItem') return (k) => { delete storage[k]; };
+        if (key === 'clear') return () => { Object.keys(storage).forEach(k => delete storage[k]); };
+        if (key === 'key') return (i) => Object.keys(storage)[i] ?? null;
+        return storage[key];
+    },
+    set: (_target, key, value) => { storage[key] = String(value); return true; },
+    deleteProperty: (_target, key) => { delete storage[key]; return true; },
+    has: (_target, key) => Object.prototype.hasOwnProperty.call(storage, key),
+    ownKeys: () => Reflect.ownKeys(storage),
+    getOwnPropertyDescriptor: (_target, key) => Object.getOwnPropertyDescriptor(storage, key)
+});
 
 const nodes = Object.create(null);
 // Sin insertAdjacentHTML: renderSetModal cae al fallback innerHTML y las
@@ -48,6 +74,7 @@ const { restTimer } = await import(moduleUrl('restTimer.js'));
 const { getDb, setDb, getState, setState } = await import(moduleUrl('data.js'));
 const { utils } = await import(moduleUrl('utils.js'));
 const { validate } = await import(moduleUrl('validate.js'));
+const { backup } = await import(moduleUrl('backup.js'));
 
 // Silenciar efectos de UI (patrón test_audit_2026_12.mjs).
 ui.render = async () => {};
@@ -359,6 +386,140 @@ await test('U-12: el modal usa type=text con enterkeyhint (teclado es-ES)', asyn
     assert.doesNotMatch(html, /type="number"/, 'los inputs ya no son type=number');
     assert.match(html, /id="modal_reps"[^>]*enterkeyhint="next"/);
     assert.match(html, /id="modal_load"[^>]*enterkeyhint="go"/);
+});
+
+console.log('--- Backlog 2026-12 Fase 4: F-5…F-9 integridad de datos ---');
+
+await test('F-5: backupJSON remapea claves legacy de prioridad y normaliza catálogos', async () => {
+    const payload = {
+        export_meta: { created_at: '2026-12-01T00:00:00.000Z', version: '4', total_backups: 1 },
+        backups: [{
+            timestamp: '2026-12-01T00:00:00.000Z',
+            data: {
+                schema_version: 4,
+                weeks: {
+                    w1: {
+                        week: { week_id: 'w1', week_number: 1 },
+                        sessions: [{
+                            session_id: 's1', title: 'Día 1',
+                            exercises: [{ exercise_id: 'press_pecho', name: 'Press banca', machine_name: 'General' }]
+                        }]
+                    }
+                },
+                seasons: {
+                    season1: {
+                        season_id: 'season1', name: 'T', start_date: '2026-01-01', end_date: null,
+                        priority_exercise_keys: ['press_pecho-general'],
+                        created_at: '2026-01-01T00:00:00.000Z', modified_at: '2026-01-01T00:00:00.000Z'
+                    }
+                }
+            }
+        }]
+    };
+    const result = await validate.backupJSON(JSON.stringify(payload));
+    assert.deepEqual(result.seasons.season1.priority_exercise_keys, ['press_pecho'], 'la clave legacy se remapea a la nueva');
+    assert.deepEqual(result.catalogs, { exercises: {}, machines: {} }, 'catálogos normalizados');
+});
+
+await test('F-6: backupJSON escanea backups[] y usa el primero legible con semanas', async () => {
+    const payload = {
+        export_meta: { created_at: '2026-12-01T00:00:00.000Z', version: '4', total_backups: 2 },
+        backups: [
+            { timestamp: 't-reciente', data: null },
+            { timestamp: 't-sano', data: { schema_version: 4, weeks: { w9: { week: { week_id: 'w9', week_number: 9 }, sessions: [] } } } }
+        ]
+    };
+    const result = await validate.backupJSON(JSON.stringify(payload));
+    assert.ok(result.weeks.w9, 'usa la copia sana cuando la más reciente es null');
+
+    const todoRoto = {
+        export_meta: { created_at: '2026-12-01T00:00:00.000Z', version: '4', total_backups: 1 },
+        backups: [{ timestamp: 't', data: null }]
+    };
+    await assert.rejects(() => validate.backupJSON(JSON.stringify(todoRoto)), /no contiene semanas válidas/);
+});
+
+await test('F-6: downloadAll omite copias ilegibles y las cuenta en export_meta', async () => {
+    const { BACKUP_PREFIX } = await import(moduleUrl('config.js'));
+    storage[`${BACKUP_PREFIX}2026-12-02T00:00:00.000Z`] = '{basura corrupta';
+    storage[`${BACKUP_PREFIX}2026-12-01T00:00:00.000Z`] = JSON.stringify({ schema_version: 4, weeks: {}, seasons: {} });
+    const originalDownload = utils.download;
+    let captured = null;
+    utils.download = async (data) => { captured = data; };
+    try {
+        const ok = await backup.downloadAll();
+        assert.ok(ok, 'exporta aunque la copia más reciente sea ilegible');
+    } finally {
+        utils.download = originalDownload;
+        delete storage[`${BACKUP_PREFIX}2026-12-02T00:00:00.000Z`];
+        delete storage[`${BACKUP_PREFIX}2026-12-01T00:00:00.000Z`];
+    }
+    assert.equal(captured.backups.length, 1, 'el archivo solo lleva copias sanas');
+    assert.equal(captured.export_meta.unreadable_skipped, 1, 'los ilegibles se cuentan');
+    assert.equal(captured.backups[0].timestamp, '2026-12-01T00:00:00.000Z');
+});
+
+await test('F-7: sin cuota para la copia se deja marcador __corrupt__ y se retira el blob', async () => {
+    const { STORE_KEY } = await import(moduleUrl('config.js'));
+    writeLimit = 50000; // la copia grande (200 KB) no cabe; el marcador (~2 KB) sí
+    storage[STORE_KEY] = '{basura' + 'x'.repeat(200000);
+    try {
+        const loaded = utils.load();
+        assert.deepEqual(Object.keys(loaded.weeks || {}), [], 'arranca con BD vacía');
+        const corruptKeys = Object.keys(storage).filter(k => k.includes('__corrupt__'));
+        assert.equal(corruptKeys.length, 1, 'queda marcador visible de la pérdida');
+        assert.match(storage[corruptKeys[0]], /^CORRUPTO/);
+        assert.equal(storage[STORE_KEY], undefined, 'el blob corrupto se retira');
+    } finally {
+        writeLimit = Infinity;
+        Object.keys(storage).filter(k => k.includes('__corrupt__') || k === STORE_KEY).forEach(k => delete storage[k]);
+    }
+});
+
+await test('F-8: timestamps basura se normalizan a null al sanear', async () => {
+    const week = validate.sanitizeWeekObject({
+        week: { week_id: 'w8', week_number: 1, modified_at: 'no-es-fecha' },
+        sessions: [{
+            session_id: 's8', title: 'Día',
+            session_completion: { status: 'completed', started_at: 'basura', completed_at: '2026-12-01T10:00:00.000Z' },
+            exercises: [{
+                exercise_id: 'e8', name: 'Ej',
+                execution: { sets: [{ reps: 8, load: 80, completed_at: 'tampoco-es-fecha' }] },
+                completion: { status: 'completed', completed_at: 'mu' },
+                modified_at: 'x'
+            }]
+        }]
+    });
+    const s = week.sessions[0];
+    assert.equal(s.session_completion.started_at, null, 'started_at basura → null');
+    assert.equal(s.session_completion.completed_at, '2026-12-01T10:00:00.000Z', 'los timestamps válidos se conservan');
+    const ex = s.exercises[0];
+    assert.equal(ex.completion.completed_at, null);
+    assert.equal(ex.execution.sets[0].completed_at, null);
+    assert.notEqual(week.week.modified_at, 'no-es-fecha', 'la semana cae al default, no a la basura');
+});
+
+await test('F-9: >50 sesiones/ejercicios/series se rechaza explícitamente (sin truncar)', async () => {
+    const manySessions = Array.from({ length: 51 }, (_, i) => ({ session_id: `s${i}`, title: 'T' }));
+    assert.throws(() => validate.sanitizeWeekObject({ week: { week_id: 'w', week_number: 1 }, sessions: manySessions }), /demasiadas sesiones/);
+
+    const manyExercises = Array.from({ length: 51 }, (_, i) => ({ exercise_id: `e${i}`, name: 'E' }));
+    assert.throws(() => validate.sanitizeWeekObject({
+        week: { week_id: 'w', week_number: 1 },
+        sessions: [{ session_id: 's', exercises: manyExercises }]
+    }), /demasiados ejercicios/);
+
+    const manySets = Array.from({ length: 51 }, () => ({ reps: 8, load: 80 }));
+    assert.throws(() => validate.sanitizeWeekObject({
+        week: { week_id: 'w', week_number: 1 },
+        sessions: [{ session_id: 's', exercises: [{ exercise_id: 'e', name: 'E', execution: { sets: manySets } }] }]
+    }), /demasiadas series/);
+
+    const fronteira = validate.sanitizeWeekObject({
+        week: { week_id: 'w', week_number: 1 },
+        sessions: Array.from({ length: 50 }, (_, i) => ({ session_id: `s${i}`, title: 'T' }))
+    });
+    assert.equal(fronteira.sessions.length, 50, 'la frontera (50) se acepta');
 });
 
 console.log(`Backlog 2026-12: ${passed} regresiones superadas`);

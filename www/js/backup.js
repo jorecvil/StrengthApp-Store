@@ -71,8 +71,18 @@ export const backup = {
     downloadAll: async () => {
         const timestamps = backup.list();
         if (timestamps.length === 0) return false;
-        const allBackups = timestamps.map(timestamp => ({ timestamp: timestamp, data: backup.get(timestamp) }));
-        const exportFile = { export_meta: { created_at: new Date().toISOString(), version: String(DB_SCHEMA_VERSION), total_backups: allBackups.length }, backups: allBackups };
+        // [AUD26-1/F-6] No contaminar la exportación con null: una copia de
+        // emergencia debe poder reimportarse aunque el backup más reciente
+        // sea ilegible (los nulos se cuentan en export_meta).
+        const allBackups = [];
+        let unreadable = 0;
+        timestamps.forEach(timestamp => {
+            const data = backup.get(timestamp);
+            if (data) allBackups.push({ timestamp: timestamp, data: data });
+            else unreadable += 1;
+        });
+        if (allBackups.length === 0) return false;
+        const exportFile = { export_meta: { created_at: new Date().toISOString(), version: String(DB_SCHEMA_VERSION), total_backups: allBackups.length, unreadable_skipped: unreadable }, backups: allBackups };
         await utils.download(exportFile, `strength_backups_all_${new Date().toISOString().split('T')[0]}.json`);
         return true;
     },
@@ -90,6 +100,13 @@ export const backup = {
         toastFn('⏳ Restaurando...');
         await yieldToMain();
 
+        // [AUD26-1/F-5] Los backups llevan schema v4 estampado: remapear las
+        // claves legacy de prioridad antes de guardar (migrateSchema solo
+        // remapea < 4; si no, quedan muertas para temporadas/analytics).
+        const catalogs = utils.normalizeCatalogs(data.catalogs);
+        const seasons = utils.remapPriorityKeys(data.seasons, data.weeks, catalogs);
+        const restoredData = { ...data, schema_version: DB_SCHEMA_VERSION, catalogs, seasons };
+
         // Copia de seguridad PREVIA al reemplazo: si el backup elegido era el
         // equivocado, la copia recién creada permite volver atrás.
         utils.flushSave();
@@ -99,7 +116,7 @@ export const backup = {
         // FIX [H2]: `utils.save` puede devolver false si la cuota se agota
         // incluso tras podar backups. Sin este chequeo el usuario veía
         // "✓ Backup restaurado" sin que la BD hubiera cambiado.
-        const saved = utils.save(data, null, true);
+        const saved = utils.save(restoredData, null, true);
         if (!saved) {
             toastFn('⚠️ No se pudo restaurar: almacenamiento lleno');
             return false;
