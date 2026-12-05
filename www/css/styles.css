@@ -490,11 +490,8 @@ button.fab:active {
     outline-offset: 2px;
 }
 
-/* Tarjeta Activa ("Mis Planes" con el borde lateral esmeralda de la imagen) */
-.nav-tile.active {
-    border-left: 5px solid var(--accent);
-    padding-left: 17px;
-}
+/* [AUD26-1/S-5] Retirada la regla .nav-tile.active: el resaltado permanente
+   de "Mis Planes" no conveyaba estado (S-5 de la auditoría 2026-12). */
 
 .nav-tile-icon {
     font-size: 1.65rem;

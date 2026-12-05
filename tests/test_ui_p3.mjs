@@ -110,7 +110,9 @@ await test('la cabecera de semana etiqueta los botones solo-icono', async () => 
     await ui.renderWeek();
     const html = app.innerHTML;
     assert.match(html, /data-action="toggleTheme"[^>]*aria-label="Cambiar tema"|aria-label="Cambiar tema"[^>]*data-action="toggleTheme"/);
-    assert.match(html, /data-action="exportWeek"[^>]*aria-label="Exportar semana en JSON"|aria-label="Exportar semana en JSON"[^>]*data-action="exportWeek"/);
+    // [AUD26-1/S-4] El botón "JSON" de la cabecera se retiró (Backups exporta
+    // todo; el export por día vive en cada sesión).
+    assert.doesNotMatch(html, /data-action="exportWeek"/, 'S-4: sin botón JSON en la cabecera de semana');
     assert.match(html, /data-action="deleteWeek"[^>]*aria-label="Borrar semana"|aria-label="Borrar semana"[^>]*data-action="deleteWeek"/);
 });
 

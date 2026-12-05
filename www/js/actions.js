@@ -1168,42 +1168,22 @@ export const actions = {
         return false;
     },
     selectRIR: async (value, isOpenEnded = false, source = null) => {
+        // [AUD26-1/S-1] RIR opcional: tocar de nuevo el botón ya seleccionado
+        // lo quita (estado null) en lugar de dejar una selección fija.
+        const alreadySelected = Boolean(source && source.classList && source.classList.contains('selected'));
         document.querySelectorAll('.rir-btn').forEach(btn => btn.classList.remove('selected'));
-        if (source) source.classList.add('selected');
         const state = getState();
-        setState({ ...state, selectedRIR: value, selectedRIRIsOpenEnded: isOpenEnded });
-    },
-    saveSetWithoutRIR: async () => {
-        const state = getState();
-        const { wId, sId, exId, setIndex } = state.setModal;
-        const reps = document.getElementById('modal_reps').value;
-        const load = document.getElementById('modal_load').value;
-        const notes = document.getElementById('modal_notes').value;
-
-        if (!reps || !load) {
-            const { ui } = await import('./ui.js');
-            ui.toast('⚠️ Completa reps y carga');
+        if (alreadySelected) {
+            setState({ ...state, selectedRIR: null, selectedRIRIsOpenEnded: false });
             return;
         }
-
-        await logic.updateSet(wId, sId, exId, setIndex, {
-            reps: parseFloat(reps),
-            load: parseFloat(load),
-            rir: null,
-            rir_is_open_ended: false,
-            notes: notes
-        });
-        setState({ ...state, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });
-        const { ui } = await import('./ui.js');
-        ui.closeSetModalOverlay();
-        ui.patchSetRow(setIndex, { reps: parseFloat(reps), load: parseFloat(load), isDone: true });
-        ui.syncRenderKey();
-        ui.toast('✓ Set guardado');
-        utils.haptic(15);
-        restTimer.start(90);
-        ui.bindTimerBar();
+        if (source) source.classList.add('selected');
+        setState({ ...state, selectedRIR: value, selectedRIRIsOpenEnded: isOpenEnded });
     },
-    saveSetWithRIR: async () => {
+    // [AUD26-1/S-1] Un único guardado: sustituye a saveSetWithRIR +
+    // saveSetWithoutRIR. Sin RIR seleccionado se guarda rir:null (el modelo
+    // ya lo soporta); una serie completada sigue bloqueada (F-2 en logic).
+    saveSet: async () => {
         const state = getState();
         const { wId, sId, exId, setIndex } = state.setModal;
         const reps = document.getElementById('modal_reps').value;
@@ -1216,17 +1196,12 @@ export const actions = {
             ui.toast('⚠️ Completa reps y carga');
             return;
         }
-        if (rir === null || rir === undefined) {
-            const { ui } = await import('./ui.js');
-            ui.toast('⚠️ Selecciona RIR o usa “Guardar sin RIR”');
-            return;
-        }
 
         await logic.updateSet(wId, sId, exId, setIndex, {
             reps: parseFloat(reps),
             load: parseFloat(load),
-            rir: rir,
-            rir_is_open_ended: Boolean(state.selectedRIRIsOpenEnded),
+            rir: (rir === null || rir === undefined) ? null : rir,
+            rir_is_open_ended: (rir === null || rir === undefined) ? false : Boolean(state.selectedRIRIsOpenEnded),
             notes: notes
         });
         setState({ ...state, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });

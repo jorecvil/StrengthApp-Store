@@ -34,12 +34,11 @@ const PAGE_SIZE = 20;
 // [AUD26-1/U-3] Fila de acciones del modal de serie: origen único para el
 // render inicial y para la restauración tras "Seguir editando". El Cancelar
 // explícito evita la pérdida silenciosa al tocar el margen por accidente.
+// [AUD26-1/S-1] Un solo "Guardar": el RIR es opcional (sin selección se
+// guarda rir:null); tocar de nuevo un RIR seleccionado lo quita.
 const setModalActionsHtml = () => `
-    <button type="button" class="primary w-full" data-action="saveSetWithRIR">
+    <button type="button" class="primary w-full" data-action="saveSet">
         ✓ Guardar
-    </button>
-    <button type="button" class="ghost w-full" data-action="saveSetWithoutRIR">
-        Guardar sin RIR
     </button>
     <button type="button" class="ghost w-full" data-action="closeSetModal">
         Cancelar
@@ -502,7 +501,7 @@ export const ui = {
             <div class="container">
                 <div class="mb-m" style="display:flex; justify-content:flex-end;">${aiBadge}</div>
                 <div class="nav-tiles">
-                <button type="button" class="nav-tile active" data-action="openPlanes" aria-label="Abrir Mis Planes">
+                <button type="button" class="nav-tile" data-action="openPlanes" aria-label="Abrir Mis Planes">
                     <div class="nav-tile-icon" aria-hidden="true">📝</div>
                     <div class="nav-tile-body">
                         <div class="nav-tile-title">Mis Planes</div>
@@ -605,7 +604,6 @@ export const ui = {
                     ${remaining > 0 ? `<button type="button" class="secondary w-full" data-action="loadMorePlanes">Ver más (${remaining} restantes)</button>` : ''}
                 </div>
             </div>
-            <button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vacía" title="Crear semana">＋</button>
         `;
     },
     renderCalendar: async () => {
@@ -718,7 +716,6 @@ export const ui = {
                 <h3>S ${utils.esc(w.week.week_number)}</h3>
                 <div class="flex gap-s">
                     <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
-                    <button class="secondary small" data-action="exportWeek" aria-label="Exportar semana en JSON">JSON</button>
                 </div>
             </header>
             <div class="container">
@@ -1703,7 +1700,7 @@ export const ui = {
                         </div>
                     </div>
                     <div class="card">
-                        <label class="text-small text-muted mb-m display-block">¿Cuántas repeticiones te quedaban? (RIR)</label>
+                        <label class="text-small text-muted mb-m display-block">¿Cuántas repeticiones te quedaban? (RIR · opcional — toca de nuevo para quitarlo)</label>
                         <div class="rir-selector">
                             <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 0 && !set.rir_is_open_ended ? 'selected' : '') : (selectedRIR === 0 && !selectedRIRIsOpenEnded ? 'selected' : '')}" data-action="selectRIR" data-rir="0">0</button>
                             <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 1 ? 'selected' : '') : (selectedRIR === 1 ? 'selected' : '')}" data-action="selectRIR" data-rir="1">1</button>
@@ -1862,8 +1859,7 @@ export const ui = {
                 case 'finishSession': actions.finishSession(); break;
                 case 'exportAllRMs': actions.exportAllRMs(); break;
                 case 'selectRIR': actions.selectRIR(parseInt(get('rir'), 10), get('rirOpenEnded') === 'true', target); break;
-                case 'saveSetWithRIR': actions.saveSetWithRIR(); break;
-                case 'saveSetWithoutRIR': actions.saveSetWithoutRIR(); break;
+                case 'saveSet': actions.saveSet(); break;
                 case 'closeSetModalOnOverlay': {
                     // [AUD26-1/U-3] Tap en el margen: si hay cambios sin guardar,
                     // confirmar inline (el diálogo global de confirm sustituiría
