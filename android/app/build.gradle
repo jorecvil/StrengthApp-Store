@@ -102,6 +102,31 @@ tasks.register("printVersion") {
     }
 }
 
+// [AUD26-1/A-3] Defensa en profundidad anti-fuga: si alguien ejecuta
+// `npx cap sync` a mano (Android Studio, plugin de Capacitor…) sin el prune
+// del proyecto, los módulos fuente de www/js/ y los sourcemaps acabarían en
+// el APK/AAB. En vez de filtrarlos, el build falla con instrucciones claras.
+// La ruta correcta es `npm run sync` (cap sync + scripts/prune-android-assets.js).
+tasks.register("verifyNoWebSourceLeak") {
+    group = "verification"
+    description = "Falla si fuentes www/js o .map se filtran a los assets empaquetados"
+    doLast {
+        def publicDir = file("src/main/assets/public")
+        if (!publicDir.exists()) return
+        def jsDir = new File(publicDir, "js")
+        if (jsDir.exists()) {
+            throw new GradleException("FUGA DE FUENTES: ${jsDir} existe dentro de los assets. " +
+                "Ejecuta 'npm run sync' (cap sync + prune) en lugar de 'npx cap sync' a mano.")
+        }
+        def maps = fileTree(publicDir).matching { include "**/*.map" }.files
+        if (!maps.isEmpty()) {
+            throw new GradleException("FUGA DE SOURCEMAPS: ${maps.collect { it.name }} en los assets. " +
+                "Ejecuta 'npm run sync' (cap sync + prune) o 'SOURCEMAP=0 npm run build'.")
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn "verifyNoWebSourceLeak" }
+
 try {
     def servicesJSON = file('google-services.json')
     if (servicesJSON.text) {

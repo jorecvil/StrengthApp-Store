@@ -1,7 +1,7 @@
 # STATUS — StrengthApp-Store
 
 **Fecha:** 2026-10-23 · **Versión:** 1.1.0 (`versionCode 10100`) · **Rama:** `master` · **Últimos commits de código:** F1 `47af47a` … F7 `44745f1` + cierre documental F8
-**Estado:** F0–F7 implementadas y verificadas. F8 (verify, perf, documentación y notas de migración) cerrado en documentación. **PENDIENTE:** firma real (T-02), QA manual Android, aceptación de la excepción de bundle y UX T-32/T-34/T-36/T-37/T-41. **NO PUBLICAR AÚN.**
+**Estado:** F0–F7 implementadas y verificadas. F8 (verify, perf, documentación y notas de migración) cerrado en documentación. **2026-12-05:** auditoría de bugs/manejabilidad — fases 1 y 2 aplicadas y verificadas (F-1…F-4 integridad de datos, A-1…A-3 + M-1 release/CI, U-1…U-7 UX Pixel; verify verde con 41 suites). Fases 3-4 y QA en dispositivo pendientes. **PENDIENTE:** firma real (T-02), QA manual Android, aceptación de la excepción de bundle y UX T-32/T-34/T-36/T-37/T-41. **NO PUBLICAR AÚN.**
 
 > Detalle técnico: [`AUDITORIA-2026-10.md`](AUDITORIA-2026-10.md).
 > Plan completo y gates: [`PLAN-COMPLETO-2026-10.md`](PLAN-COMPLETO-2026-10.md).

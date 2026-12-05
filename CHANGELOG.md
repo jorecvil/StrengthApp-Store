@@ -2,6 +2,40 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [Unreleased] — Auditoría 2026-12 (2026-12-05)
+
+Correcciones de la auditoría de bugs y manejabilidad (`docs/AUDITORIA-2026-12.md`). `npm run verify` verde: 41 suites, incluida la nueva `tests/test_audit_2026_12.mjs` (7 regresiones F-1…F-4).
+
+### Corregido — Integridad de datos (ALTA)
+
+- **F-1:** el timer del debounce de `save()` ya no descarta el cambio si la escritura falla (cuota llena): se recola para el siguiente `flushSave`/`save`, igual que ya hacía `flushSave`.
+- **F-2:** `updateSet` y `addSet` respetan el bloqueo de sesión completada (misma guarda que `deleteSet`/`insertSet`/`toggleComplete`, con toast 🔒) — una sesión cerrada ya no puede falsear e1RM, récords ni adherencia.
+- **F-3:** la fusión sin conflictos comprueba el guardado y avisa con ⚠️ en lugar de anunciar éxito falso.
+- **F-4:** las sesiones importadas sin `modified_at` ya no se estampan con la hora actual: sin timestamp se consideran perdidas en el LWW (gana el lado con timestamp válido), evitando que un backup antiguo pise ediciones recientes "sin conflictos".
+
+### Corregido — Release / CI (bloqueantes)
+
+- **A-1:** `ci.yml` usa `android-actions/setup-android@v4` con packages explícitos (v3 instala el paquete `tools`, eliminado del feed de Android SDK ~sep-2026 → el job `android-build` fallaba siempre) + `concurrency` para builds solapados.
+- **A-2:** `pages.yml` habilita GitHub Pages (`configure-pages@v5` con `enablement: true`) para que la política de privacidad deje de dar 404 (Play lo exige en el formulario de seguridad de datos).
+- **A-3:** guard Gradle `verifyNoWebSourceLeak` enganchado a `preBuild`: el build falla si `assets/public/js` o `*.map` se filtran (p. ej. tras un `cap sync` manual sin prune).
+- **M-1:** `release.yml` acepta tags con prefijo `v` (`v1.1.0` == `1.1.0`).
+
+### Corregido — UX móvil / Pixel 11 Pro (Fase 2 rápida)
+
+- **U-1:** la barra de descanso por fin se oculta (`hidden` era vencido por el `display:flex` de autor): tapaba contenido y toasts en Semana/Sesión/Ejercicio.
+- **U-2 (parcial):** la 4ª columna de la fila de serie pasa a `minmax(48px,auto)` — el ✔ recupera diana táctil; mover 🗑/⧉ al modal queda para la fase de simplicidad (S-6).
+- **U-3:** el modal de serie añade botón Cancelar y el tap en el margen con cambios sin guardar pide confirmación inline (Seguir editando / Descartar) — antes un toque accidental perdía reps/carga/nota.
+- **U-5:** el toast respeta `env(safe-area-inset-bottom)` (fuera de la franja de gestos de Android 16).
+- **U-6:** el header sticky respeta `env(safe-area-inset-top)` (no queda bajo la barra de estado ni el hueco de cámara).
+- **U-7:** `android:windowSoftInputMode="adjustResize"` en el activity + fuera el `autofocus` del textarea de importación (el teclado ya no tapa los botones).
+
+### Pendiente de la auditoría (fases siguientes)
+
+- Fase 2 restante: **U-8** (durabilidad del descanso: persistir, barra global, wakeLock con recuento de referencias).
+- Fase 3: simplicidad **S-1…S-9** (un solo Guardar con RIR opcional, fuera IDs/jerga/inglés de la UI, dianas ≥48 px globales…).
+- Fase 4: accesibilidad (**U-4/U-9/U-10/U-15**), **F-5…F-9**, **U-11…U-14**, **M-3/M-5/M-6**.
+- QA en dispositivo: lista única en `docs/AUDITORIA-2026-12.md` §6.
+
 ## [1.1.0] — En preparación (2026-10-23)
 
 ### F0–F8 — Importación, variantes, estadísticas, día, agenda y calendario

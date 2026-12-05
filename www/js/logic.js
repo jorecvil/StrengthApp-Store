@@ -339,6 +339,16 @@ export const logic = {
         return session;
     },
     updateSet: async (wId, sId, exId, setIndex, data) => {
+        // [AUD26-1/F-2] Una sesión completada es de solo lectura (invariante
+        // T-11): deleteSet/insertSet/toggleComplete ya la protegían; updateSet
+        // permitía mutar reps/carga/RIR/notas en silencio y falsear e1RM,
+        // récords y adherencia de sesiones cerradas.
+        const sessionForGuard = await logic.getSession(wId, sId);
+        if (sessionForGuard?.session_completion?.status === 'completed') {
+            const { ui } = await import('./ui.js');
+            ui.toast('🔒 La sesión está completada; reábrela para editarla');
+            return;
+        }
         const ex = await logic.getExercise(wId, sId, exId);
         if (!ex) return;
         while(ex.execution.sets.length <= setIndex) {
@@ -402,6 +412,13 @@ export const logic = {
         setDb(db);
     },
     addSet: async (wId, sId, exId) => {
+        // [AUD26-1/F-2] Misma guarda de sesión completada que deleteSet/insertSet.
+        const sessionForGuard = await logic.getSession(wId, sId);
+        if (sessionForGuard?.session_completion?.status === 'completed') {
+            const { ui } = await import('./ui.js');
+            ui.toast('🔒 La sesión está completada; reábrela para editarla');
+            return;
+        }
         const ex = await logic.getExercise(wId, sId, exId);
         if (!ex) return;
         // [C.1] Serie nueva sin registrar: reps/load en null para que la fila

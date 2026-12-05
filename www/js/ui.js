@@ -31,6 +31,20 @@ async function getUiDeps() {
 
 const PAGE_SIZE = 20;
 
+// [AUD26-1/U-3] Fila de acciones del modal de serie: origen único para el
+// render inicial y para la restauración tras "Seguir editando". El Cancelar
+// explícito evita la pérdida silenciosa al tocar el margen por accidente.
+const setModalActionsHtml = () => `
+    <button type="button" class="primary w-full" data-action="saveSetWithRIR">
+        ✓ Guardar
+    </button>
+    <button type="button" class="ghost w-full" data-action="saveSetWithoutRIR">
+        Guardar sin RIR
+    </button>
+    <button type="button" class="ghost w-full" data-action="closeSetModal">
+        Cancelar
+    </button>`;
+
 /**
  * [E.3] Caché del bundle de analítica. Los cálculos caros (summarize,
  * movingTrend, weeklyLoad, intensityDistribution, comparableRir) sólo dependen
@@ -1444,7 +1458,7 @@ export const ui = {
                         <div class="card mb-s" style="background: var(--accent-light); color: var(--text-main); padding: 10px 12px; font-size: 0.9rem;">
                             👇 <strong>Pega aquí</strong> un plan de semana o un día exportado (mantén pulsado → Pegar, o Ctrl+V / botón del teclado).
                         </div>
-                        <textarea id="jsonInput" rows="12" autofocus placeholder='Mantén pulsado y elige "Pegar", o usa el atajo del teclado.'></textarea>
+                        <textarea id="jsonInput" rows="12" placeholder='Mantén pulsado y elige "Pegar", o usa el atajo del teclado.'></textarea>
                         <div class="flex gap-s mt-m">
                             <button type="button" class="ghost w-full" data-action="closeModal">Cancelar</button>
                             <button type="button" class="primary w-full" data-action="doImport">Importar</button>
@@ -1706,13 +1720,8 @@ export const ui = {
                         <label class="text-small text-muted mb-m display-block">Nota (opcional)</label>
                         <textarea id="modal_notes" rows="2" placeholder="Técnica, sensaciones...">${utils.esc(set.notes || '')}</textarea>
                     </div>
-                    <div class="flex-col gap-s mt-m">
-                        <button type="button" class="primary w-full" data-action="saveSetWithRIR">
-                            ✓ Guardar
-                        </button>
-                        <button type="button" class="ghost w-full" data-action="saveSetWithoutRIR">
-                            Guardar sin RIR
-                        </button>
+                    <div class="set-modal-actions flex-col gap-s mt-m">
+                        ${setModalActionsHtml()}
                     </div>
                 </div>
             </div>
@@ -1853,7 +1862,29 @@ export const ui = {
                 case 'selectRIR': actions.selectRIR(parseInt(get('rir'), 10), get('rirOpenEnded') === 'true', target); break;
                 case 'saveSetWithRIR': actions.saveSetWithRIR(); break;
                 case 'saveSetWithoutRIR': actions.saveSetWithoutRIR(); break;
-                case 'closeSetModalOnOverlay': if (e.target === target) actions.closeSetModal(); break;
+                case 'closeSetModalOnOverlay': {
+                    // [AUD26-1/U-3] Tap en el margen: si hay cambios sin guardar,
+                    // confirmar inline (el diálogo global de confirm sustituiría
+                    // ui.app.innerHTML y destruiría el propio modal de serie).
+                    if (e.target !== target) break;
+                    if (!(await actions.isSetModalDirty())) { await actions.closeSetModal(); break; }
+                    const setActionsRow = document.querySelector('.set-modal-actions');
+                    if (!setActionsRow) { await actions.closeSetModal(); break; }
+                    setActionsRow.innerHTML = `
+                        <span class="text-small text-muted">¿Descartar los cambios sin guardar?</span>
+                        <div class="flex gap-s">
+                            <button type="button" class="ghost w-full" data-action="keepEditingSet">Seguir editando</button>
+                            <button type="button" class="danger w-full" data-action="discardSetChanges">Descartar</button>
+                        </div>`;
+                    break;
+                }
+                case 'closeSetModal': await actions.closeSetModal(); break;
+                case 'keepEditingSet': {
+                    const setActionsRow = document.querySelector('.set-modal-actions');
+                    if (setActionsRow) setActionsRow.innerHTML = setModalActionsHtml();
+                    break;
+                }
+                case 'discardSetChanges': await actions.closeSetModal(); break;
                 case 'openWeek': actions.openWeek(get('weekId')); break;
                 case 'openSession': actions.openSession(get('sessionId')); break;
                 case 'openExercise': actions.openExercise(get('exerciseId')); break;

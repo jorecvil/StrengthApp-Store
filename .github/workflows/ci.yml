@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [master]
 
+# [AUD26-1/A-1] Evita builds solapados del mismo ref.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
@@ -83,7 +88,12 @@ jobs:
           java-version: '21'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        # [AUD26-1/A-1] v3 instala el paquete `tools`, eliminado del feed de
+        # Android SDK (~sep-2026) → el job fallaba siempre en este paso.
+        # v4 con packages explícitos (mismo criterio que release.yml).
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Android lint
         run: |

@@ -38,9 +38,18 @@ export const mergeEngine = {
     pickLatest: (localS, incomingS) => {
         const localTs = localS?.modified_at ? new Date(localS.modified_at).getTime() : NaN;
         const incomingTs = incomingS?.modified_at ? new Date(incomingS.modified_at).getTime() : NaN;
-        if (!isNaN(localTs) && !isNaN(incomingTs)) {
+        const localOk = !isNaN(localTs);
+        const incomingOk = !isNaN(incomingTs);
+        if (localOk && incomingOk) {
             return incomingTs >= localTs ? incomingS : localS;
         }
+        // [AUD26-1/F-4] Sin timestamp válido el lado se considera "perdido" en
+        // LWW: gana el que sí tiene timestamp. Antes un incoming sin
+        // modified_at (recién estampado con "ahora" por la sanitización, p. ej.
+        // un backup antiguo o un plan importado) pisaba ediciones locales
+        // recientes anunciándolo como fusión sin conflictos.
+        if (localOk) return localS;
+        if (incomingOk) return incomingS;
         return null;
     },
     mergeCatalogs: (localCatalogs, incomingCatalogs) => {
@@ -172,7 +181,14 @@ export const mergeEngine = {
             currentData.weeks = mergedWeeks;
             currentData.seasons = mergedSeasons;
             currentData.catalogs = mergedCatalogs;
-            utils.save(currentData, backup.auto, true);
+            // [AUD26-1/F-3] La rama sin conflictos también debe comprobar el
+            // guardado: antes ignoraba el retorno y tosteaba éxito aunque la
+            // escritura hubiera fallado (cuota llena) → pérdida total al recargar.
+            const saved = utils.save(currentData, backup.auto, true);
+            if (!saved) {
+                toastFn('⚠️ No se pudo guardar la fusión: almacenamiento lleno');
+                return;
+            }
             setDb(currentData);
             toastFn('✓ Datos fusionados sin conflictos');
             const state = getState();

@@ -1141,6 +1141,32 @@ export const actions = {
         ui.closeSetModalOverlay();
         ui.syncRenderKey();
     },
+    // [AUD26-1/U-3] ¿Hay cambios sin guardar en el modal de serie? Compara
+    // los inputs actuales contra la serie persistida (reps/carga/nota/RIR).
+    isSetModalDirty: async () => {
+        const state = getState();
+        if (!state.setModal) return false;
+        const { wId, sId, exId, setIndex } = state.setModal;
+        const { logic } = await import('./logic.js');
+        const exercise = await logic.getExercise(wId, sId, exId);
+        const set = exercise?.execution?.sets?.[setIndex];
+        if (!set) return false;
+        const num = (v) => {
+            const n = parseFloat(String(v ?? '').replace(',', '.'));
+            return isNaN(n) ? null : n;
+        };
+        const repsEl = document.getElementById('modal_reps');
+        const loadEl = document.getElementById('modal_load');
+        const notesEl = document.getElementById('modal_notes');
+        if (repsEl && num(repsEl.value) !== (set.reps ?? null)) return true;
+        if (loadEl && num(loadEl.value) !== (set.load ?? null)) return true;
+        if (notesEl && (notesEl.value || '') !== (set.notes || '')) return true;
+        const savedRir = (set.rir === null || set.rir === undefined) ? null : set.rir;
+        const curRir = (state.selectedRIR === null || state.selectedRIR === undefined) ? null : state.selectedRIR;
+        if (curRir !== savedRir) return true;
+        if (Boolean(state.selectedRIRIsOpenEnded) !== Boolean(set.rir_is_open_ended)) return true;
+        return false;
+    },
     selectRIR: async (value, isOpenEnded = false, source = null) => {
         document.querySelectorAll('.rir-btn').forEach(btn => btn.classList.remove('selected'));
         if (source) source.classList.add('selected');

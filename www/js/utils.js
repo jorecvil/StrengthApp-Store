@@ -306,7 +306,10 @@ export const utils = {
                 saveTimer = null;
                 const d = pendingData;
                 pendingData = null;
-                if (d) utils.writeNow(d, false);
+                // [AUD26-1/F-1] Si la escritura falla (p. ej. cuota llena) el
+                // cambio NO se descarta: se recola para el próximo flushSave
+                // (visibilitychange/pagehide) o save, igual que flushSave().
+                if (d && !utils.writeNow(d, false)) pendingData = d;
             }, SAVE_DEBOUNCE_MS);
             return true;
         } catch (e) {

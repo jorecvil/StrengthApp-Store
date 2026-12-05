@@ -74,6 +74,8 @@ jobs:
         run: |
           PACKAGE_VERSION="$(node -p "require('./package.json').version")"
           echo "package.json = ${PACKAGE_VERSION}"
+          # [AUD26-1/M-1] Aceptar tags con y sin prefijo "v" (convención habitual).
+          EXPECTED="${EXPECTED#v}"
           if [ -n "${EXPECTED}" ] && [ "${EXPECTED}" != "${PACKAGE_VERSION}" ]; then
             echo "ERROR: la etiqueta/entrada '${EXPECTED}' no coincide con package.json '${PACKAGE_VERSION}'"
             echo "Bump de versión en package.json: es la fuente única de verdad de versionCode/versionName."

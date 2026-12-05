@@ -308,7 +308,11 @@ export const validate = {
                 scheduled_date: validate.date(s.scheduled_date),
                 session_notes: validate.string(s.session_notes, 2000, 'session_notes', ''),
                 exercises: cleanExercises,
-                modified_at: s.modified_at || utils.isoNow()
+                // [AUD26-1/F-4] No estampar "ahora" en sesiones importadas sin
+                // timestamp: un backup antiguo o un plan externo ganarían el LWW
+                // contra ediciones locales recientes. Sin modified_at el lado se
+                // trata como "perdido" en pickLatest (gana el local con timestamp).
+                modified_at: s.modified_at || null
             };
         });
 

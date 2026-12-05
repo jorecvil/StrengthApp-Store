@@ -202,7 +202,9 @@ p:last-child { margin-bottom: 0; }
 /* --- HEADER PRINCIPAL / APP BAR --- */
 header {
     position: sticky;
-    top: 0;
+    /* [AUD26-1/U-6] Con edge-to-edge (viewport-fit=cover), top:0 fija la
+       cabecera BAJO la barra de estado/hueco de cámara al hacer scroll. */
+    top: env(safe-area-inset-top);
     background: var(--bg-body);
     padding: 14px 20px;
     z-index: 90;
@@ -676,7 +678,11 @@ input:disabled, textarea:disabled {
 /* --- FILAS DE SERIES (SET ROWS) --- */
 .set-row {
     display: grid;
-    grid-template-columns: 36px 1fr 1.6fr 50px;
+    /* [AUD26-1/U-2] La 4ª columna fija de 50 px encogía los 3 botones a
+       min-content (dianas de ~24 px desbordando la card). minmax(48px,auto)
+       da al ✔ su diana táctil completa; mover 🗑/⧉ al modal queda para la
+       fase de simplicidad (S-6). */
+    grid-template-columns: 36px 1fr 1.6fr minmax(48px,auto);
     gap: 10px;
     align-items: center;
     padding: 10px 0;
@@ -771,7 +777,9 @@ input:disabled, textarea:disabled {
 /* --- TOAST NOTIFICATION --- */
 #toast {
     position: fixed;
-    bottom: 24px;
+    /* [AUD26-1/U-5] Con viewport-fit=cover y gestos Android 16, un bottom
+       fijo cae en la franja de gestos. Respetar el inset inferior. */
+    bottom: calc(24px + env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     background: var(--text-main);
@@ -869,6 +877,10 @@ input:disabled, textarea:disabled {
     box-shadow: var(--shadow-lg);
     z-index: 250;
 }
+/* [AUD26-1/U-1] El estilo de autor `display:flex` ganaba a la regla UA
+   `[hidden]{display:none}`: la barra de descanso quedaba SIEMPRE visible
+   tapando contenido y toasts. Forzar el ocultado cuando render la marca hidden. */
+.rest-timer[hidden] { display: none !important; }
 .rest-timer.active {
     border-color: var(--primary);
 }

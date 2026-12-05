@@ -24,7 +24,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Pages
-        uses: actions/configure-pages@v4
+        uses: actions/configure-pages@v5
+        with:
+          # [AUD26-1/A-2] Habilita Pages si el repo aún no lo tiene activo
+          # (antes el job fallaba en "Setup Pages" y privacy.html daba 404,
+          # bloqueando el formulario de seguridad de datos de Play).
+          enablement: true
 
       - name: Build with Jekyll
         uses: actions/jekyll-build-pages@v1
