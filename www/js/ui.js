@@ -400,7 +400,7 @@ export const ui = {
     renderTimerBar: () => {
         const t = restTimer.get();
         return `
-            <div class="rest-timer ${t.running ? 'active' : ''}" id="rest_timer_bar" role="timer" aria-live="polite" ${t.running ? '' : 'hidden'}>
+            <div class="rest-timer ${t.running ? 'active' : ''}" id="rest_timer_bar" role="timer" ${t.running ? '' : 'hidden'}>
                 <span class="rest-timer-display" id="rest_timer_display">${restTimer.format(t.remaining)}</span>
                 <div class="flex gap-s">
                     <button type="button" class="ghost small" data-action="restTimerToggle" id="rest_timer_toggle" aria-label="${t.paused ? 'Reanudar temporizador' : 'Pausar temporizador'}" aria-pressed="${t.paused}">${t.paused ? '▶' : '⏸'}</button>
@@ -653,8 +653,8 @@ export const ui = {
             const aria = `${day.date}${day.isToday ? ', hoy' : ''}${labels.length ? `, ${labels.join(', ')}` : ', sin sesiones'}`;
             const content = `<span class="calendar-day-number">${Number(day.date.slice(8))}</span>${day.isToday ? '<span class="calendar-today-label">Hoy</span>' : ''}${labels.length ? `<span class="calendar-day-meta">${utils.esc(labels.join(' · '))}</span>` : ''}`;
             return hasSessions
-                ? `<button type="button" class="${classesFor(day)}" data-action="selectCalendarDay" data-date="${day.date}" aria-label="${utils.esc(aria)}" aria-pressed="${day.date === selectedDate}">${content}</button>`
-                : `<div class="${classesFor(day)}" aria-label="${utils.esc(aria)}">${content}</div>`;
+                ? `<button type="button" role="gridcell" class="${classesFor(day)}" data-action="selectCalendarDay" data-date="${day.date}" aria-label="${utils.esc(aria)}" aria-pressed="${day.date === selectedDate}">${content}</button>`
+                : `<div role="gridcell" class="${classesFor(day)}" aria-label="${utils.esc(aria)}">${content}</div>`;
         };
 
         let selectedHtml = '';
@@ -678,6 +678,21 @@ export const ui = {
             </section>`;
         }
 
+        // [AUD26-1/U-9b] El grid ARIA exige filas: se agrupan las celdas del
+        // mes (con los huecos de margen) en role="row" de exactamente 7
+        // celdas role="gridcell". Sin filas, la navegación de TalkBack rota.
+        const emptyCell = '<div class="calendar-day empty" role="gridcell" aria-hidden="true"></div>';
+        const trailEmpty = (7 - ((firstWeekday + month.days.length) % 7)) % 7;
+        const allCells = [
+            ...Array.from({ length: firstWeekday }, () => emptyCell),
+            ...month.days.map(day => dayCell(day)),
+            ...Array.from({ length: trailEmpty }, () => emptyCell)
+        ];
+        const rowsHtml = [];
+        for (let i = 0; i < allCells.length; i += 7) {
+            rowsHtml.push(`<div class="calendar-row" role="row">${allCells.slice(i, i + 7).join('')}</div>`);
+        }
+
         ui.app.innerHTML = `
             <header>
                 <button type="button" class="ghost" data-action="goHome" aria-label="Volver al inicio">← Volver</button>
@@ -695,10 +710,8 @@ export const ui = {
                     <button type="button" class="secondary small" data-action="calendarToday">Hoy</button>
                 </div>
                 <div class="calendar-grid" role="grid" aria-label="Calendario de ${utils.esc(monthNames[month.month])} ${month.year}">
-                    ${weekdays.map(name => `<div class="calendar-weekday" role="columnheader">${name}</div>`).join('')}
-                    ${'<div class="calendar-day empty" aria-hidden="true"></div>'.repeat(firstWeekday)}
-                    ${month.days.map(dayCell).join('')}
-                    ${'<div class="calendar-day empty" aria-hidden="true"></div>'.repeat((7 - ((firstWeekday + month.days.length) % 7)) % 7)}
+                    <div class="calendar-row" role="row">${weekdays.map(name => `<div class="calendar-weekday" role="columnheader">${name}</div>`).join('')}</div>
+                    ${rowsHtml.join('')}
                 </div>
                 <div class="calendar-legend mt-m">
                     <span><i class="legend-dot planned"></i>Planificado</span>
@@ -854,8 +867,8 @@ export const ui = {
                 ` : ''}
                 ${!locked ? `
                     <div class="card">
-                        <label class="text-small text-muted mb-m display-block">Notas de la sesión</label>
-                        <textarea rows="3" placeholder="Cómo te sentiste..."
+                        <label id="session_notes_label" for="session_notes_input" class="text-small text-muted mb-m display-block">Notas de la sesión</label>
+                        <textarea id="session_notes_input" rows="3" placeholder="Cómo te sentiste..."
                             data-change-action="updateSessionNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}">${utils.esc(s.session_notes || '')}</textarea>
                     </div>
                 ` : (s.session_notes ? `
@@ -989,13 +1002,13 @@ export const ui = {
 
                 <div class="card">
                     <div class="flex justify-between align-center">
-                        <label class="text-small text-muted mb-m display-block">Recomendaciones</label>
+                        <label id="ex_reco_label" for="ex_reco_input" class="text-small text-muted mb-m display-block">Recomendaciones</label>
                         <button type="button" class="ghost small" data-action="aiRecommend" ${locked ? 'disabled' : ''} title="Sugerir con IA local">✨ IA</button>
                     </div>
-                    <textarea rows="2" placeholder="Objetivo, tempo, salud..." ${locked ? 'disabled' : ''}
+                    <textarea id="ex_reco_input" rows="2" placeholder="Objetivo, tempo, salud..." ${locked ? 'disabled' : ''}
                         data-change-action="updateExerciseRecommendations" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.recommendations || '')}</textarea>
-                    <label class="text-small text-muted mb-m display-block mt-m">Notas del Ejercicio</label>
-                    <textarea rows="3" placeholder="Sensaciones, ajustes..." ${locked ? 'disabled' : ''}
+                    <label id="ex_notes_label" for="ex_notes_input" class="text-small text-muted mb-m display-block mt-m">Notas del Ejercicio</label>
+                    <textarea id="ex_notes_input" rows="3" placeholder="Sensaciones, ajustes..." ${locked ? 'disabled' : ''}
                         data-change-action="updateExerciseNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.notes || '')}</textarea>
                 </div>
 
@@ -1681,8 +1694,8 @@ export const ui = {
 
         const modalHtml = `
             <div class="modal-overlay" data-action="closeSetModalOnOverlay">
-                <div class="modal-content">
-                    <h3>✓ Guardar Set ${setIndex + 1} de ${totalSets}</h3>
+                <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="set_modal_title" tabindex="-1">
+                    <h3 id="set_modal_title">✓ Guardar Set ${setIndex + 1} de ${totalSets}</h3>
                     <div class="card mt-m">
                         <div class="flex justify-between align-center mb-s">
                             <span class="text-small text-muted">Contexto</span>
@@ -1698,11 +1711,11 @@ export const ui = {
                     <div class="card mt-m">
                         <div class="flex gap-s mb-m">
                             <div class="flex-col w-full">
-                                <label class="text-small text-muted mb-m">Reps</label>
+                                <label for="modal_reps" class="text-small text-muted mb-m">Reps</label>
                                 <input id="modal_reps" type="text" inputmode="numeric" enterkeyhint="next" value="${utils.esc(reps)}">
                             </div>
                             <div class="flex-col w-full">
-                                <label class="text-small text-muted mb-m">Carga (kg)</label>
+                                <label for="modal_load" class="text-small text-muted mb-m">Carga (kg)</label>
                                 <div class="flex gap-s">
                                     <input id="modal_load" type="text" inputmode="decimal" enterkeyhint="go" value="${utils.esc(load)}">
                                     <button type="button" class="icon-btn ghost ai-btn" data-action="aiSuggestLoad" title="Sugerir carga con IA local" aria-label="Sugerir carga con IA local">✨</button>
@@ -1711,14 +1724,14 @@ export const ui = {
                         </div>
                     </div>
                     <div class="card">
-                        <label class="text-small text-muted mb-m display-block">¿Cuántas repeticiones te quedaban? (RIR · opcional — toca de nuevo para quitarlo)</label>
-                        <div class="rir-selector">
-                            <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 0 && !set.rir_is_open_ended ? 'selected' : '') : (selectedRIR === 0 && !selectedRIRIsOpenEnded ? 'selected' : '')}" data-action="selectRIR" data-rir="0">0</button>
-                            <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 1 ? 'selected' : '') : (selectedRIR === 1 ? 'selected' : '')}" data-action="selectRIR" data-rir="1">1</button>
-                            <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 2 ? 'selected' : '') : (selectedRIR === 2 ? 'selected' : '')}" data-action="selectRIR" data-rir="2">2</button>
-                            <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 3 ? 'selected' : '') : (selectedRIR === 3 ? 'selected' : '')}" data-action="selectRIR" data-rir="3">3</button>
-                            <button type="button" class="rir-btn ${isHistorical4 ? 'selected' : ''}" data-action="selectRIR" data-rir="4" data-rir-open-ended="false" aria-label="RIR 4 histórico">4</button>
-                            <button type="button" class="rir-btn ${isOpen4 ? 'selected' : ''}" data-action="selectRIR" data-rir="4" data-rir-open-ended="true" aria-label="RIR 4 o más">4+</button>
+                        <label id="rir_group_label" class="text-small text-muted mb-m display-block">¿Cuántas repeticiones te quedaban? (RIR · opcional — toca de nuevo para quitarlo)</label>
+                        <div class="rir-selector" role="group" aria-labelledby="rir_group_label">
+                            <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 0 && !set.rir_is_open_ended ? 'selected' : '') : (selectedRIR === 0 && !selectedRIRIsOpenEnded ? 'selected' : '')}" data-action="selectRIR" data-rir="0" aria-pressed="${(set.rir !== null && set.rir !== undefined) ? (set.rir === 0 && !set.rir_is_open_ended) : (selectedRIR === 0 && !selectedRIRIsOpenEnded)}">0</button>
+                            <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 1 ? 'selected' : '') : (selectedRIR === 1 ? 'selected' : '')}" data-action="selectRIR" data-rir="1" aria-pressed="${(set.rir !== null && set.rir !== undefined) ? (set.rir === 1) : (selectedRIR === 1)}">1</button>
+                            <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 2 ? 'selected' : '') : (selectedRIR === 2 ? 'selected' : '')}" data-action="selectRIR" data-rir="2" aria-pressed="${(set.rir !== null && set.rir !== undefined) ? (set.rir === 2) : (selectedRIR === 2)}">2</button>
+                            <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 3 ? 'selected' : '') : (selectedRIR === 3 ? 'selected' : '')}" data-action="selectRIR" data-rir="3" aria-pressed="${(set.rir !== null && set.rir !== undefined) ? (set.rir === 3) : (selectedRIR === 3)}">3</button>
+                            <button type="button" class="rir-btn ${isHistorical4 ? 'selected' : ''}" data-action="selectRIR" data-rir="4" data-rir-open-ended="false" aria-label="RIR 4 histórico" aria-pressed="${isHistorical4}">4</button>
+                            <button type="button" class="rir-btn ${isOpen4 ? 'selected' : ''}" data-action="selectRIR" data-rir="4" data-rir-open-ended="true" aria-label="RIR 4 o más" aria-pressed="${isOpen4}">4+</button>
                         </div>
                         ${set.rir === 4 && !set.rir_is_open_ended ? '<p class="text-small text-muted">RIR 4 (histórico). Pulsa 4+ solo si deseas cambiar su significado.</p>' : ''}
                         <div class="flex justify-between text-small text-muted" style="margin-top: 8px;">
@@ -1727,7 +1740,7 @@ export const ui = {
                         </div>
                     </div>
                     <div class="card">
-                        <label class="text-small text-muted mb-m display-block">Nota (opcional)</label>
+                        <label for="modal_notes" class="text-small text-muted mb-m display-block">Nota (opcional)</label>
                         <textarea id="modal_notes" rows="2" placeholder="Técnica, sensaciones...">${utils.esc(set.notes || '')}</textarea>
                     </div>
                     <div class="set-modal-actions flex-col gap-s mt-m">

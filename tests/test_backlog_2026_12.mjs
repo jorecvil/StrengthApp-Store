@@ -522,4 +522,51 @@ await test('F-9: >50 sesiones/ejercicios/series se rechaza explícitamente (sin 
     assert.equal(fronteira.sessions.length, 50, 'la frontera (50) se acepta');
 });
 
+console.log('--- Backlog 2026-12 Fase 4: U-4/U-9/U-10/U-15/M-5 accesibilidad ---');
+
+await test('U-9a/U-9c: el timer no anuncia por segundo y el toast nace vacío', async () => {
+    const bar = ui.renderTimerBar();
+    assert.match(bar, /role="timer"/, 'la barra sigue siendo role=timer');
+    assert.doesNotMatch(bar, /aria-live/, 'role=timer ya trae live implícito off: el polite explícito anunciaba la cuenta atrás cada segundo');
+    const fs = await import('node:fs/promises');
+    const indexHtml = await fs.readFile(new URL('../www/index.html', import.meta.url), 'utf8');
+    assert.match(indexHtml, /<div id="toast" role="status" aria-live="polite"><\/div>/, '#toast sin texto fantasma "Notificación"');
+});
+
+await test('U-4/U-9b/U-15: diálogo de serie, filas de grid y pares label/for', async () => {
+    const fs = await import('node:fs/promises');
+    const src = await fs.readFile(new URL('../www/js/ui.js', import.meta.url), 'utf8');
+    // U-4: semántica de diálogo + título + foco programable.
+    assert.match(src, /class="modal-content" role="dialog" aria-modal="true" aria-labelledby="set_modal_title" tabindex="-1"/);
+    assert.match(src, /<h3 id="set_modal_title">/);
+    const rirPressed = (src.match(/data-action="selectRIR"[^>]*aria-pressed="/g) || []).length;
+    assert.equal(rirPressed, 6, 'los 6 botones RIR exponen aria-pressed');
+    const actionsSrc = await fs.readFile(new URL('../www/js/actions.js', import.meta.url), 'utf8');
+    assert.match(actionsSrc, /focus\(\{ preventScroll: true \}\)/, 'al abrir, el foco entra en el diálogo sin abrir el teclado');
+    // U-9b: el grid agrupa celdas en filas ARIA reales.
+    assert.match(src, /class="calendar-row" role="row"/);
+    assert.match(src, /role="gridcell"/);
+    assert.match(src, /rowsHtml\.join\(''\)/);
+    // U-15: pares for/id en los campos hermanos (los envoltorios ya asocian solos).
+    assert.match(src, /for="modal_reps"/);
+    assert.match(src, /for="modal_load"/);
+    assert.match(src, /for="modal_notes"/);
+    assert.match(src, /for="session_notes_input"/);
+    assert.match(src, /for="ex_reco_input"/);
+    assert.match(src, /for="ex_notes_input"/);
+    assert.match(src, /aria-labelledby="rir_group_label"/, 'el grupo RIR se etiqueta por referencia');
+});
+
+await test('U-10/M-5: tokens AA y insets laterales en el CSS', async () => {
+    const fs = await import('node:fs/promises');
+    const css = await fs.readFile(new URL('../www/css/styles.css', import.meta.url), 'utf8');
+    assert.match(css, /--accent-text: #191c1b/, 'oscuro: tinta oscura sobre acento claro (7,76:1)');
+    assert.doesNotMatch(css, /--text-muted: #65706c/, 'el muted claro (4,47:1) ya no existe');
+    assert.doesNotMatch(css, /--text-sub: #789088/, 'el sub-texto oscuro (4,25:1) ya no existe');
+    assert.doesNotMatch(css, /--text-sub: #8c9892/, 'el sub-texto claro (2,60:1) ya no existe');
+    assert.doesNotMatch(css, /--accent: #b7793e/, 'el acento claro (3,61:1 con blanco) ya no existe');
+    assert.match(css, /padding-left: max\(0px, env\(safe-area-inset-left\)\)/, 'M-5: inset lateral izquierdo');
+    assert.match(css, /padding-right: max\(0px, env\(safe-area-inset-right\)\)/, 'M-5: inset lateral derecho');
+});
+
 console.log(`Backlog 2026-12: ${passed} regresiones superadas`);

@@ -1133,6 +1133,12 @@ export const actions = {
         });
         const { ui } = await import('./ui.js');
         ui.render();
+        // [AUD26-1/U-4] Al abrir, el foco entra en el diálogo (tabindex="-1" +
+        // focus con preventScroll: sin teclado emergente — U-7 — y sin quedarse
+        // el foco en el ✔ de fondo).
+        try {
+            document.querySelector('.modal-overlay .modal-content')?.focus({ preventScroll: true });
+        } catch (_e) { /* noop */ }
     },
     closeSetModal: async () => {
         const state = getState();

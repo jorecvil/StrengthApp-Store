@@ -12,7 +12,7 @@
     --covae-green-dark: #112e29;
     --covae-green-soft: #dceae5;
     --covae-stone: #e8e3d8;
-    --covae-copper: #b7793e;
+    --covae-copper: #8a5a2b;
     --covae-graphite: #191c1b;
     --covae-off-white: #f8f8f5;
 
@@ -25,8 +25,8 @@
 
     /* Tipografía y Textos */
     --text-main: #191c1b;
-    --text-muted: #65706c;
-    --text-sub: #8c9892;
+    --text-muted: #626d69;
+    --text-sub: #626d69;
 
     /* Acciones e Identidad */
     --primary: #173d35;
@@ -37,9 +37,12 @@
     --secondary-text: #191c1b;
     --secondary-border: #d9ded9;
 
-    --accent: #b7793e;
-    --accent-hover: #9d6431;
-    --accent-light: rgba(183, 121, 62, .13);
+    /* [AUD26-1/U-10] Acento aclarado a #8a5a2b: blanco encima = 4.91:1 y
+       acento sobre fondo claro = 5.11:1 (ambos ≥ AA 4.5:1; el #b7793e fallaba
+       en las dos direcciones: 3.61:1 y 4.27:1). */
+    --accent: #8a5a2b;
+    --accent-hover: #7d5326;
+    --accent-light: rgba(138, 90, 43, .13);
     --accent-text: #ffffff;
 
     --danger: #b94d48;
@@ -87,7 +90,7 @@ body.dark {
 
     --text-main: #f8f8f5;
     --text-muted: #aab9b3;
-    --text-sub: #789088;
+    --text-sub: #8a9d95;
 
     --primary: #24594e;
     --primary-text: #ffffff;
@@ -98,6 +101,11 @@ body.dark {
     --secondary-border: #31534b;
 
     --accent: #d7a56d;
+    /* [AUD26-1/U-10] En oscuro el acento es claro: el texto sobre él pasa a
+       tinta oscura (#191c1b = 7.76:1; el blanco fallaba con 2.21:1). El
+       cobre sigue al acento para que .rir-btn.selected herede el mismo par. */
+    --accent-text: #191c1b;
+    --covae-copper: #d7a56d;
     --accent-hover: #e1b27e;
     --accent-light: rgba(215, 165, 109, .16);
 
@@ -141,6 +149,10 @@ body {
     min-height: 100vh;
     padding-top: max(0px, env(safe-area-inset-top));
     padding-bottom: max(32px, env(safe-area-inset-bottom));
+    /* [AUD26-1/M-5] Edge-to-edge (targetSdk 36): en horizontal el contenido
+       no puede quedar bajo los insets laterales/cutout del Pixel 11 Pro. */
+    padding-left: max(0px, env(safe-area-inset-left));
+    padding-right: max(0px, env(safe-area-inset-right));
     transition: background-color 0.25s ease, color 0.25s ease;
 }
 
@@ -380,7 +392,7 @@ button.check-btn:hover {
 }
 button.check-btn.done {
     background: var(--accent);
-    color: #ffffff;
+    color: var(--accent-text);
     border-color: var(--accent);
     box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
 }
@@ -403,7 +415,7 @@ button.rir-btn {
 }
 button.rir-btn.selected {
     background: var(--accent);
-    color: #ffffff;
+    color: var(--accent-text);
     border-color: var(--accent);
     box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
 }
@@ -1039,6 +1051,13 @@ textarea:focus {
 
 /* --- F7 CALENDARIO --- */
 .calendar-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* [AUD26-1/U-9b] Cada semana es una fila ARIA real (role="row"). */
+.calendar-row {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 6px;
@@ -1078,7 +1097,7 @@ textarea:focus {
    (clase única: done > overdue > planned). El contraste del texto sobre
    accent se resolverá en U-10 (tokens). */
 .calendar-day.planned { border: 2px solid var(--accent); }
-.calendar-day.done { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+.calendar-day.done { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .calendar-day.overdue { border: 2px solid var(--warning); background: var(--warning-bg); }
 .calendar-day.today { outline: 3px solid var(--text-main); outline-offset: 1px; }
 .calendar-day.selected { box-shadow: 0 0 0 2px var(--accent); }
@@ -1089,7 +1108,7 @@ textarea:focus {
 .calendar-day-number { font-weight: 800; font-size: 0.9rem; line-height: 1; }
 .calendar-day-meta { font-size: 0.7rem; line-height: 1.15; opacity: .92; }
 .calendar-today-label { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-.calendar-day.done .calendar-today-label { color: #ffffff; }
+.calendar-day.done .calendar-today-label { color: var(--accent-text); }
 
 .calendar-legend {
     display: flex;
