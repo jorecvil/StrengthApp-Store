@@ -928,7 +928,6 @@ export const ui = {
         const planArr = logic.getResolvedPlan(ex);
         const execArr = ex.execution.sets;
         const totalRows = Math.max(planArr.length, execArr.length);
-        const lastPlan = planArr.length > 0 ? planArr[planArr.length - 1] : { reps: 10, load: 20 };
         const nextEx = await logic.getNextExercise(wId, sId, exId);
         const unassigned = isUnassignedMachine(ex);
         
@@ -942,35 +941,16 @@ export const ui = {
                 </button>`}
             </header>
             <div class="container">
-                <div class="flex justify-between align-center mb-m">
-                    <h2>${utils.esc(ex.name)}</h2>
-                    <button class="secondary small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
-                        📊 Historial
-                    </button>
-                </div>
+                <h2 class="mb-m">${utils.esc(ex.name)}</h2>
                 <div class="text-small text-muted mb-m">
                     Máquina: ${utils.esc(ex.equipment_csv_name || ex.machine_name || 'Sin máquina')}
                     ${unassigned ? '<span class="badge" style="margin-left:8px;color:var(--danger);">Máquina sin asignar</span>' : ''}
                 </div>
                 ${!locked ? `
                 <div class="flex gap-s mb-m">
-                    <button type="button" class="ghost small" data-action="editExercise">${unassigned ? 'Asignar máquina' : '✎ Editar'}</button>
+                    <button type="button" class="ghost small" data-action="editExercise">${unassigned ? 'Asignar máquina' : '✎ Editar y plan'}</button>
                     <button type="button" class="danger small" data-action="deleteExercise">🗑 Eliminar</button>
                 </div>` : ''}
-                ${ex.recommendations ? `<p class="text-small note-text card mb-m" style="background: var(--bg-input); padding: 12px;">${utils.esc(ex.recommendations)}</p>` : ''}
-                ${!locked ? `
-                <details class="mb-m">
-                    <summary class="text-small text-muted" style="cursor:pointer; padding: 10px 0;">⚙️ Ajustar Plan</summary>
-                    <div class="card mt-m">
-                        <div class="flex gap-s">
-                            <input id="ov_sets" type="text" inputmode="numeric" enterkeyhint="next" placeholder="Sets" value="${utils.esc(planArr.length)}">
-                            <input id="ov_reps" type="text" inputmode="numeric" enterkeyhint="next" placeholder="Reps" value="${utils.esc(lastPlan.reps)}">
-                            <input id="ov_load" type="text" inputmode="decimal" enterkeyhint="go" placeholder="Kg" value="${utils.esc(lastPlan.load)}">
-                        </div>
-                        <button type="button" class="primary w-full mt-m" data-action="applyFlatOverride" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">Aplicar Nuevo Plan</button>
-                    </div>
-                </details>` : ''}
-
                 <div class="card">
                     <div class="set-row header">
                         <div class="text-center">#</div>
@@ -996,17 +976,13 @@ export const ui = {
                             <div class="flex gap-s">
                                 <input type="text" inputmode="numeric" enterkeyhint="next" id="reps_${i}" class="stat-input" placeholder="Reps"
                                     value="${utils.esc(showReps)}" ${locked ? 'disabled' : ''}
-                                    data-change-action="updateSetReps" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
+                                    ${locked ? '' : `data-change-action="updateSetReps" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}"`}>
                                 <input type="text" inputmode="decimal" enterkeyhint="done" id="load_${i}" class="stat-input" placeholder="Kg"
                                     value="${utils.esc(showLoad)}" ${locked ? 'disabled' : ''}
-                                    data-change-action="updateSetLoad" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
+                                    ${locked ? '' : `data-change-action="updateSetLoad" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}"`}>
                             </div>
                             <div class="flex justify-center gap-s">
-                                ${!locked ? `<button class="icon-btn ghost" title="Eliminar serie" aria-label="Eliminar serie ${i + 1}"
-                                    data-action="deleteSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">🗑</button>` : ''}
-                                ${!locked ? `<button class="icon-btn ghost" title="Duplicar serie" aria-label="Duplicar serie ${i + 1}"
-                                    data-action="duplicateSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">⧉</button>` : ''}
-                                <button class="icon-btn check-btn ${isDone ? 'done' : ''}" aria-label="${isDone ? 'Editar serie completada' : 'Completar serie'} ${i + 1}" aria-pressed="${isDone}"
+                                <button class="icon-btn check-btn ${isDone ? 'done' : ''}" aria-label="${locked ? 'Ver serie' : (isDone ? 'Editar serie completada' : 'Completar serie')} ${i + 1}" aria-pressed="${isDone}"
                                     data-action="openSetModal" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
                                     ${isDone ? '✔' : '○'}
                                 </button>
@@ -1020,17 +996,24 @@ export const ui = {
                     </div>` : ''}
                 </div>
 
+                ${!locked ? `
                 <div class="card">
-                    <div class="flex justify-between align-center">
-                        <label id="ex_reco_label" for="ex_reco_input" class="text-small text-muted mb-m display-block">Recomendaciones</label>
-                        <button type="button" class="ghost small" data-action="aiRecommend" ${locked ? 'disabled' : ''} title="Sugerir con IA local">✨ IA</button>
+                    <div class="flex justify-between align-center mb-m">
+                        <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
+                            📊 Historial
+                        </button>
+                        <button type="button" class="ghost small" data-action="aiRecommend" title="Sugerir con IA local">✨ IA</button>
                     </div>
-                    <textarea id="ex_reco_input" rows="2" placeholder="Objetivo, tempo, salud..." ${locked ? 'disabled' : ''}
+                    <label id="ex_reco_label" for="ex_reco_input" class="text-small text-muted mb-m display-block">Recomendaciones</label>
+                    <textarea id="ex_reco_input" rows="2" placeholder="Objetivo, tempo, salud..."
                         data-change-action="updateExerciseRecommendations" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.recommendations || '')}</textarea>
                     <label id="ex_notes_label" for="ex_notes_input" class="text-small text-muted mb-m display-block mt-m">Notas del Ejercicio</label>
-                    <textarea id="ex_notes_input" rows="3" placeholder="Sensaciones, ajustes..." ${locked ? 'disabled' : ''}
+                    <textarea id="ex_notes_input" rows="3" placeholder="Sensaciones, ajustes..."
                         data-change-action="updateExerciseNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.notes || '')}</textarea>
-                </div>
+                </div>` : `
+                <button type="button" class="ghost small w-full" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
+                    📊 Historial
+                </button>`}
 
                 ${!locked && nextEx ? `
                     <button class="primary w-full mt-m" data-action="openExercise" data-exercise-id="${utils.esc(nextEx.exercise_id)}">
@@ -1683,6 +1666,10 @@ export const ui = {
             actions.closeSetModal();
             return;
         }
+        // [AUD26-1/S-6] 🗑/⧉ salen de la fila de series y viven aquí (U-2):
+        // en sesión completada no hay gestión de series, solo consulta.
+        const modalSession = await logic.getSession(wId, sId);
+        const locked = modalSession?.session_completion?.status === 'completed';
         const set = ex.execution.sets[setIndex] || { reps: null, load: null, rir: null, notes: "" };
         const planArr = logic.getResolvedPlan(ex);
         // [C.5] setIndex puede superar el plan cuando hay series extra.
@@ -1763,6 +1750,11 @@ export const ui = {
                         <label for="modal_notes" class="text-small text-muted mb-m display-block">Nota (opcional)</label>
                         <textarea id="modal_notes" rows="2" placeholder="Técnica, sensaciones...">${utils.esc(set.notes || '')}</textarea>
                     </div>
+                    ${!locked ? `
+                    <div class="flex gap-s mt-m">
+                        <button type="button" class="ghost w-full" data-action="deleteSetFromModal" aria-label="Eliminar serie ${setIndex + 1}">🗑 Eliminar</button>
+                        <button type="button" class="ghost w-full" data-action="duplicateSetFromModal" aria-label="Duplicar serie ${setIndex + 1}">⧉ Duplicar</button>
+                    </div>` : ''}
                     <div class="set-modal-actions flex-col gap-s mt-m">
                         ${setModalActionsHtml()}
                     </div>
@@ -1895,7 +1887,6 @@ export const ui = {
                 case 'downloadAllBackups': backup.downloadAll(); break;
                 case 'pasteBackupFromClipboard': actions.pasteBackupFromClipboard(); break;
                 case 'restoreFromBackupJSON': actions.restoreFromBackupJSON(get('mode')); break;
-                case 'applyFlatOverride': logic.applyFlatOverride(get('weekId'), get('sessionId'), get('exerciseId'), document.getElementById('ov_sets')?.value, document.getElementById('ov_reps')?.value, document.getElementById('ov_load')?.value); break;
                 case 'downloadAll1RMsJSON': actions.downloadAll1RMsJSON(); break;
                 case 'downloadAll1RMsCSV': actions.downloadAll1RMsCSV(); break;
                 case 'createManualWeek': logic.createManualWeek(); break;
@@ -1925,6 +1916,22 @@ export const ui = {
                     break;
                 }
                 case 'closeSetModal': await actions.closeSetModal(); break;
+                // [AUD26-1/S-6] 🗑/⧉ de la fila de series → modal de la serie.
+                // Se cierra el modal primero (la acción repinta la vista) y se
+                // aplica sobre el set que el modal tenía abierto.
+                case 'deleteSetFromModal':
+                case 'duplicateSetFromModal': {
+                    const { getState: getModalState } = await getUiDeps();
+                    const m = getModalState().setModal || {};
+                    await actions.closeSetModal();
+                    if (action === 'deleteSetFromModal') {
+                        await actions.deleteSet(m.wId, m.sId, m.exId, m.setIndex);
+                    } else {
+                        const { logic: modalLogic } = await import('./logic.js');
+                        await modalLogic.duplicateSet(m.wId, m.sId, m.exId, m.setIndex);
+                    }
+                    break;
+                }
                 case 'keepEditingSet': {
                     const setActionsRow = document.querySelector('.set-modal-actions');
                     if (setActionsRow) setActionsRow.innerHTML = setModalActionsHtml();
@@ -2039,7 +2046,9 @@ export const ui = {
 
         // [AUD26-1/U-12] Enter en los campos numéricos: en el modal de serie
         // salta al siguiente campo (reps → carga) o guarda (carga → ✓ Guardar);
-        // en filas en línea y "Ajustar Plan" solo confirma (blur → change).
+        // en filas en línea solo confirma (blur → change).
+        // [AUD26-1/S-6] Los inputs de "Ajustar Plan" ya no viven en la
+        // pantalla de ejercicio: el plan se edita en el modal de edición.
         ui.app.addEventListener('keydown', async (e) => {
             if (e.key !== 'Enter') return;
             const target = e.target;
@@ -2052,7 +2061,7 @@ export const ui = {
                 target.blur();
                 const { actions } = await import('./actions.js');
                 await actions.saveSet();
-            } else if (/^(reps|load)_\d+$/.test(target.id) || /^(ov_sets|ov_reps|ov_load)$/.test(target.id)) {
+            } else if (/^(reps|load)_\d+$/.test(target.id)) {
                 e.preventDefault();
                 target.blur();
             }

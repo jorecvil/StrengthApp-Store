@@ -237,6 +237,13 @@ export const actions = {
                 await logic.editSession(values.weekId, values.sessionId, values);
             } else if (formId === 'edit_exercise') {
                 await logic.editExercise(values.weekId, values.sessionId, values.exerciseId, values);
+                // [AUD26-1/S-6] Si los campos de plan vienen rellenos (vienen
+                // prellenados con el plan vigente), se aplica el override:
+                // editar el ejercicio y ajustar el plan son un solo gesto.
+                const planValues = [values.plan_sets, values.plan_reps, values.plan_load];
+                if (planValues.every((v) => v !== null && v !== undefined)) {
+                    await logic.applyFlatOverride(values.weekId, values.sessionId, values.exerciseId, values.plan_sets, values.plan_reps, values.plan_load);
+                }
             } else if (formId === 'delete_exercise') {
                 await logic.deleteExercise(values.weekId, values.sessionId, values.exerciseId);
             } else if (formId === 'ai_routine') {
@@ -330,6 +337,13 @@ export const actions = {
             : currentMachine.key;
 
         const { ui } = await import('./ui.js');
+        // [AUD26-1/S-6] "Ajustar Plan" vive DENTRO del modal de edición: los
+        // tres inputs que antes vivían en un <details> suelto en la pantalla
+        // de ejercicio ahora son campos del formulario, prellenados con el
+        // plan vigente. La pantalla de ejercicio queda para lo esencial:
+        // tabla de series + ✔.
+        const planArr = logic.getResolvedPlan(ex);
+        const lastPlan = planArr.length > 0 ? planArr[planArr.length - 1] : { reps: '', load: '' };
         await ui.openForm({
             formId: 'edit_exercise',
             title: 'Editar ejercicio · cambiar la máquina cambia la variante estadística; las series no se reescriben',
@@ -340,6 +354,9 @@ export const actions = {
                 { name: 'exerciseId', type: 'text', value: state.activeExerciseId, hidden: true },
                 { name: 'canonical_exercise_id', label: 'Ejercicio', type: 'select', required: true, value: currentCanonical, options: exerciseOptions },
                 { name: 'machine_key', label: 'Máquina', type: 'select', required: true, value: selectedMachine, options: machineOptions },
+                { name: 'plan_sets', label: 'Plan · series', type: 'number', min: 1, max: 50, value: String(planArr.length || '') },
+                { name: 'plan_reps', label: 'Plan · reps por serie', type: 'number', min: 1, max: 200, value: String(lastPlan.reps ?? '') },
+                { name: 'plan_load', label: 'Plan · kg por serie', type: 'number', min: 0, max: 2000, value: String(lastPlan.load ?? '') },
                 { name: 'recommendations', label: 'Recomendaciones', type: 'textarea', maxLength: 500, value: ex.recommendations || '' }
             ]
         });

@@ -143,24 +143,35 @@ await test('la sesión en curso muestra el tiempo transcurrido', async () => {
     assert.match(app.innerHTML, /Tiempo:/);
 });
 
-await test('las series tienen borrar y la sesión cerrada ofrece reabrir', async () => {
+await test('series gestionables: 🗑/⧉ viven en el modal de serie (S-6) y la sesión cerrada ofrece reabrir', async () => {
     const clone = () => JSON.parse(JSON.stringify(db));
     const openDb = clone();
     setDb(openDb);
-    setState({ ...getState(), view: 'exercise', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: 'e1' });
+    // [AUD26-1/S-6] La fila de series ya no lleva 🗑/⧉: la gestión de series
+    // vive en el modal de la serie.
+    setState({ ...getState(), view: 'exercise', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: 'e1', setModal: null, modal: null });
     await ui.renderExercise();
-    assert.match(app.innerHTML, /aria-label="Eliminar serie 1"[^>]*data-action="deleteSet"|data-action="deleteSet"[^>]*aria-label="Eliminar serie 1"/);
+    assert.doesNotMatch(app.innerHTML, /data-action="deleteSet"/, 'la fila de series ya no tiene 🗑 (S-6)');
+
+    // En el modal de serie, con la sesión abierta, sí se puede borrar.
+    setState({ ...getState(), view: 'exercise', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: 'e1', setModal: { wId: 'w1', sId: 's1', exId: 'e1', setIndex: 0 }, selectedRIR: null, selectedRIRIsOpenEnded: false });
+    await ui.renderSetModal();
+    assert.match(app.innerHTML, /aria-label="Eliminar serie 1"[^>]*data-action="deleteSetFromModal"|data-action="deleteSetFromModal"[^>]*aria-label="Eliminar serie 1"/);
 
     const closedDb = clone();
     closedDb.weeks.w1.sessions[0].session_completion = { status: 'completed', started_at: null, completed_at: '2026-10-22T10:00:00Z' };
     setDb(closedDb);
-    setState({ ...getState(), view: 'session', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: null });
+    setState({ ...getState(), view: 'session', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: null, setModal: null, modal: null });
     await ui.renderSession();
     assert.match(app.innerHTML, /data-action="reopenSession"/);
 
-    setState({ ...getState(), view: 'exercise', activeExerciseId: 'e1' });
+    // Sesión completada: ni la fila ni el modal de serie ofrecen borrar.
+    setState({ ...getState(), view: 'exercise', activeExerciseId: 'e1', setModal: null, modal: null });
     await ui.renderExercise();
     assert.doesNotMatch(app.innerHTML, /data-action="deleteSet"/, 'una sesión completada no debe ofrecer borrar series');
+    setState({ ...getState(), view: 'exercise', activeExerciseId: 'e1', setModal: { wId: 'w1', sId: 's1', exId: 'e1', setIndex: 0 }, selectedRIR: null, selectedRIRIsOpenEnded: false });
+    await ui.renderSetModal();
+    assert.doesNotMatch(app.innerHTML, /deleteSetFromModal/, 'sesión completada: el modal de serie es de solo lectura');
 });
 
 console.log('UI P3: OK');

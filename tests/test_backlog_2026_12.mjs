@@ -75,6 +75,7 @@ const { getDb, setDb, getState, setState } = await import(moduleUrl('data.js'));
 const { utils } = await import(moduleUrl('utils.js'));
 const { validate } = await import(moduleUrl('validate.js'));
 const { backup } = await import(moduleUrl('backup.js'));
+const { logic } = await import(moduleUrl('logic.js'));
 
 // Silenciar efectos de UI (patrón test_audit_2026_12.mjs).
 ui.render = async () => {};
@@ -675,6 +676,81 @@ await test('U-8g: la barra de descanso es única y vive a nivel de app', async (
     assert.match(appSrc, /restTimer\.restore\(\)/, 'el arranque rearma el descanso persistido');
     assert.doesNotMatch(appSrc, /wakeLock\.request\(\)/, 'visibilitychange usa reacquire (sin referencias fantasma)');
     assert.match(appSrc, /wakeLock\.reacquire\(\)/);
+});
+
+console.log('--- Backlog 2026-12 S-6: pantalla de ejercicio simplificada ---');
+
+await test('S-6a: la pantalla de ejercicio ya no arrastra Ajustar Plan ni 🗑/⧉ por fila', async () => {
+    const fs = await import('node:fs/promises');
+    const src = await fs.readFile(new URL('../www/js/ui.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /ov_sets/, 'los 3 inputs de Ajustar Plan salieron de la pantalla');
+    assert.doesNotMatch(src, /⚙️ Ajustar Plan/, 'el <details> de Ajustar Plan ya no existe');
+    assert.doesNotMatch(src, /title="Eliminar serie"/, '🗑 por fila eliminado (vive en el modal de serie)');
+    assert.doesNotMatch(src, /title="Duplicar serie"/, '⧉ por fila eliminado (vive en el modal de serie)');
+    assert.match(src, /deleteSetFromModal/, 'el modal de serie tiene su 🗑');
+    assert.match(src, /duplicateSetFromModal/, 'el modal de serie tiene su ⧉');
+});
+
+await test('S-6b: el modal de edición incluye el plan prellenado con el vigente', async () => {
+    setDb(baseDb());
+    setState({ ...getState(), view: 'exercise', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: 'e1' });
+    let captured = null;
+    const originalOpenForm = ui.openForm;
+    ui.openForm = async (opts) => { captured = opts; };
+    try {
+        await actions.editExercise();
+    } finally {
+        ui.openForm = originalOpenForm;
+    }
+    assert.equal(captured.formId, 'edit_exercise');
+    const fields = Object.fromEntries((captured.fields || []).map(f => [f.name, f]));
+    assert.ok(fields.plan_sets, 'el formulario trae el campo de series del plan');
+    assert.ok(fields.plan_reps, 'el formulario trae el campo de reps del plan');
+    assert.ok(fields.plan_load, 'el formulario trae el campo de kg del plan');
+    // baseDb: 1 serie planificada 8×80.
+    assert.equal(String(fields.plan_sets.value), '1');
+    assert.equal(String(fields.plan_reps.value), '8');
+    assert.equal(String(fields.plan_load.value), '80');
+});
+
+await test('S-6c: guardar el formulario aplica el override del plan', async () => {
+    setDb(baseDb());
+    const calls = [];
+    const originalEdit = logic.editExercise;
+    const originalOverride = logic.applyFlatOverride;
+    logic.editExercise = async (...args) => { calls.push(['edit', args]); };
+    logic.applyFlatOverride = async (...args) => { calls.push(['override', args]); };
+    try {
+        await actions.submitForm('edit_exercise', {
+            weekId: 'w1', sessionId: 's1', exerciseId: 'e1',
+            canonical_exercise_id: 'e1', machine_key: 'general',
+            plan_sets: 3, plan_reps: 5, plan_load: 100,
+            recommendations: ''
+        });
+    } finally {
+        logic.editExercise = originalEdit;
+        logic.applyFlatOverride = originalOverride;
+    }
+    assert.equal(calls.length, 2, 'editExercise + applyFlatOverride (un solo gesto)');
+    assert.equal(calls[0][0], 'edit');
+    assert.equal(calls[1][0], 'override');
+    assert.deepEqual(calls[1][1].slice(3), [3, 5, 100], 'el plan llega completo al override');
+});
+
+await test('S-6d: el modal de serie muestra 🗑/⧉ salvo en sesión completada', async () => {
+    setDb(baseDb());
+    setState(setModalState());
+    await ui.renderSetModal();
+    assert.match(app.innerHTML, /deleteSetFromModal/, 'serie gestionable: 🗑 en el modal');
+    assert.match(app.innerHTML, /duplicateSetFromModal/, 'serie gestionable: ⧉ en el modal');
+
+    const dbLocked = baseDb();
+    dbLocked.weeks.w1.sessions[0].session_completion.status = 'completed';
+    setDb(dbLocked);
+    setState(setModalState());
+    await ui.renderSetModal();
+    assert.doesNotMatch(app.innerHTML, /deleteSetFromModal/, 'sesión completada: solo consulta');
+    assert.doesNotMatch(app.innerHTML, /duplicateSetFromModal/, 'sesión completada: solo consulta');
 });
 
 console.log(`Backlog 2026-12: ${passed} regresiones superadas`);
