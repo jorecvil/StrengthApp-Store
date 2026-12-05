@@ -91,6 +91,12 @@ cd android && JAVA_HOME=$HOME/.local/share/jdk21 ./gradlew bundleRelease
 # → android/app/build/outputs/bundle/release/app-release.aab
 ```
 
+Toolchain local (reubicada fuera de `/tmp` el 2026-12-05): JDK en
+`$HOME/.local/share/jdk21` (Temurin 21) y SDK en `$HOME/.local/share/android-sdk`
+(36 + build-tools 36.0.0). `android/local.properties` (gitignored) apunta al SDK;
+`$HOME/.gradle/gradle.properties` fija `org.gradle.java.home`, de modo que
+`./gradlew` funciona sin `JAVA_HOME` explícito.
+
 Los pasos 1 y 2 en un solo comando, sin dejar source map en `www/dist`:
 
 ```bash
