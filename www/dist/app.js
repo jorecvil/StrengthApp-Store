@@ -310,6 +310,7 @@ Los entrenamientos no se tocan.`,confirmText:"Borrar",danger:!0})&&(await v.dele
             </header>
             <div class="container">
                 <div class="mb-m" style="display:flex; justify-content:flex-end;">${a}</div>
+                <div class="nav-tiles">
                 <button type="button" class="nav-tile active" data-action="openPlanes" aria-label="Abrir Mis Planes">
                     <div class="nav-tile-icon" aria-hidden="true">\u{1F4DD}</div>
                     <div class="nav-tile-body">
@@ -341,6 +342,7 @@ Los entrenamientos no se tocan.`,confirmText:"Borrar",danger:!0})&&(await v.dele
                         <div class="nav-tile-desc">Planificado, completado y vencido</div>
                     </div>
                 </button>
+                </div>
 
                 <div class="config-divider" role="separator" aria-label="Configuraci\xF3n">Configuraci\xF3n</div>
 

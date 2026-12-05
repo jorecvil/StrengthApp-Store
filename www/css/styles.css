@@ -1091,3 +1091,18 @@ textarea:focus {
 .legend-dot.completed-planned { background: var(--accent); border-color: var(--accent); }
 .legend-dot.completed-unplanned { background: var(--danger-bg); border-color: var(--danger); }
 .legend-dot.overdue { box-shadow: inset 0 -3px 0 var(--warning); background: var(--bg-card); }
+
+/* --- ADAPTATIVO (Tier 2/3 Play): plegable desplegado / tablet / ventana desktop ---
+   Ver docs/AUDITORIA-TIER3-PLAY-2026-12.md y docs/FASE-A-BREAKPOINTS-PROPUESTA-2026-12.md.
+   El breakpoint de 641px de paddings (arriba) se mantiene intacto. */
+@media (min-width: 600px) {
+    .container { max-width: 920px; }
+    .nav-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .nav-tiles .nav-tile { margin-bottom: 0; }
+    .settings-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (min-width: 840px) {
+    .container { max-width: 1100px; }
+    .settings-grid { grid-template-columns: repeat(4, 1fr); }
+}

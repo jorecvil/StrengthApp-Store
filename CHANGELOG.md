@@ -2,6 +2,37 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [Unreleased] — Calidad adaptable Play / Fase A (2026-12-05)
+
+Implementación de la **Fase A** de los nuevos estándares de calidad adaptable
+de Google Play (Tier 3 obligatorio desde abril 2027). Detalle:
+[`docs/AUDITORIA-TIER3-PLAY-2026-12.md`](docs/AUDITORIA-TIER3-PLAY-2026-12.md)
+y [`docs/FASE-A-BREAKPOINTS-PROPUESTA-2026-12.md`](docs/FASE-A-BREAKPOINTS-PROPUESTA-2026-12.md).
+
+### Añadido
+
+- **Breakpoints adaptables 600/840 px** en `styles.css`: el contenedor pasa de
+  `max-width:580px` a 920 px (≥600) y 1100 px (≥840), y `.settings-grid` sube
+  de 2 a 3/4 columnas. El breakpoint de 641 px de paddings se mantiene intacto.
+- **Home en rejilla 2 columnas** (`nav-tiles`) desde 600 px: las 4 tarjetas de
+  navegación se envuelven en `.nav-tiles` (cambio mínimo en `ui.js`). En móvil
+  (<600 px) el layout queda exactamente igual que antes.
+
+### Verificado
+
+- `npm run verify` verde: build + ESLint + **41 suites** (sin regresiones).
+- Bundle `www/dist/app.js`: +7 B gzip (70 478 → 70 485), sin impacto en el gate.
+- Comprobado en navegador: a 375 px `nav-tiles` en `block` (sin cambio) y sin
+  desborde; a 900 px rejilla 2×2 (419 px + 419 px) y contenedor a 900 px, sin
+  scroll horizontal.
+
+### Pendiente (fases B–D de la auditoría)
+
+- **Fase B:** capturas de plegable (1:1 y 4:3) para la ficha de Play.
+- **Fase C:** bump targetSdk 36 → 37 (Android 17) cuando salga (ago 2027).
+- **Fase D:** checklist Tier 3 en el QA de dispositivo (rotación/plegado/resize,
+  split-screen, teclado externo, ratón).
+
 ## [Unreleased] — Auditoría 2026-12 (2026-12-05)
 
 Correcciones de la auditoría de bugs y manejabilidad (`docs/AUDITORIA-2026-12.md`). `npm run verify` verde: 41 suites, incluida la nueva `tests/test_audit_2026_12.mjs` (7 regresiones F-1…F-4).

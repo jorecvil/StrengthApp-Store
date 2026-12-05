@@ -501,6 +501,7 @@ export const ui = {
             </header>
             <div class="container">
                 <div class="mb-m" style="display:flex; justify-content:flex-end;">${aiBadge}</div>
+                <div class="nav-tiles">
                 <button type="button" class="nav-tile active" data-action="openPlanes" aria-label="Abrir Mis Planes">
                     <div class="nav-tile-icon" aria-hidden="true">📝</div>
                     <div class="nav-tile-body">
@@ -532,6 +533,7 @@ export const ui = {
                         <div class="nav-tile-desc">Planificado, completado y vencido</div>
                     </div>
                 </button>
+                </div>
 
                 <div class="config-divider" role="separator" aria-label="Configuración">Configuración</div>
 
