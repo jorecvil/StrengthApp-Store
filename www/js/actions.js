@@ -1304,6 +1304,13 @@ export const actions = {
             const detected = importPayload.detectType(importPayload.parse(val));
             if (detected === 'session') {
                 const cleanSession = validate.sessionPayload(val);
+                // [REVISIÓN UI 2026-12/MEDIA-2] Clamp al rango de edición con
+                // aviso visible (precedente U-13: nunca silencioso).
+                const adjSession = validate.takeImportAdjustments();
+                if (adjSession.length > 0) {
+                    const { ui } = await import('./ui.js');
+                    ui.toast(`⚠️ ${adjSession.length} valor(es) de series ajustados al rango de edición (reps 1-200 · carga 0-2000 kg)`);
+                }
                 pendingImportWeek = null;
                 pendingImportSession = cleanSession;
                 await actions.openSessionImportPreview(cleanSession);
@@ -1313,6 +1320,13 @@ export const actions = {
                 throw new Error('El archivo parece un backup. Usa Backups para restaurarlo.');
             }
             const cleanWeek = validate.json(val);
+            // [REVISIÓN UI 2026-12/MEDIA-2] Clamp al rango de edición con
+            // aviso visible (precedente U-13: nunca silencioso).
+            const adjWeek = validate.takeImportAdjustments();
+            if (adjWeek.length > 0) {
+                const { ui: uiAdj } = await import('./ui.js');
+                uiAdj.toast(`⚠️ ${adjWeek.length} valor(es) de series ajustados al rango de edición (reps 1-200 · carga 0-2000 kg)`);
+            }
             pendingImportSession = null;
             pendingImportWeek = cleanWeek;
             const { getDb } = await import('./data.js');
@@ -1397,6 +1411,12 @@ restoreFromBackupJSON: async (mode) => {
             const skippedNote = data.skipped_weeks > 0
                 ? `\n\n⚠️ ${data.skipped_weeks} semana(s) del archivo eran inválidas y se descartaron.`
                 : '';
+            // [REVISIÓN UI 2026-12/MEDIA-2] Clamp al rango de edición con
+            // aviso visible (precedente U-13: nunca silencioso).
+            const adjBackup = validate.takeImportAdjustments();
+            if (adjBackup.length > 0) {
+                ui.toast(`⚠️ ${adjBackup.length} valor(es) de series ajustados al rango de edición (reps 1-200 · carga 0-2000 kg)`);
+            }
             if (mode === 'replace') {
                 const okReplace = await ui.confirm({
                     title: '⚠️ Sobrescribir todo',

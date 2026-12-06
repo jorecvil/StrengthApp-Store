@@ -13,6 +13,15 @@ import { importPayload } from './importPayload.js';
 const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
 const RESERVED_IDS = new Set(['__proto__', 'constructor', 'prototype']);
 
+// [REVISIÓN UI 2026-12/MEDIA-2] Canal de ajustes de importación: el saneado
+// clampa reps/carga al MISMO rango que la edición (U-13: 1-200 / 0-2000) y
+// acumula aquí cada ajuste para que el llamador lo enseñe en un toast
+// (precedente U-13: clamp visible, no silencioso). Los entry points de
+// importación (validate.json / sessionPayload / backupJSON) lo vacían al
+// empezar; takeImportAdjustments() lo drena.
+let importAdjustments = [];
+const recordImportAdjustment = (msg) => { importAdjustments.push(msg); };
+
 export const validate = {
     /**
      * Valida un identificador (week_id / session_id / exercise_id).
@@ -33,6 +42,16 @@ export const validate = {
         if (num < min || num > max) throw new Error(`${name} debe estar entre ${min} y ${max}`);
         return num;
     },
+    /**
+     * [REVISIÓN UI 2026-12/MEDIA-2] Drena los ajustes de reps/carga que el
+     * saneado de importación aplicó por clamp al rango de edición (U-13).
+     * El llamador los enseña en un toast: clamp visible, no silencioso.
+     */
+    takeImportAdjustments: () => {
+        const list = importAdjustments;
+        importAdjustments = [];
+        return list;
+    },
     string: (value, maxLength = 500, _name = 'Campo', defaultVal = '') => {
         if (value === null || value === undefined) return defaultVal;
         const str = String(value)
@@ -44,6 +63,9 @@ export const validate = {
     json: (str) => {
         if (!str || typeof str !== 'string') throw new Error("Entrada vacía o no es texto");
         if (str.length > MAX_IMPORT_BYTES) throw new Error("El archivo excede el tamaño máximo permitido (5 MB)");
+
+        // [REVISIÓN UI 2026-12/MEDIA-2] Canal de ajustes fresco por importación.
+        validate.takeImportAdjustments();
 
         // [F1] Parser único: acepta JSON puro, BOM, fences y prosa.
         const obj = importPayload.parse(str, { maxChars: MAX_IMPORT_BYTES });
@@ -73,6 +95,9 @@ export const validate = {
     sessionPayload: (str) => {
         if (!str || typeof str !== 'string') throw new Error("Entrada de día vacía");
         if (str.length > MAX_IMPORT_BYTES) throw new Error("El archivo de día supera el límite permitido");
+
+        // [REVISIÓN UI 2026-12/MEDIA-2] Canal de ajustes fresco por importación.
+        validate.takeImportAdjustments();
 
         const obj = importPayload.parse(str, { maxChars: MAX_IMPORT_BYTES });
         importPayload.assertType(importPayload.detectType(obj), 'session');
@@ -117,6 +142,9 @@ export const validate = {
     backupJSON: async (str) => {
         if (!str || typeof str !== 'string') throw new Error("Entrada de backup vacía");
         if (str.length > MAX_IMPORT_BYTES * 2) throw new Error("El archivo de backup supera el límite permitido");
+
+        // [REVISIÓN UI 2026-12/MEDIA-2] Canal de ajustes fresco por importación.
+        validate.takeImportAdjustments();
 
         // [F1] Mismo parser tolerante que la importación de semana.
         const obj = importPayload.parse(str, { maxChars: MAX_IMPORT_BYTES * 2 });
@@ -285,8 +313,26 @@ export const validate = {
                 const rawSets = e.execution && Array.isArray(e.execution.sets) ? e.execution.sets : [];
                 if (rawSets.length > 50) throw new Error('El ejercicio contiene demasiadas series (máximo 50)'); // [AUD26-1/F-9]
                 const cleanSets = rawSets.map((st, stIdx) => {
-                    const reps = st.reps !== null && st.reps !== undefined && st.reps !== '' ? Math.min(999, Math.max(0, parseFloat(st.reps))) : null;
-                    const load = st.load !== null && st.load !== undefined && st.load !== '' ? Math.min(9999, Math.max(0, parseFloat(st.load))) : null;
+                    // [REVISIÓN UI 2026-12/MEDIA-2] parseDecimal (coma/punto
+                    // es-ES: '72,5' → 72.5, antes parseFloat lo truncaba a 72)
+                    // y el MISMO rango de clamp que la edición (U-13: reps
+                    // 1-200, carga 0-2000 kg). Antes: reps ≤999 / carga ≤9999
+                    // con 0 reps admitido → un set importado mutaba al editarlo.
+                    // Cada ajuste se registra para el toast de aviso.
+                    const repsRaw = (st.reps !== null && st.reps !== undefined && st.reps !== '') ? utils.parseDecimal(st.reps) : null;
+                    const loadRaw = (st.load !== null && st.load !== undefined && st.load !== '') ? utils.parseDecimal(st.load) : null;
+                    let reps = repsRaw;
+                    if (reps !== null) {
+                        const clampedReps = Math.min(200, Math.max(1, reps));
+                        if (clampedReps !== reps) recordImportAdjustment(`reps ${reps} → ${clampedReps}`);
+                        reps = clampedReps;
+                    }
+                    let load = loadRaw;
+                    if (load !== null) {
+                        const clampedLoad = Math.min(2000, Math.max(0, load));
+                        if (clampedLoad !== load) recordImportAdjustment(`carga ${load} → ${clampedLoad} kg`);
+                        load = clampedLoad;
+                    }
                     let rir = st.rir !== null && st.rir !== undefined && st.rir !== '' ? parseInt(st.rir, 10) : null;
                     if (rir !== null && (isNaN(rir) || rir < 0 || rir > 4)) rir = null;
 
