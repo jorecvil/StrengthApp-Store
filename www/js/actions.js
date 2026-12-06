@@ -1557,6 +1557,10 @@ restoreFromBackupJSON: async (mode) => {
         ui.toast("✓ Reporte descargado");
         await actions.goHome();
     },
+    // [REVISIÓN UI 2026-12/BAJA] Acción huérfana INTENCIONAL: el botón JSON de
+    // la cabecera de semana se retiró en S-4 (ver tests/test_ui_p3.mjs) y el
+    // dispatcher conserva esta rama para uso programático/futuro. No es código
+    // muerto por olvido: borrarla exige quitar también el case del dispatcher.
     exportWeek: async () => {
         const state = getState();
         const w = await logic.getWeek(state.activeWeekId);

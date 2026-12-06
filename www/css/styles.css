@@ -926,18 +926,9 @@ input:disabled, textarea:disabled {
 .rest-timer-presets { display: flex; gap: 6px; }
 
 /* --- FASE 3: IA ON-DEVICE --- */
-.ai-badge {
-    display: inline-block;
-    padding: 4px 10px;
-    border-radius: var(--radius-full);
-    font-size: 0.75rem;
-    font-weight: 600;
-    border: 1px solid var(--border);
-}
-.ai-badge.available { background: var(--accent-light); color: var(--accent); border-color: var(--accent); }
-.ai-badge.checking { background: var(--bg-input); color: var(--text-muted); opacity: .8; }
-.ai-badge.unavailable { background: var(--bg-input); color: var(--text-muted); }
-.ai-badge.downloadable { background: var(--warning-bg); color: var(--warning); border-color: var(--warning); cursor: pointer; }
+/* [REVISIÓN UI 2026-12/BAJA] Retiradas las reglas .ai-badge* (CSS muerto:
+   cero referencias en www/js y www/index.html desde S-2). .ai-btn se queda:
+   lo pinta ui.js (botón ✨ de sugerencia de carga). */
 .ai-btn { color: var(--accent) !important; }
 
 /* ============================================================================
@@ -1021,8 +1012,9 @@ button.fab:hover {
     border-color: rgba(183, 121, 62, .65);
 }
 
-.card.active,
-.nav-tile.active {
+/* [REVISIÓN UI 2026-12/BAJA] .nav-tile.active retirado: ningún JS aplica
+   'active' a un nav-tile (CSS muerto); .card.active sí se usa (ui.js). */
+.card.active {
     border-left-color: var(--covae-copper);
 }
 
