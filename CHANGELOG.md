@@ -2,6 +2,33 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [Unreleased] — Opción D: e1RM visible con etiqueta de fiabilidad (2026-12-06)
+
+Historial y Análisis mostraban "—" en e1RM/récords/resumen mensual para quien
+entrena series largas: `buildExposuresFrom` solo admitía confianza `high`
+(≤8 reps con RIR entero 0-3), así que las series de 9-15 reps quedaban fuera
+pese a que el tonelaje sí sumaba. Diagnóstico reproducible en
+`diagnostico/proof_e1rm_confianza.mjs`.
+
+### Corregido
+
+- **Las exposures ya no se limitan a `high`**: entra toda serie con e1RM
+  ajustable por RIR (cualquier nº de reps). Sin RIR entero 0-3 (null o abierto
+  4+) sigue excluida: no se fabrica e1RM.
+- `summarize` expone `reference_confidence`, `best_confidence` y
+  `high_confidence_exposures`; `get1RMMonthlySummary` propaga `confidence`.
+- **Progreso**: la tabla "Sets Recientes" ya no pinta cabecera huérfana sin
+  datos y va envuelta en `.table-scroll` (antes desbordaba 8 columnas); el
+  vacío explica la ventana de 30 días.
+- **Análisis/Progreso rotulan la fiabilidad** ("alta confianza" vs "estimado ·
+  series largas") en e1RM de referencia, récords y resumen mensual; nota de
+  intensidad actualizada a "e1RM calculable".
+
+### Verificado
+
+- Suite nueva `tests/test_opcion_d_e1rm.mjs` (D.1-D.4) y `npm run verify`
+  verde. Aserción de labels actualizada en `test_analytics_correctness.mjs`.
+
 ## [Unreleased] — Calidad adaptable Play / Fase A (2026-12-05)
 
 Implementación de la **Fase A** de los nuevos estándares de calidad adaptable

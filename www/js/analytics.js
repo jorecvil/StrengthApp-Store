@@ -24,7 +24,12 @@ function subtractNaturalMonths(now, months) {
 function buildExposuresFrom(observations) {
     const best = new Map();
     observations.forEach((item) => {
-        if (item.confidence !== 'high') return;
+        // [Opción D · 2026-12] Ya no se limita a confianza 'high': entra toda
+        // serie con e1RM ajustable por RIR (cualquier nº de reps). Antes, quien
+        // entrenaba a 9-15 reps veía "—" en Historial/Análisis pese a sumarle
+        // tonelaje; la etiqueta de confianza se conserva para rotular la
+        // fiabilidad con honestidad en la UI.
+        if (item.adjusted_e1rm === null) return;
         const key = `${item.exercise_key}:${item.session_key}:${item.date}`;
         if (!best.has(key) || best.get(key).adjusted_e1rm < item.adjusted_e1rm) best.set(key, item);
     });
@@ -234,9 +239,9 @@ export const analytics = {
         const hard = observations.filter(item => item.rir !== null && !item.rir_is_open_ended && item.rir >= 0 && item.rir <= 3);
         const adherence = buildAdherence(idx, bounds);
         const first = exposures[0] || null; const last = exposures[exposures.length - 1] || null; const best = exposures.reduce((winner, item) => !winner || item.adjusted_e1rm > winner.adjusted_e1rm ? item : winner, null);
-        return { observations, exposures, reference_e1rm: last?.adjusted_e1rm ?? null, reference_date: last?.date ?? null, first_e1rm: first?.adjusted_e1rm ?? null, last_e1rm: last?.adjusted_e1rm ?? null,
+        return { observations, exposures, reference_e1rm: last?.adjusted_e1rm ?? null, reference_date: last?.date ?? null, reference_confidence: last?.confidence ?? null, first_e1rm: first?.adjusted_e1rm ?? null, last_e1rm: last?.adjusted_e1rm ?? null,
             change: first && last ? round(last.adjusted_e1rm - first.adjusted_e1rm) : null, change_percent: first && last ? round((last.adjusted_e1rm - first.adjusted_e1rm) / first.adjusted_e1rm * 100) : null,
-            best_e1rm: best?.adjusted_e1rm ?? null, best_date: best?.date ?? null, tonnage: round(observations.reduce((sum, item) => sum + item.load * item.reps, 0)), reps: observations.reduce((sum, item) => sum + item.reps, 0), registered_sets: observations.length,
+            best_e1rm: best?.adjusted_e1rm ?? null, best_confidence: best?.confidence ?? null, best_date: best?.date ?? null, high_confidence_exposures: exposures.filter(item => item.confidence === 'high').length, tonnage: round(observations.reduce((sum, item) => sum + item.load * item.reps, 0)), reps: observations.reduce((sum, item) => sum + item.reps, 0), registered_sets: observations.length,
             hard_sets: hard.length, average_rir: hard.length ? round(hard.reduce((sum, item) => sum + item.rir, 0) / hard.length) : null,
             ...adherence, completed_session_keys: adherence.completed_planned_session_keys };
     },
@@ -264,7 +269,7 @@ export const analytics = {
         });
         if (!sessions.size) return new Map();
 
-        // La referencia es el último e1RM `high` estrictamente anterior a la
+        // La referencia es el último e1RM calculable estrictamente anterior a la
         // sesión en el histórico completo, no dentro del periodo seleccionado.
         const references = new Map();
         sessions.forEach((session) => {
@@ -347,7 +352,7 @@ export const analytics = {
             return true;
         }).map((item, i, records) => ({ ...item, value: item.adjusted_e1rm, improvement: i ? round(item.adjusted_e1rm - records[i - 1].adjusted_e1rm) : 0 })).reverse();
     },
-    get1RMMonthlySummary: (exerciseKey) => [...(buildIndex(getDb()).exposuresByKey.get(exerciseKey) || []).reduce((months, item) => { const key = item.date.slice(0, 7); if (!months.has(key) || months.get(key).value < item.adjusted_e1rm) months.set(key, { month: key, value: item.adjusted_e1rm, date: item.date, reps: item.reps, load: item.load }); return months; }, new Map()).values()].reverse(),
+    get1RMMonthlySummary: (exerciseKey) => [...(buildIndex(getDb()).exposuresByKey.get(exerciseKey) || []).reduce((months, item) => { const key = item.date.slice(0, 7); if (!months.has(key) || months.get(key).value < item.adjusted_e1rm) months.set(key, { month: key, value: item.adjusted_e1rm, date: item.date, reps: item.reps, load: item.load, confidence: item.confidence }); return months; }, new Map()).values()].reverse(),
     getRecentSets: (exerciseKey, days = 30) => {
         const cutoff = new Date();
         cutoff.setDate(cutoff.getDate() - days);

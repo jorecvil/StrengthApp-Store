@@ -248,7 +248,7 @@ await test('etiquetas: e1RM de referencia, adherencia al plan y variante de inte
     assert.ok(app.innerHTML.includes('e1RM de referencia'));
     assert.ok(app.innerHTML.includes('Adherencia al plan'));
     assert.ok(app.innerHTML.includes('Press de pecho · Hammer Strength'));
-    assert.ok(app.innerHTML.includes('referencia: último e1RM alto'));
+    assert.ok(app.innerHTML.includes('referencia: último e1RM calculable'));
     assert.ok(app.innerHTML.includes('e1RM bruto'));
 });
 

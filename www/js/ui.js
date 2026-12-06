@@ -14,6 +14,13 @@ import { restTimer } from './restTimer.js';
 import { isUnassignedMachine } from './exerciseCatalog.js';
 import { calendar } from './calendar.js';
 
+// [Opción D · 2026-12] Etiqueta honesta de fiabilidad del e1RM: 'high' =
+// series cortas con RIR entero 0-3; el resto son estimaciones (series largas
+// o sin RIR) y la UI los rotula como tales en vez de esconderlos.
+const confidenceQualityLabel = (confidence) => confidence === 'high'
+    ? 'alta confianza'
+    : confidence === 'low' ? 'estimado · carga pesada' : 'estimado · series largas';
+
 let uiModule = null;
 
 async function getUiDeps() {
@@ -1099,15 +1106,15 @@ export const ui = {
                 <label class="text-small text-muted">Periodo<select data-change-action="selectAnalyticsPeriod">${periods.map(([id, label, disabled]) => `<option value="${utils.esc(id)}" ${disabled ? 'disabled' : ''} ${id === period && !disabled ? 'selected' : ''}>${utils.esc(label)}${disabled ? ' (crea una temporada)' : ''}</option>`).join('')}</select></label>
                 <label class="text-small text-muted">Variante<select data-change-action="selectAnalyticsVariant">${variants.length ? variants.map(item => `<option value="${utils.esc(item.exercise_key)}" ${item.exercise_key === selected ? 'selected' : ''}>${utils.esc(item.display_name)}${item.equipment_name !== 'General' ? ` (${utils.esc(item.equipment_name)})` : ''}</option>`).join('') : '<option>Sin series completadas</option>'}</select></label>
                 <section class="analytics-grid" aria-label="Resumen del periodo">
-                    <article class="card"><span class="text-small text-muted">e1RM de referencia</span><strong>${display(metrics.reference_e1rm, ' kg')}</strong><small>${utils.esc(variantLabel)}</small></article>
+                    <article class="card"><span class="text-small text-muted">e1RM de referencia</span><strong>${display(metrics.reference_e1rm, ' kg')}</strong><small>${metrics.reference_e1rm === null ? 'Sin series con RIR en el periodo' : `${utils.esc(variantLabel)} · ${confidenceQualityLabel(metrics.reference_confidence)}`}</small></article>
                     <article class="card"><span class="text-small text-muted">Cambio</span><strong>${display(metrics.change, ' kg')}</strong><small>${utils.esc(variantLabel)}</small></article>
                     <article class="card"><span class="text-small text-muted">Tonelaje</span><strong>${display(metrics.tonnage, ' kg')}</strong></article>
                     <article class="card"><span class="text-small text-muted">Series duras / RIR</span><strong>${metrics.hard_sets} / ${display(metrics.average_rir)}</strong></article>
                     <article class="card"><span class="text-small text-muted">Adherencia al plan</span><strong>${display(metrics.adherence, '%')}</strong><small>${utils.esc(adherenceDetail(metrics))}</small></article>
                 </section>
-                <section class="card"><h3>Rendimiento</h3>${performance.length ? `<svg class="analytics-chart" viewBox="0 0 300 100" role="img" aria-label="Evolución por mejor e1RM de cada sesión">${polyline ? `<polyline fill="none" stroke="var(--accent)" stroke-width="3" points="${polyline}"/>` : ''}${trendLine ? `<polyline fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="4" points="${trendLine}"/>` : ''}${performance.map((item, index) => `<circle cx="${x(index)}" cy="${y(item.adjusted_e1rm)}" r="4" fill="var(--accent)"><title>${utils.esc(`${item.date}: ${item.load} kg × ${item.reps}, RIR ${item.rir}, e1RM ajustado ${item.adjusted_e1rm} kg, e1RM bruto ${item.raw_e1rm} kg`)}</title></circle>`).join('')}</svg><div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Serie</th><th>e1RM</th><th>Tendencia</th></tr></thead><tbody>${performance.map(item => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} × ${item.reps} @${item.rir}</td><td>${item.adjusted_e1rm} kg</td><td>${item.consolidated ? `${item.trend} kg` : 'En formación'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">Aún no hay exposiciones de alta confianza.</p>'}<p class="text-small text-muted">Cada punto es la mejor serie válida de una sesión. La línea discontinua es la media de las tres últimas exposiciones.</p></section>
+                <section class="card"><h3>Rendimiento</h3>${performance.length ? `<svg class="analytics-chart" viewBox="0 0 300 100" role="img" aria-label="Evolución por mejor e1RM de cada sesión">${polyline ? `<polyline fill="none" stroke="var(--accent)" stroke-width="3" points="${polyline}"/>` : ''}${trendLine ? `<polyline fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="4" points="${trendLine}"/>` : ''}${performance.map((item, index) => `<circle cx="${x(index)}" cy="${y(item.adjusted_e1rm)}" r="4" fill="var(--accent)"><title>${utils.esc(`${item.date}: ${item.load} kg × ${item.reps}, RIR ${item.rir}, e1RM ajustado ${item.adjusted_e1rm} kg, e1RM bruto ${item.raw_e1rm} kg`)}</title></circle>`).join('')}</svg><div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Serie</th><th>e1RM</th><th>Tendencia</th></tr></thead><tbody>${performance.map(item => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} × ${item.reps} @${item.rir}</td><td>${item.adjusted_e1rm} kg</td><td>${item.consolidated ? `${item.trend} kg` : 'En formación'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">Aún no hay series con e1RM calculable en el periodo: se necesita una sesión completada con RIR entero (0-3).</p>'}<p class="text-small text-muted">Cada punto es la mejor serie válida de una sesión. La línea discontinua es la media de las tres últimas exposiciones.</p></section>
                 <section class="card"><h3>Volumen semanal</h3>${weekly.length ? `<div class="bar-chart" role="img" aria-label="Tonelaje y series duras por semana">${weekly.map(item => `<div><div class="bar" style="height:${item.tonnage ? Math.max(3, item.tonnage / maxLoad * 100) : 0}px"></div><small>${utils.esc(item.week.slice(5))}</small></div>`).join('')}</div><div class="table-scroll"><table class="progress-table"><thead><tr><th>Semana</th><th>Tonelaje</th><th>Series duras</th><th>Reps</th></tr></thead><tbody>${weekly.map(item => `<tr><td>${utils.esc(item.week)}</td><td>${item.tonnage} kg</td><td>${item.hard_sets}</td><td>${item.reps}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">No hay volumen registrado en este periodo.</p>'}<p class="text-small text-muted">Las semanas sin carga conservan su espacio y se muestran con cero.</p></section>
-                <section class="card"><h3>Distribución de intensidad</h3><p class="text-small text-muted">${utils.esc(variantLabel)} · referencia: último e1RM alto estrictamente anterior a cada sesión</p>${intensity.some(item => item.reps) ? `<ul class="metric-list">${intensity.map(item => `<li>${item.label}: <strong>${item.reps} reps</strong></li>`).join('')}</ul>` : '<p class="text-muted">No hay e1RM de referencia suficiente para clasificar intensidad.</p>'}</section>
+                <section class="card"><h3>Distribución de intensidad</h3><p class="text-small text-muted">${utils.esc(variantLabel)} · referencia: último e1RM calculable estrictamente anterior a cada sesión</p>${intensity.some(item => item.reps) ? `<ul class="metric-list">${intensity.map(item => `<li>${item.label}: <strong>${item.reps} reps</strong></li>`).join('')}</ul>` : '<p class="text-muted">No hay e1RM de referencia suficiente para clasificar intensidad.</p>'}</section>
                 <section class="card"><h3>RIR a carga comparable</h3>${comparable ? `<p>${comparable.load} kg: RIR medio <strong>${comparable.average_rir}</strong> (${comparable.observations.length} series exactas)</p>` : '<p class="text-muted">Aún no hay suficientes series comparables.</p>'}</section>
                 ${seasonReport ? `<section class="card"><h3>Comparativa de temporada</h3><p class="text-small text-muted">${utils.esc(seasonReport.season.objective)} · ${utils.esc(seasonReport.season.start_date)} a ${utils.esc(seasonReport.season.end_date || '')}</p>${seasonReport.exercises.length ? `<ul class="metric-list">${seasonReport.exercises.map(item => `<li><span>${utils.esc(item.exercise_key)}</span><span>${display(item.metrics.best_e1rm, ' kg')} ${item.previous?.best_e1rm !== null && item.previous?.best_e1rm !== undefined ? `vs ${item.previous.best_e1rm} kg` : ''}</span></li>`).join('')}</ul>` : '<p class="text-muted">Esta temporada no tiene variantes prioritarias.</p>'}</section>` : ''}
                 <section class="card"><h3>Histórico del periodo</h3>${metrics.observations.length ? (() => {
@@ -1209,7 +1216,7 @@ export const ui = {
                             <div class="flex justify-between align-center" style="padding: 12px 0; ${idx < visibleRecords.length - 1 ? 'border-bottom: 1px solid var(--border);' : ''}">
                                 <div>
                                     <div class="font-bold">${utils.esc(r.value)} kg</div>
-                                    <div class="text-small text-muted">${utils.formatDate(r.date)}</div>
+                                    <div class="text-small text-muted">${utils.formatDate(r.date)} · ${confidenceQualityLabel(r.confidence)}</div>
                                 </div>
                                 <div class="text-small">
                                     ${utils.esc(r.load)}kg × ${utils.esc(r.reps)}
@@ -1229,7 +1236,7 @@ export const ui = {
                             <div class="flex justify-between align-center" style="padding: 12px 0; ${idx < monthlySummary.length - 1 ? 'border-bottom: 1px solid var(--border);' : ''}">
                                 <div>
                                     <div class="font-bold">${utils.formatMonth(m.month)}</div>
-                                    <div class="text-small text-muted">${utils.formatDate(m.date)}</div>
+                                    <div class="text-small text-muted">${utils.formatDate(m.date)} · ${confidenceQualityLabel(m.confidence)}</div>
                                 </div>
                                 <div class="text-small">
                                     <span class="rm-badge">${utils.esc(m.value)} kg</span>
@@ -1243,8 +1250,7 @@ export const ui = {
                 <details class="mb-m" open>
                     <summary>🗓️ Sets Recientes (último mes)</summary>
                     <div class="card mt-m">
-                        ${recentSets.length === 0 ? '<p class="text-small text-muted text-center">Sin sets recientes</p>' : ''}
-                        <table class="progress-table">
+                        ${recentSets.length === 0 ? '<p class="text-small text-muted text-center">Sin series de este ejercicio en los últimos 30 días.</p>' : `<div class="table-scroll"><table class="progress-table">
                             <thead>
                                 <tr>
                                     <th>Fecha</th>
@@ -1271,7 +1277,7 @@ export const ui = {
                                     </tr>
                                 `).join('')}
                             </tbody>
-                        </table>
+                        </table></div>`}
                     </div>
                 </details>
 
