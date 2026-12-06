@@ -1250,13 +1250,19 @@ export const actions = {
             return;
         }
 
-        await logic.updateSet(wId, sId, exId, setIndex, {
+        // [REVISIÓN UI 2026-12/MEDIA-1] updateSet ahora devuelve booleano:
+        // si el guard F-2 rechaza (sesión completada) o el ejercicio no
+        // existe, NO se cierra el modal, no se tacha la fila, no hay toast
+        // de éxito ni timer — antes la UI celebraba un guardado que nunca
+        // llegó a la DB (doble toast contradictorio con el 🔒).
+        const ok = await logic.updateSet(wId, sId, exId, setIndex, {
             reps: repsVal,
             load: loadVal,
             rir: (rir === null || rir === undefined) ? null : rir,
             rir_is_open_ended: (rir === null || rir === undefined) ? false : Boolean(state.selectedRIRIsOpenEnded),
             notes: notes
         });
+        if (!ok) return;
         setState({ ...state, setModal: null, selectedRIR: null, selectedRIRIsOpenEnded: false });
         const { ui } = await import('./ui.js');
         ui.closeSetModalOverlay();

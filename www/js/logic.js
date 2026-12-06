@@ -347,10 +347,10 @@ export const logic = {
         if (sessionForGuard?.session_completion?.status === 'completed') {
             const { ui } = await import('./ui.js');
             ui.toast('🔒 La sesión está completada; reábrela para editarla');
-            return;
+            return false; // [REVISIÓN UI 2026-12/MEDIA-1] contrato booleano
         }
         const ex = await logic.getExercise(wId, sId, exId);
-        if (!ex) return;
+        if (!ex) return false; // [REVISIÓN UI 2026-12/MEDIA-1] contrato booleano
         while(ex.execution.sets.length <= setIndex) {
             ex.execution.sets.push({ reps: null, load: null, rir: null, rir_is_open_ended: false, notes: "" });
         }
@@ -403,6 +403,7 @@ export const logic = {
         const db = getDb();
         utils.save(db, backup.auto);
         setDb(db);
+        return true; // [REVISIÓN UI 2026-12/MEDIA-1] contrato booleano: guardado confirmado
     },
     updateExerciseNote: async (wId, sId, exId, text) => {
         const ex = await logic.getExercise(wId, sId, exId);
