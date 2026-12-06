@@ -569,9 +569,17 @@ Los entrenamientos no se tocan.`,confirmText:"Borrar",danger:!0})&&(await f.dele
                 </div>
 
                 ${i?`
-                <button type="button" class="ghost small w-full" data-action="openExerciseHistory" data-ex-key="${c.esc(E.exerciseKey(o))}">
-                    \u{1F4CA} Historial
-                </button>`:`
+                <div class="card">
+                    <div class="flex justify-between align-center mb-m">
+                        <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${c.esc(E.exerciseKey(o))}">
+                            \u{1F4CA} Historial
+                        </button>
+                    </div>
+                    <label class="text-small text-muted mb-m display-block">Recomendaciones</label>
+                    <p class="text-small mb-m">${c.esc(o.recommendations||"")||"\u2014"}</p>
+                    <label class="text-small text-muted mb-m display-block mt-m">Notas del Ejercicio</label>
+                    <p class="text-small">${c.esc(o.notes||"")||"\u2014"}</p>
+                </div>`:`
                 <div class="card">
                     <div class="flex justify-between align-center mb-m">
                         <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${c.esc(E.exerciseKey(o))}">

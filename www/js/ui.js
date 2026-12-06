@@ -930,7 +930,9 @@ export const ui = {
         const totalRows = Math.max(planArr.length, execArr.length);
         const nextEx = await logic.getNextExercise(wId, sId, exId);
         const unassigned = isUnassignedMachine(ex);
-        
+        // [REVISIÓN Chew 2026-12] Sesión completada: recomendaciones y notas
+        // siguen visibles en solo-lectura (antes la tarjeta entera se
+        // ocultaba y en modo consulta se perdía el acceso al dato).
         ui.app.innerHTML = `
             <header>
                 <button class="ghost" data-action="openSession" data-session-id="${utils.esc(sId)}">← Volver</button>
@@ -1011,9 +1013,17 @@ export const ui = {
                     <textarea id="ex_notes_input" rows="3" placeholder="Sensaciones, ajustes..."
                         data-change-action="updateExerciseNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.notes || '')}</textarea>
                 </div>` : `
-                <button type="button" class="ghost small w-full" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
-                    📊 Historial
-                </button>`}
+                <div class="card">
+                    <div class="flex justify-between align-center mb-m">
+                        <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
+                            📊 Historial
+                        </button>
+                    </div>
+                    <label class="text-small text-muted mb-m display-block">Recomendaciones</label>
+                    <p class="text-small mb-m">${utils.esc(ex.recommendations || '') || '—'}</p>
+                    <label class="text-small text-muted mb-m display-block mt-m">Notas del Ejercicio</label>
+                    <p class="text-small">${utils.esc(ex.notes || '') || '—'}</p>
+                </div>`}
 
                 ${!locked && nextEx ? `
                     <button class="primary w-full mt-m" data-action="openExercise" data-exercise-id="${utils.esc(nextEx.exercise_id)}">
