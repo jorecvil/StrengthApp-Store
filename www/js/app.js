@@ -62,10 +62,17 @@ export const init = async () => {
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'hidden') utils.flushSave({ final: true });
                 // FIX [H4]: la API suelta el cerrojo al ocultarse; re-adquirir
-                // sólo si el temporizador sigue corriendo. [AUD26-1/U-8]
+                // sólo si alguien mantiene aún referencia. [AUD26-1/U-8]
+                // [REVISIÓN Chew 2026-12] El gate va sobre wakeLock.refs(),
+                // no sobre el estado del timer: el cerrojo lo puede sostener
+                // sólo la sesión (timer parado) y antes no se readquiría —
+                // la pantalla podía apagarse a mitad del entreno.
                 // `reacquire` no toca el recuento de referencias.
-                else if (document.visibilityState === 'visible' && restTimer.isActive()) {
-                    import('./config.js').then(({ wakeLock }) => wakeLock.reacquire()).catch(() => { /* noop */ });
+                else if (document.visibilityState === 'visible') {
+                    import('./config.js').then(({ wakeLock }) => {
+                        if (wakeLock.refs() > 0) return wakeLock.reacquire();
+                        return null;
+                    }).catch(() => { /* noop */ });
                 }
             });
         }

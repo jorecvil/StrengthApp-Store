@@ -678,6 +678,17 @@ await test('U-8g: la barra de descanso es única y vive a nivel de app', async (
     assert.match(appSrc, /wakeLock\.reacquire\(\)/);
 });
 
+await test('U-8h [REVISIÓN Chew]: el readquire del wakeLock se gatea en refs(), no en el timer', async () => {
+    const fs = await import('node:fs/promises');
+    const appSrc = await fs.readFile(new URL('../www/js/app.js', import.meta.url), 'utf8');
+    // Sólo código: las líneas de comentario se descartan para que una
+    // mención en un comentario no rompa la aserción.
+    const code = appSrc.split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
+    assert.match(code, /wakeLock\.refs\(\) > 0/, 'el gate es wakeLock.refs() > 0');
+    assert.doesNotMatch(code, /restTimer\.isActive\(\)/, 'ya no se gatea en el timer: sesión sola también readquire');
+    assert.match(code, /wakeLock\.reacquire\(\)/, 'seguimos usando reacquire (sin referencias fantasma)');
+});
+
 console.log('--- Backlog 2026-12 S-6: pantalla de ejercicio simplificada ---');
 
 await test('S-6a: la pantalla de ejercicio ya no arrastra Ajustar Plan ni 🗑/⧉ por fila', async () => {
