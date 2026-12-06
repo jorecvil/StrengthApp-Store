@@ -789,4 +789,73 @@ await test('S-6e [REVISIÓN Chew]: en sesión completada las notas/recomendacion
     assert.match(app.innerHTML, /data-change-action="updateExerciseRecommendations"/, 'sesión activa: recomendaciones editables');
 });
 
+await test('S-6f [REVISIÓN Chew]: campos de plan vacíos/iguales ⇒ "sin cambio", sin excepción parcial', async () => {
+    const baseValues = {
+        weekId: 'w1', sessionId: 's1', exerciseId: 'e1',
+        canonical_exercise_id: 'e1', machine_key: 'general',
+        recommendations: ''
+    };
+    const calls = [];
+    const toasts = [];
+    const originalEdit = logic.editExercise;
+    const originalOverride = logic.applyFlatOverride;
+    const originalToast = ui.toast;
+    logic.editExercise = async (...args) => { calls.push(['edit', args]); };
+    logic.applyFlatOverride = async (...args) => { calls.push(['override', args]); };
+    ui.toast = (msg) => { toasts.push(msg); };
+    try {
+        // (a) Los tres campos vacíos (el caso del prellenado vacío:
+        // getResolvedPlan → []). Antes: el guard dejaba pasar '' y
+        // applyFlatOverride lanzaba tras el éxito parcial de editExercise.
+        setDb(baseDb());
+        await actions.submitForm('edit_exercise', { ...baseValues, plan_sets: '', plan_reps: '', plan_load: '' });
+        assert.equal(calls.filter(c => c[0] === 'override').length, 0, 'campos vacíos: no se aplica override');
+        assert.equal(calls.filter(c => c[0] === 'edit').length, 1, 'editExercise sí se aplica');
+        assert.ok(!toasts.some(t => t.includes('⚠️')), `sin error confuso: ${JSON.stringify(toasts)}`);
+
+        // (b) Plan incompleto (un campo vacío): tampoco override.
+        calls.length = 0; toasts.length = 0;
+        await actions.submitForm('edit_exercise', { ...baseValues, plan_sets: '3', plan_reps: '', plan_load: '100' });
+        assert.equal(calls.filter(c => c[0] === 'override').length, 0, 'plan incompleto: sin override');
+        assert.ok(!toasts.some(t => t.includes('⚠️')), 'sin error confuso');
+
+        // (c) Rellenos pero idénticos al prellenado (baseDb: 1×8×80):
+        // no se re-fija un override igual al plan vigente.
+        calls.length = 0; toasts.length = 0;
+        await actions.submitForm('edit_exercise', { ...baseValues, plan_sets: '1', plan_reps: '8', plan_load: '80' });
+        assert.equal(calls.filter(c => c[0] === 'override').length, 0, 'plan sin cambios: no se re-aplica');
+
+        // (d) Rellenos y distintos: el override se aplica (gesto único intacto).
+        calls.length = 0; toasts.length = 0;
+        await actions.submitForm('edit_exercise', { ...baseValues, plan_sets: '3', plan_reps: '5', plan_load: 100 });
+        assert.deepEqual(calls.map(c => c[0]), ['edit', 'override'], 'cambio real de plan: edit + override');
+    } finally {
+        logic.editExercise = originalEdit;
+        logic.applyFlatOverride = originalOverride;
+        ui.toast = originalToast;
+    }
+
+    // Cadena real (sin mocks de logic): ejercicio SIN plan (getResolvedPlan
+    // → []) con campos vacíos ⇒ éxito limpio, nunca "⚠️ Sets debe ser un
+    // número válido" después del guardado.
+    const dbNoPlan = baseDb();
+    const exNoPlan = dbNoPlan.weeks.w1.sessions[0].exercises[0];
+    exNoPlan.baseline = null;
+    exNoPlan.override = null;
+    setDb(dbNoPlan);
+    const toasts2 = [];
+    const originalToast2 = ui.toast;
+    ui.toast = (msg) => { toasts2.push(msg); };
+    try {
+        await actions.submitForm('edit_exercise', {
+            ...baseValues,
+            plan_sets: '', plan_reps: '', plan_load: ''
+        });
+    } finally {
+        ui.toast = originalToast2;
+    }
+    assert.ok(!toasts2.some(t => t.includes('⚠️')), `éxito limpio sin plan prellenado: ${JSON.stringify(toasts2)}`);
+    assert.ok(toasts2.some(t => t.includes('Guardado')), 'el guardado se confirma');
+});
+
 console.log(`Backlog 2026-12: ${passed} regresiones superadas`);

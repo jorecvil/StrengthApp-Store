@@ -240,9 +240,24 @@ export const actions = {
                 // [AUD26-1/S-6] Si los campos de plan vienen rellenos (vienen
                 // prellenados con el plan vigente), se aplica el override:
                 // editar el ejercicio y ajustar el plan son un solo gesto.
+                // [REVISIÓN Chew 2026-12] Un campo vacío ('') NO es un plan:
+                // antes el guard lo dejaba pasar y applyFlatOverride lanzaba
+                // ("Sets debe ser un número válido") DESPUÉS de que
+                // editExercise ya se hubiera aplicado — éxito parcial + error
+                // confuso. Vacío/inválido ⇒ "sin cambio de plan". Y aunque
+                // los tres lleguen rellenos, sólo se aplica si difieren del
+                // prellenado (evitar fijar un override idéntico al vigente).
                 const planValues = [values.plan_sets, values.plan_reps, values.plan_load];
-                if (planValues.every((v) => v !== null && v !== undefined)) {
-                    await logic.applyFlatOverride(values.weekId, values.sessionId, values.exerciseId, values.plan_sets, values.plan_reps, values.plan_load);
+                const planFilled = planValues.every((v) => v !== null && v !== undefined && utils.parseDecimal(v) !== null);
+                if (planFilled) {
+                    const ex = await logic.getExercise(values.weekId, values.sessionId, values.exerciseId);
+                    const planArr = ex ? logic.getResolvedPlan(ex) : [];
+                    const lastPlan = planArr.length > 0 ? planArr[planArr.length - 1] : { reps: '', load: '' };
+                    const prefill = [String(planArr.length || ''), String(lastPlan.reps ?? ''), String(lastPlan.load ?? '')];
+                    const changed = planValues.some((v, i) => String(v).trim() !== prefill[i].trim());
+                    if (changed) {
+                        await logic.applyFlatOverride(values.weekId, values.sessionId, values.exerciseId, values.plan_sets, values.plan_reps, values.plan_load);
+                    }
                 }
             } else if (formId === 'delete_exercise') {
                 await logic.deleteExercise(values.weekId, values.sessionId, values.exerciseId);
