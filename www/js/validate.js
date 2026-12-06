@@ -341,7 +341,10 @@ export const validate = {
                 // timestamp: un backup antiguo o un plan externo ganarían el LWW
                 // contra ediciones locales recientes. Sin modified_at el lado se
                 // trata como "perdido" en pickLatest (gana el local con timestamp).
-                modified_at: s.modified_at || null
+                // [REVISIÓN Chew 2026-12] F-8 también a nivel SESIÓN: basura →
+                // null. pickLatest ya lo perdía vía Date-parse, pero por
+                // consistencia con semana/ejercicio/serie se normaliza aquí.
+                modified_at: validate.timestamp(s.modified_at)
             };
         });
 

@@ -483,17 +483,24 @@ await test('F-8: timestamps basura se normalizan a null al sanear', async () => 
         sessions: [{
             session_id: 's8', title: 'Día',
             session_completion: { status: 'completed', started_at: 'basura', completed_at: '2026-12-01T10:00:00.000Z' },
+            modified_at: 'basura-sesion', // [REVISIÓN Chew] F-8 también a nivel sesión
             exercises: [{
                 exercise_id: 'e8', name: 'Ej',
                 execution: { sets: [{ reps: 8, load: 80, completed_at: 'tampoco-es-fecha' }] },
                 completion: { status: 'completed', completed_at: 'mu' },
                 modified_at: 'x'
             }]
+        }, {
+            session_id: 's8b', title: 'Día 2',
+            modified_at: '2026-12-01T08:00:00.000Z', // válido: se conserva
+            exercises: []
         }]
     });
     const s = week.sessions[0];
     assert.equal(s.session_completion.started_at, null, 'started_at basura → null');
     assert.equal(s.session_completion.completed_at, '2026-12-01T10:00:00.000Z', 'los timestamps válidos se conservan');
+    assert.equal(s.modified_at, null, '[REVISIÓN Chew] modified_at basura de sesión → null');
+    assert.equal(week.sessions[1].modified_at, '2026-12-01T08:00:00.000Z', '[REVISIÓN Chew] modified_at válido de sesión se conserva');
     const ex = s.exercises[0];
     assert.equal(ex.completion.completed_at, null);
     assert.equal(ex.execution.sets[0].completed_at, null);
