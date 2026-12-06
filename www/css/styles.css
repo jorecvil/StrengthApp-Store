@@ -11,6 +11,12 @@
     --covae-green: #173d35;
     --covae-green-dark: #112e29;
     --covae-green-soft: #dceae5;
+    /* [REVISIÓN UI 2026-12/ALTA-1] Tinta explícita para sobre --covae-green.
+       El bloque COVAE pisa el fondo de .check-btn.done con verde oscuro pero
+       heredaba el color de U-10 (--accent-text = #191c1b en dark) → 1.43:1.
+       Blanco sobre #173d35 = 11.96:1 en los dos temas (el verde no se
+       redefine en dark; token único). */
+    --covae-on-green: #ffffff;
     --covae-stone: #e8e3d8;
     --covae-copper: #8a5a2b;
     --covae-graphite: #191c1b;
@@ -981,6 +987,9 @@ button.check-btn:hover {
 
 button.check-btn.done {
     background: var(--covae-green);
+    /* [REVISIÓN UI 2026-12/ALTA-1] Color EXPLÍCITO: sin él el bloque heredaba
+       --accent-text (tinta oscura en dark) → 1.43:1 sobre este verde. */
+    color: var(--covae-on-green);
     border-color: var(--covae-green);
     box-shadow: 0 4px 12px rgba(23, 61, 53, .32);
 }
