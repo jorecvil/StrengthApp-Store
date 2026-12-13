@@ -245,6 +245,10 @@ header h1 {
 header h3 {
     font-size: 1.2rem;
     font-weight: 700;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* --- SISTEMA COMPLETO DE BOTONES (EL ELEMENTO PRINCIPAL) --- */
@@ -469,6 +473,7 @@ button.fab:active {
     margin-bottom: 14px;
     transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
+.card h2, .card h3, .container > h2 { min-width: 0; overflow-wrap: anywhere; }
 
 .card.active {
     border-left: 4.5px solid var(--accent);
@@ -722,6 +727,8 @@ input:disabled, textarea:disabled {
     border-bottom: 1px solid var(--border);
 }
 .set-row:last-child { border-bottom: none; }
+.set-row-inputs { min-width: 0; }
+.set-row-inputs .stat-input { min-width: 0; flex: 1; }
 .set-row.header {
     font-size: 0.75rem;
     text-transform: uppercase;
@@ -746,28 +753,30 @@ input:disabled, textarea:disabled {
     top: 0;
     left: 0;
     width: 100%;
-    height: 100%;
+    height: 100dvh;
     background: rgba(15, 23, 42, 0.65);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
-    z-index: 200;
+    z-index: 270;
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 16px;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 .modal-content {
     background: var(--bg-card);
     width: 100%;
     max-width: 480px;
-    max-height: 88vh;
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
     border-radius: var(--radius-lg);
     padding: 24px;
     box-shadow: var(--shadow-lg);
     border: 1px solid var(--border);
 }
+.set-modal-fields > div { min-width: 0; }
+.set-modal-fields .ai-btn { flex: 0 0 48px; }
 
 .comparison-box {
     background: var(--bg-input);
@@ -814,6 +823,8 @@ input:disabled, textarea:disabled {
        fijo cae en la franja de gestos. Respetar el inset inferior. */
     bottom: calc(24px + env(safe-area-inset-bottom));
     left: 50%;
+    max-width: calc(100vw - 32px);
+    width: max-content;
     transform: translateX(-50%);
     background: var(--text-main);
     color: var(--bg-card);
@@ -910,6 +921,9 @@ input:disabled, textarea:disabled {
     box-shadow: var(--shadow-lg);
     z-index: 250;
 }
+.rest-timer button { min-width: 48px; }
+body:has(.rest-timer.active:not([hidden])) .container { padding-bottom: 165px; }
+body:has(.rest-timer.active:not([hidden])) #toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 /* [AUD26-1/U-1] El estilo de autor `display:flex` ganaba a la regla UA
    `[hidden]{display:none}`: la barra de descanso quedaba SIEMPRE visible
    tapando contenido y toasts. Forzar el ocultado cuando render la marca hidden. */
@@ -1119,6 +1133,10 @@ textarea:focus {
     color: var(--text-muted);
 }
 .calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.analytics-season-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.analytics-season-toolbar > strong { min-width: 0; overflow-wrap: anywhere; }
+.analytics-season-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.analytics-season-actions button { min-width: 0; }
 .legend-dot {
     width: 11px;
     height: 11px;
@@ -1129,6 +1147,34 @@ textarea:focus {
 .legend-dot.planned { border-color: var(--accent); }
 .legend-dot.done { background: var(--accent); border-color: var(--accent); }
 .legend-dot.overdue { border-color: var(--warning); background: var(--warning-bg); }
+
+@media (max-width: 420px) {
+    .container { padding-inline: 16px; }
+    .card { padding-inline: 16px; }
+    header { gap: 8px; padding-inline: 16px; }
+    header > .flex, header > button { flex-shrink: 0; }
+    .set-row { grid-template-columns: 30px minmax(0, 1fr) 48px; }
+    .set-row.header > :nth-child(3), .set-row.header > :nth-child(4) { display: none; }
+    .set-row:not(.header) > .set-row-inputs { grid-column: 2 / 4; grid-row: 2; }
+    .set-row:not(.header) > :last-child { grid-column: 3; grid-row: 1; }
+    .rir-selector { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .rest-timer {
+        width: calc(100vw - 24px);
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px 12px;
+        border-radius: var(--radius-lg);
+    }
+    .rest-timer > .flex { justify-content: flex-end; }
+    .rest-timer-presets { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .rest-timer-presets button { width: 100%; }
+    body:has(.rest-timer.active:not([hidden])) #toast { bottom: calc(140px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 360px) {
+    .set-modal-fields { flex-direction: column; }
+    .set-modal-fields > div { width: 100%; }
+}
 
 /* --- ADAPTATIVO (Tier 2/3 Play): plegable desplegado / tablet / ventana desktop ---
    Ver docs/AUDITORIA-TIER3-PLAY-2026-12.md y docs/FASE-A-BREAKPOINTS-PROPUESTA-2026-12.md.

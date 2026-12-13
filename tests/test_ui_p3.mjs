@@ -143,6 +143,34 @@ await test('la sesión en curso muestra el tiempo transcurrido', async () => {
     assert.match(app.innerHTML, /Tiempo:/);
 });
 
+await test('la sesión deja la exportación fuera de la cabecera estrecha', async () => {
+    setDb(JSON.parse(JSON.stringify(db)));
+    setState({ ...getState(), view: 'session', activeWeekId: 'w1', activeSessionId: 's1' });
+    await ui.renderSession();
+    const header = app.innerHTML.split('</header>')[0];
+    assert.doesNotMatch(header, /data-action="exportSession"/);
+    assert.match(app.innerHTML, /data-action="exportSession"[^>]*>Exportar día<\/button>/);
+});
+
+await test('Planes conserva el acceso al calendario con un botón compacto etiquetado', async () => {
+    setDb(JSON.parse(JSON.stringify(db)));
+    setState({ ...getState(), view: 'planes' });
+    await ui.renderPlanes();
+    assert.match(app.innerHTML, /class="icon-btn secondary" data-action="openCalendar" aria-label="Abrir calendario"/);
+});
+
+await test('cada campo de la fila de serie tiene nombre accesible y el modal agrupa los campos', async () => {
+    setDb(JSON.parse(JSON.stringify(db)));
+    setState({ ...getState(), view: 'exercise', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: 'e1', setModal: null });
+    await ui.renderExercise();
+    assert.match(app.innerHTML, /class="flex gap-s set-row-inputs"/);
+    assert.match(app.innerHTML, /aria-label="Repeticiones de la serie 1"/);
+    assert.match(app.innerHTML, /aria-label="Carga en kg de la serie 1"/);
+    setState({ ...getState(), setModal: { wId: 'w1', sId: 's1', exId: 'e1', setIndex: 0 } });
+    await ui.renderSetModal();
+    assert.match(app.innerHTML, /class="flex gap-s mb-m set-modal-fields"/);
+});
+
 await test('series gestionables: 🗑/⧉ viven en el modal de serie (S-6) y la sesión cerrada ofrece reabrir', async () => {
     const clone = () => JSON.parse(JSON.stringify(db));
     const openDb = clone();

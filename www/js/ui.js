@@ -604,7 +604,7 @@ export const ui = {
                 <button type="button" class="ghost" data-action="goHome" aria-label="Volver al inicio">← Volver</button>
                 <h3>Mis Planes</h3>
                 <div class="flex gap-s">
-                    <button type="button" class="secondary small" data-action="openCalendar" aria-label="Abrir calendario">📅 Calendario</button>
+                    <button type="button" class="icon-btn secondary" data-action="openCalendar" aria-label="Abrir calendario">📅</button>
                     <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
                 </div>
             </header>
@@ -847,7 +847,6 @@ export const ui = {
                 <button class="ghost" data-action="openWeek" data-week-id="${utils.esc(wId)}">← Semana</button>
                 <h3>${utils.esc(s.title || 'Sesión')}</h3>
                 <div class="flex gap-s">
-                    <button class="secondary small" data-action="exportSession" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" aria-label="Exportar día en JSON">JSON</button>
                     <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
                 </div>
             </header>
@@ -858,6 +857,7 @@ export const ui = {
                         <button type="button" class="ghost small" data-action="editSession">✎ Editar</button>
                     </div>
                     <p class="text-small text-muted">Duración: ~${utils.esc(s.estimated_duration_min || '?')} min · Objetivo: ${utils.esc(s.goal_summary || '—')}${!locked && s.session_completion.started_at ? ` · Tiempo: <span id="session_chrono">${ui.formatElapsed(s.session_completion.started_at)}</span>` : ''}</p>
+                    <button type="button" class="ghost small mb-s" data-action="exportSession" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" aria-label="Exportar día en JSON">Exportar día</button>
                     <label class="text-small text-muted display-block">Fecha programada
                         <input type="date" value="${utils.esc(s.scheduled_date || '')}" data-change-action="updateScheduledDate" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}">
                     </label>
@@ -982,11 +982,13 @@ export const ui = {
                                 <span style="font-size:1.1rem; font-weight:700">${utils.esc(p.reps)}</span>
                                 <span class="text-small text-muted">${utils.esc(p.load)}</span>
                             </div>
-                            <div class="flex gap-s">
+                            <div class="flex gap-s set-row-inputs">
                                 <input type="text" inputmode="numeric" enterkeyhint="next" id="reps_${i}" class="stat-input" placeholder="Reps"
+                                    aria-label="Repeticiones de la serie ${i + 1}"
                                     value="${utils.esc(showReps)}" ${locked ? 'disabled' : ''}
                                     ${locked ? '' : `data-change-action="updateSetReps" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}"`}>
                                 <input type="text" inputmode="decimal" enterkeyhint="done" id="load_${i}" class="stat-input" placeholder="Kg"
+                                    aria-label="Carga en kg de la serie ${i + 1}"
                                     value="${utils.esc(showLoad)}" ${locked ? 'disabled' : ''}
                                     ${locked ? '' : `data-change-action="updateSetLoad" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}"`}>
                             </div>
@@ -1102,7 +1104,7 @@ export const ui = {
         ui.app.innerHTML = `
             <header><button type="button" class="ghost" data-action="goHome">← Inicio</button><h3>Análisis de Esfuerzo</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button></header>
             <main class="container analytics-view">
-                <section class="card"><div class="flex justify-between align-center"><strong>${activeSeason ? utils.esc(activeSeason.name) : 'Sin temporada activa'}</strong><div class="flex gap-s"><button type="button" class="secondary small" data-action="createSeason">${activeSeason ? 'Nueva' : 'Crear'} temporada</button>${activeSeason ? '<button type="button" class="ghost small" data-action="closeActiveSeason">Cerrar</button>' : ''}<button type="button" class="ghost small" data-action="manageSeasons">Gestionar</button></div></div>${activeSeason ? `<button type="button" class="ghost small mt-m" data-action="exportSeasonJSON" data-season-id="${utils.esc(activeSeason.season_id)}">Exportar resumen</button>` : ''}</section>
+                <section class="card"><div class="analytics-season-toolbar"><strong>${activeSeason ? utils.esc(activeSeason.name) : 'Sin temporada activa'}</strong><div class="analytics-season-actions"><button type="button" class="secondary small" data-action="createSeason">${activeSeason ? 'Nueva' : 'Crear'} temporada</button>${activeSeason ? '<button type="button" class="ghost small" data-action="closeActiveSeason">Cerrar</button>' : ''}<button type="button" class="ghost small" data-action="manageSeasons">Gestionar</button></div></div>${activeSeason ? `<button type="button" class="ghost small mt-m" data-action="exportSeasonJSON" data-season-id="${utils.esc(activeSeason.season_id)}">Exportar resumen</button>` : ''}</section>
                 <label class="text-small text-muted">Periodo<select data-change-action="selectAnalyticsPeriod">${periods.map(([id, label, disabled]) => `<option value="${utils.esc(id)}" ${disabled ? 'disabled' : ''} ${id === period && !disabled ? 'selected' : ''}>${utils.esc(label)}${disabled ? ' (crea una temporada)' : ''}</option>`).join('')}</select></label>
                 <label class="text-small text-muted">Variante<select data-change-action="selectAnalyticsVariant">${variants.length ? variants.map(item => `<option value="${utils.esc(item.exercise_key)}" ${item.exercise_key === selected ? 'selected' : ''}>${utils.esc(item.display_name)}${item.equipment_name !== 'General' ? ` (${utils.esc(item.equipment_name)})` : ''}</option>`).join('') : '<option>Sin series completadas</option>'}</select></label>
                 <section class="analytics-grid" aria-label="Resumen del periodo">
@@ -1732,7 +1734,7 @@ export const ui = {
                         ${!previousSet && lastHistory ? `<div class="flex justify-between text-small mt-s"><span>Último registro</span><strong>${utils.esc(formatContextSet(lastHistory))}</strong></div>` : ''}
                     </div>
                     <div class="card mt-m">
-                        <div class="flex gap-s mb-m">
+                        <div class="flex gap-s mb-m set-modal-fields">
                             <div class="flex-col w-full">
                                 <label for="modal_reps" class="text-small text-muted mb-m">Reps</label>
                                 <input id="modal_reps" type="text" inputmode="numeric" enterkeyhint="next" value="${utils.esc(reps)}">

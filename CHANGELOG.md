@@ -2,6 +2,31 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [1.1.1] — Manejabilidad en pantalla de móvil (2026-12-13)
+
+Revisión de la visualización a 320/360/393 px en navegador (Chromium headless,
+las ocho vistas + modal de serie + barra de descanso), con texto ampliado al
+125 %.
+
+### Corregido
+
+- **Cabeceras sin desbordar**: en sesión el botón «JSON» pasa al cuerpo como
+  «Exportar día»; en Planes el acceso al calendario es un botón de icono con
+  `aria-label`; los controles de temporada de Análisis se reordenan solos.
+- **Fila de serie en pantallas estrechas**: los campos Reps/Kg pasaban a ~34 px
+  de ancho; ahora ocupan toda la fila (~103 px a 320 px) y el ✔ conserva 48 px.
+- **Barra de descanso**: a 320 px sobresalía por ambos lados y sus botones
+  quedaban por debajo de 48 px; ahora se adapta al ancho con controles de 48 px
+  y el contenido reserva espacio para que no quede tapado.
+- **Modal de serie**: respeta las áreas seguras, se desplaza hasta «Guardar»
+  con el teclado abierto y apila Reps/Carga por debajo de 360 px.
+
+### Añadido
+
+- Nombres accesibles en los campos de cada serie (`aria-label` por fila).
+- Regresiones en `tests/test_ui_p3.mjs` para la cabecera de sesión, el acceso
+  al calendario y las etiquetas de la fila de serie.
+
 ## [Unreleased] — Opción D: e1RM visible con etiqueta de fiabilidad (2026-12-06)
 
 Historial y Análisis mostraban "—" en e1RM/récords/resumen mensual para quien
