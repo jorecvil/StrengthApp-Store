@@ -168,7 +168,9 @@ await test('cada campo de la fila de serie tiene nombre accesible y el modal agr
     assert.match(app.innerHTML, /aria-label="Carga en kg de la serie 1"/);
     setState({ ...getState(), setModal: { wId: 'w1', sId: 's1', exId: 'e1', setIndex: 0 } });
     await ui.renderSetModal();
-    assert.match(app.innerHTML, /class="flex gap-s mb-m set-modal-fields"/);
+    // [SET-MODAL-COMPACTO] La fila de campos pasó de flex a grid de 3 columnas
+    // (Reps | Carga | ✨) para que Reps y Carga midan lo mismo.
+    assert.match(app.innerHTML, /class="set-modal-fields"/);
 });
 
 await test('series gestionables: 🗑/⧉ viven en el modal de serie (S-6) y la sesión cerrada ofrece reabrir', async () => {

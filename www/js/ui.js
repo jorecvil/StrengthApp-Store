@@ -43,12 +43,12 @@ const PAGE_SIZE = 20;
 // explícito evita la pérdida silenciosa al tocar el margen por accidente.
 // [AUD26-1/S-1] Un solo "Guardar": el RIR es opcional (sin selección se
 // guarda rir:null); tocar de nuevo un RIR seleccionado lo quita.
+// [SET-MODAL-COMPACTO] El Cancelar pasa a ser el ✕ de la fila de título
+// (mismo data-action, protección U-3 intacta); abajo queda solo el CTA
+// principal para que el modal quepa sin scroll en pantallas de móvil.
 const setModalActionsHtml = () => `
     <button type="button" class="primary w-full" data-action="saveSet">
         ✓ Guardar
-    </button>
-    <button type="button" class="ghost w-full" data-action="closeSetModal">
-        Cancelar
     </button>`;
 
 // [AUD26-1/S-2] El estado de una sesión se muestra en español (el modelo
@@ -1720,7 +1720,15 @@ export const ui = {
         const modalHtml = `
             <div class="modal-overlay" data-action="closeSetModalOnOverlay">
                 <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="set_modal_title" tabindex="-1">
-                    <h3 id="set_modal_title">✓ Guardar Set ${setIndex + 1} de ${totalSets}</h3>
+                    <div class="set-modal-title-row">
+                        <h3 id="set_modal_title">Set ${setIndex + 1} de ${totalSets}</h3>
+                        <div class="set-modal-title-actions">
+                            ${!locked ? `
+                            <button type="button" class="icon-btn ghost" data-action="deleteSetFromModal" aria-label="Eliminar serie ${setIndex + 1}" title="Eliminar">🗑</button>
+                            <button type="button" class="icon-btn ghost" data-action="duplicateSetFromModal" aria-label="Duplicar serie ${setIndex + 1}" title="Duplicar">⧉</button>` : ''}
+                            <button type="button" class="icon-btn ghost" data-action="closeSetModal" aria-label="Cancelar" title="Cancelar">✕</button>
+                        </div>
+                    </div>
                     <div class="card mt-m">
                         <div class="flex justify-between align-center mb-s">
                             <span class="text-small text-muted">Contexto</span>
@@ -1734,23 +1742,21 @@ export const ui = {
                         ${!previousSet && lastHistory ? `<div class="flex justify-between text-small mt-s"><span>Último registro</span><strong>${utils.esc(formatContextSet(lastHistory))}</strong></div>` : ''}
                     </div>
                     <div class="card mt-m">
-                        <div class="flex gap-s mb-m set-modal-fields">
-                            <div class="flex-col w-full">
+                        <div class="set-modal-fields">
+                            <div class="flex-col">
                                 <label for="modal_reps" class="text-small text-muted mb-m">Reps</label>
                                 <input id="modal_reps" type="text" inputmode="numeric" enterkeyhint="next" value="${utils.esc(reps)}">
                             </div>
-                            <div class="flex-col w-full">
+                            <div class="flex-col">
                                 <label for="modal_load" class="text-small text-muted mb-m">Carga (kg)</label>
-                                <div class="flex gap-s">
-                                    <input id="modal_load" type="text" inputmode="decimal" enterkeyhint="go" value="${utils.esc(load)}">
-                                    <button type="button" class="icon-btn ghost ai-btn" data-action="aiSuggestLoad" title="Sugerir carga con IA local" aria-label="Sugerir carga con IA local">✨</button>
-                                </div>
+                                <input id="modal_load" type="text" inputmode="decimal" enterkeyhint="go" value="${utils.esc(load)}">
                             </div>
+                            <button type="button" class="icon-btn ghost ai-btn" data-action="aiSuggestLoad" title="Sugerir carga con IA local" aria-label="Sugerir carga con IA local">✨</button>
                         </div>
                     </div>
                     <div class="card">
-                        <label id="rir_group_label" class="text-small text-muted mb-m display-block">¿Cuántas repeticiones te quedaban? (RIR · opcional — toca de nuevo para quitarlo)</label>
-                        <div class="rir-selector" role="group" aria-labelledby="rir_group_label">
+                        <label id="rir_group_label" class="text-small text-muted mb-m display-block">¿Cuántas repeticiones te quedaban? (RIR · opcional)</label>
+                        <div class="rir-selector" role="group" aria-labelledby="rir_group_label" title="Toca de nuevo el valor seleccionado para quitarlo">
                             <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 0 && !set.rir_is_open_ended ? 'selected' : '') : (selectedRIR === 0 && !selectedRIRIsOpenEnded ? 'selected' : '')}" data-action="selectRIR" data-rir="0" aria-pressed="${(set.rir !== null && set.rir !== undefined) ? (set.rir === 0 && !set.rir_is_open_ended) : (selectedRIR === 0 && !selectedRIRIsOpenEnded)}">0</button>
                             <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 1 ? 'selected' : '') : (selectedRIR === 1 ? 'selected' : '')}" data-action="selectRIR" data-rir="1" aria-pressed="${(set.rir !== null && set.rir !== undefined) ? (set.rir === 1) : (selectedRIR === 1)}">1</button>
                             <button type="button" class="rir-btn ${(set.rir !== null && set.rir !== undefined) ? (set.rir === 2 ? 'selected' : '') : (selectedRIR === 2 ? 'selected' : '')}" data-action="selectRIR" data-rir="2" aria-pressed="${(set.rir !== null && set.rir !== undefined) ? (set.rir === 2) : (selectedRIR === 2)}">2</button>
@@ -1768,11 +1774,6 @@ export const ui = {
                         <label for="modal_notes" class="text-small text-muted mb-m display-block">Nota (opcional)</label>
                         <textarea id="modal_notes" rows="2" placeholder="Técnica, sensaciones...">${utils.esc(set.notes || '')}</textarea>
                     </div>
-                    ${!locked ? `
-                    <div class="flex gap-s mt-m">
-                        <button type="button" class="ghost w-full" data-action="deleteSetFromModal" aria-label="Eliminar serie ${setIndex + 1}">🗑 Eliminar</button>
-                        <button type="button" class="ghost w-full" data-action="duplicateSetFromModal" aria-label="Duplicar serie ${setIndex + 1}">⧉ Duplicar</button>
-                    </div>` : ''}
                     <div class="set-modal-actions flex-col gap-s mt-m">
                         ${setModalActionsHtml()}
                     </div>

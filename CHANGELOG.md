@@ -2,6 +2,36 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [Unreleased] — Modal de serie compacto y sin desbordes (2026-12-14)
+
+Corrección de la pantalla de guardado de serie (captura de Jorge 2026-12-13):
+la fila RIR desbordaba la tarjeta («4+» fuera del borde) entre ~421 y ~475 px,
+los campos Reps/Carga medían distinto (el botón ✨ de IA restaba 56 px a Carga)
+y el modal exigía scroll en móvil (~1040 px de contenido en ~766 px visibles).
+
+### Corregido
+
+- **Fila RIR sin desbordar**: `repeat(6, 1fr)` no permitía encoger las columnas
+  por debajo de su min-content; ahora `repeat(6, minmax(0, 1fr))` + `min-width: 0`
+  en los botones. El «4+» ya no se sale de la tarjeta.
+- **Reps y Carga con el mismo ancho**: el botón ✨ pasa a ser la tercera columna
+  de una grid `1fr 1fr 48px`; antes restaba 56 px al campo de Carga.
+- **El modal cabe sin scroll en móvil**: de ~1040 px a ~680 px de contenido a
+  360×800. El Cancelar pasa a un ✕ en la fila de título (mismo `closeSetModal`,
+  protección U-3 intacta) y 🗑/⧉ suben a esa fila; paddings y márgenes reducidos.
+
+### Cambiado
+
+- Etiqueta RIR acortada a «¿Cuántas repeticiones te quedaban? (RIR · opcional)»;
+  la pista «toca de nuevo para quitarlo» vive en el atributo `title` del grupo.
+- El título del modal pasa de «✓ Guardar Set X de Y» a «Set X de Y» (el CTA
+  «✓ Guardar» ya indica la acción).
+
+### Añadido
+
+- Regresiones en `tests/test_set_modal_compacto.mjs` (grid RIR con minmax, grid
+  de 3 columnas, fila de título ✕/🗑/⧉, solo-lectura en sesión completada).
+
 ## [1.1.1] — Manejabilidad en pantalla de móvil (2026-12-13)
 
 Revisión de la visualización a 320/360/393 px en navegador (Chromium headless,

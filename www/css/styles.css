@@ -410,11 +410,16 @@ button.check-btn.done {
 /* 8. Botones del Selector de RIR (Fallo / Reserva) */
 .rir-selector {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    /* [SET-MODAL-COMPACTO] minmax(0,1fr): las columnas pueden encogerse por
+       debajo de su min-content. Con repeat(6, 1fr) los botones no encogían y
+       la fila desbordaba la tarjeta entre ~421 y ~475 px (el «4+» se salía
+       por el borde derecho — captura de Jorge 2026-12-13). */
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
-    margin: 14px 0;
+    margin: 8px 0;
 }
 button.rir-btn {
+    min-width: 0;
     min-height: 48px;
     font-size: 1.1rem;
     font-weight: 700;
@@ -775,8 +780,35 @@ input:disabled, textarea:disabled {
     box-shadow: var(--shadow-lg);
     border: 1px solid var(--border);
 }
-.set-modal-fields > div { min-width: 0; }
-.set-modal-fields .ai-btn { flex: 0 0 48px; }
+/* [SET-MODAL-COMPACTO] Fila de título: identificador + ✕/🗑/⧉ como iconos.
+   El Cancelar de ancho completo y la fila Eliminar/Duplicar ocupaban ~120 px
+   de alto; ahora viven arriba y el modal gana espacio para el contenido. */
+.set-modal-title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.set-modal-title-row h3 { margin: 0; }
+.set-modal-title-actions { display: flex; gap: 2px; }
+/* [SET-MODAL-COMPACTO] Reps y Carga con el mismo ancho: ✨ pasa a ser la
+   tercera columna de la grid (antes restaba 56 px al campo de Carga y los
+   campos medían 150 vs 94 px a 432 px de viewport). */
+.set-modal-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px;
+    gap: 8px;
+    align-items: end;
+    margin-bottom: 4px;
+}
+.set-modal-fields label { margin-bottom: 8px; }
+/* [SET-MODAL-COMPACTO] El modal de serie pasa de ~1040 px a ~700 px de
+   contenido: cabe sin scroll en móvil (pedido de Jorge 2026-12-13). Se recortan
+   paddings y márgenes (no el tamaño de los controles, que se mantienen ≥48 px
+   de diana táctil) y las etiquetas de tarjeta pasan de 16 px a 8 px de aire. */
+.modal-content[aria-labelledby="set_modal_title"] { padding: 14px 18px; }
+.modal-content[aria-labelledby="set_modal_title"] .card { padding: 10px 16px; margin-bottom: 8px; }
+.modal-content[aria-labelledby="set_modal_title"] .mt-m { margin-top: 8px; }
+.modal-content[aria-labelledby="set_modal_title"] .card > label { margin-bottom: 8px; }
+/* La nota «RIR 4 (histórico)» es el único <p> del modal; con el margen por
+   defecto (<p>) sumaba altura suficiente para desbordar 6-7 px en el peor
+   caso. Se compacta para que la nota histórica tampoco exija scroll. */
+.modal-content[aria-labelledby="set_modal_title"] .card p { margin: 4px 0; }
 
 .comparison-box {
     background: var(--bg-input);
@@ -1171,10 +1203,9 @@ textarea:focus {
     body:has(.rest-timer.active:not([hidden])) #toast { bottom: calc(140px + env(safe-area-inset-bottom)); }
 }
 
-@media (max-width: 360px) {
-    .set-modal-fields { flex-direction: column; }
-    .set-modal-fields > div { width: 100%; }
-}
+/* [SET-MODAL-COMPACTO] Desaparece el apilado vertical de Reps/Carga a
+   ≤360 px: la grid de 3 columnas cabe desde 320 px (inputs de ~80 px,
+   suficientes para números) y ahorra ~93 px de alto al modal. */
 
 /* --- ADAPTATIVO (Tier 2/3 Play): plegable desplegado / tablet / ventana desktop ---
    Ver docs/AUDITORIA-TIER3-PLAY-2026-12.md y docs/FASE-A-BREAKPOINTS-PROPUESTA-2026-12.md.
