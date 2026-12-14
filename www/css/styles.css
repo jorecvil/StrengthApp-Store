@@ -224,7 +224,10 @@ header {
        cabecera BAJO la barra de estado/hueco de cámara al hacer scroll. */
     top: env(safe-area-inset-top);
     background: var(--bg-body);
-    padding: 14px 20px;
+    /* [HEADER-COMPACTO] 14px → 6px de aire vertical: la barra pasa de ~76 px
+       a ~57 px (alto de toolbar estándar) y el contenido gana espacio
+       (pedido de Jorge 2026-12-14, «más compacto»). */
+    padding: 6px 20px;
     z-index: 90;
     display: flex;
     justify-content: space-between;
@@ -249,6 +252,28 @@ header h3 {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* [HEADER-COMPACTO] «← Volver» y la acción del header («Marcar Fin»…) con
+   aspecto de botón: superficie y borde sutiles para que se lean como acción
+   pulsable y no como texto suelto. Se excluye .icon-btn (el toggle de tema ya
+   es un botón circular). La diana táctil se mantiene en 48 px (AUD26-1/S-9):
+   lo compacto lo aporta el padding del header, no un botón más bajo. */
+header button.ghost:not(.icon-btn) {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    color: var(--text-main);
+    padding: 8px 16px;
+    /* [HEADER-COMPACTO] Diana 48 → 44 px (pedido de Jorge 2026-12-14): sigue
+       siendo diana táctil válida (mínimo 44 px, Apple HIG) pero la barra baja
+       a ~57 px. Sólo a los chips del header, no al resto de botones. */
+    min-height: 44px;
+}
+header button.ghost:not(.icon-btn):hover {
+    background: var(--bg-card-hover);
+    border-color: var(--secondary-border);
+    color: var(--text-main);
 }
 
 /* --- SISTEMA COMPLETO DE BOTONES (EL ELEMENTO PRINCIPAL) --- */
@@ -748,8 +773,13 @@ input:disabled, textarea:disabled {
     display: flex;
     flex-direction: column;
     border-right: 1px solid var(--border);
-    padding-right: 10px;
-    text-align: right;
+    /* [PLAN-CENTRADO] Jorge 2026-12-14: los valores (reps/carga) van CENTRADOS
+       bajo la cabecera «Plan» (que ya lo está) y alineados con la columna #
+       (también centrada). Antes iban a la derecha (text-align:right +
+       padding-right), así que la cabecera no caía sobre ellos y el bloque parecía
+       desconfigurado. Se quita padding-right para que el centrado coincida exacto
+       con el de la cabecera (mismo ancho de caja). */
+    text-align: center;
 }
 
 /* --- MODALES Y OVERLAYS --- */
@@ -1185,10 +1215,14 @@ textarea:focus {
     .card { padding-inline: 16px; }
     header { gap: 8px; padding-inline: 16px; }
     header > .flex, header > button { flex-shrink: 0; }
-    .set-row { grid-template-columns: 30px minmax(0, 1fr) 48px; }
+    /* [SET-ROW-UNA-LINEA] Jorge 2026-12-14: cada serie ocupa UNA sola línea
+       (# · PLAN · valores reales · ✓). Antes la grid se rompía en 3 columnas y
+       `.set-row-inputs` saltaba a grid-row:2 (debajo del plan), así cada serie
+       ocupaba dos líneas y parecía desconfigurado. Ahora 4 columnas ajustadas a
+       móvil; la del ✓ se queda en 48 px (diana táctil) y los inputs con
+       minmax(0,…) + min-width:0 se encogen sin desbordar hasta 320 px. */
+    .set-row { grid-template-columns: 28px minmax(0, 0.8fr) minmax(0, 1.6fr) 48px; gap: 8px; }
     .set-row.header > :nth-child(3), .set-row.header > :nth-child(4) { display: none; }
-    .set-row:not(.header) > .set-row-inputs { grid-column: 2 / 4; grid-row: 2; }
-    .set-row:not(.header) > :last-child { grid-column: 3; grid-row: 1; }
     .rir-selector { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .rest-timer {
         width: calc(100vw - 24px);

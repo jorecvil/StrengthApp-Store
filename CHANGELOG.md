@@ -2,6 +2,39 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [Unreleased] — Cuadro único de notas y recomendaciones, reorden y ajustes móviles (2026-12-14)
+
+Refactor de la pantalla de detalle de ejercicio con el feedback de Jorge
+(capturas 2026-12-14): «Recomendaciones» y «Notas del Ejercicio» se muestran
+ahora en un único cuadro y la pantalla se reordena para leerse mejor en móvil.
+
+### Cambiado
+
+- **Cuadro único «Notas y recomendaciones»**: los dos textarea (recomendaciones
+  y notas) se funden en uno solo (`#ex_notes_input`, 4 filas) que guarda en
+  `notes` (límite 2000). Lo que hubiera en `recommendations` se muestra de
+  respaldo en el mismo cuadro hasta el primer guardado: ningún texto se pierde.
+- **✨ IA añade, no pisa**: `aiApplyRecommend` deja de escribir en
+  `recommendations` y añade su sugerencia al final de `notes`.
+- **Reorden de la pantalla de ejercicio**: el cuadro de notas/recomendaciones
+  queda arriba, la tabla de Series en medio y «✎ Editar y plan» / «🗑 Eliminar»
+  debajo de las series.
+- **Cabecera compacta**: el header baja a 57 px (chips de 44 px por decisión
+  explícita de Jorge; el resto de la app conserva la diana táctil de 48 px).
+
+### Corregido
+
+- **Valores del plan desalineados**: «PLAN» quedaba a la derecha bajo una
+  cabecera centrada; ahora los valores se centran bajo su etiqueta.
+- **Cada serie en una sola línea en ≤420 px**: la grid apilaba Plan y Real;
+  ahora `28px minmax(0,0.8fr) minmax(0,1.6fr) 48px` mantiene la serie en una
+  línea sin desborde (verificado a 360 y 320 px).
+
+### Añadido
+
+- Regresión S-6e con caso de respaldo: sin notas, el cuadro fusionado muestra
+  las recomendaciones. S-6e y U-15 actualizados al cuadro único.
+
 ## [Unreleased] — Modal de serie compacto y sin desbordes (2026-12-14)
 
 Corrección de la pantalla de guardado de serie (captura de Jorge 2026-12-13):

@@ -663,7 +663,11 @@ export const actions = {
         const state = getState();
         const text = state.aiOutput?.text || '';
         if (!text) return;
-        await logic.updateExerciseRecommendations(state.activeWeekId, state.activeSessionId, state.activeExerciseId, text);
+        // [NOTAS-UNICAS] Recomendaciones y notas son un único cuadro: la sugerencia
+        // de IA se AÑADE a las notas existentes (no las pisa) y se guarda en `notes`.
+        const ex = await logic.getExercise(state.activeWeekId, state.activeSessionId, state.activeExerciseId);
+        const merged = (ex && ex.notes) ? `${ex.notes}\n\n${text}` : text;
+        await logic.updateExerciseNote(state.activeWeekId, state.activeSessionId, state.activeExerciseId, merged);
         setState({ ...state, modal: null, aiOutput: null });
         const { ui } = await import('./ui.js');
         ui.render();

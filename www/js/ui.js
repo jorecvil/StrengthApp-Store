@@ -956,10 +956,26 @@ export const ui = {
                     ${unassigned ? '<span class="badge" style="margin-left:8px;color:var(--danger);">Máquina sin asignar</span>' : ''}
                 </div>
                 ${!locked ? `
-                <div class="flex gap-s mb-m">
-                    <button type="button" class="ghost small" data-action="editExercise">${unassigned ? 'Asignar máquina' : '✎ Editar y plan'}</button>
-                    <button type="button" class="danger small" data-action="deleteExercise">🗑 Eliminar</button>
-                </div>` : ''}
+                <div class="card">
+                    <div class="flex justify-between align-center mb-m">
+                        <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
+                            📊 Historial
+                        </button>
+                        <button type="button" class="ghost small" data-action="aiRecommend" title="Sugerir con IA local">✨ IA</button>
+                    </div>
+                    <label id="ex_notes_label" for="ex_notes_input" class="text-small text-muted mb-m display-block">Notas y recomendaciones</label>
+                    <textarea id="ex_notes_input" rows="4" placeholder="Sensaciones, ajustes, tempo, objetivos..."
+                        data-change-action="updateExerciseNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.notes || ex.recommendations || '')}</textarea>
+                </div>` : `
+                <div class="card">
+                    <div class="flex justify-between align-center mb-m">
+                        <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
+                            📊 Historial
+                        </button>
+                    </div>
+                    <label class="text-small text-muted mb-m display-block">Notas y recomendaciones</label>
+                    <p class="text-small">${utils.esc(ex.notes || ex.recommendations || '') || '—'}</p>
+                </div>`}
                 <div class="card">
                     <div class="set-row header">
                         <div class="text-center">#</div>
@@ -1006,33 +1022,11 @@ export const ui = {
                         <button class="secondary w-full" data-action="useLastValidSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">⤓ Último válido</button>
                     </div>` : ''}
                 </div>
-
                 ${!locked ? `
-                <div class="card">
-                    <div class="flex justify-between align-center mb-m">
-                        <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
-                            📊 Historial
-                        </button>
-                        <button type="button" class="ghost small" data-action="aiRecommend" title="Sugerir con IA local">✨ IA</button>
-                    </div>
-                    <label id="ex_reco_label" for="ex_reco_input" class="text-small text-muted mb-m display-block">Recomendaciones</label>
-                    <textarea id="ex_reco_input" rows="2" placeholder="Objetivo, tempo, salud..."
-                        data-change-action="updateExerciseRecommendations" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.recommendations || '')}</textarea>
-                    <label id="ex_notes_label" for="ex_notes_input" class="text-small text-muted mb-m display-block mt-m">Notas del Ejercicio</label>
-                    <textarea id="ex_notes_input" rows="3" placeholder="Sensaciones, ajustes..."
-                        data-change-action="updateExerciseNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">${utils.esc(ex.notes || '')}</textarea>
-                </div>` : `
-                <div class="card">
-                    <div class="flex justify-between align-center mb-m">
-                        <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
-                            📊 Historial
-                        </button>
-                    </div>
-                    <label class="text-small text-muted mb-m display-block">Recomendaciones</label>
-                    <p class="text-small mb-m">${utils.esc(ex.recommendations || '') || '—'}</p>
-                    <label class="text-small text-muted mb-m display-block mt-m">Notas del Ejercicio</label>
-                    <p class="text-small">${utils.esc(ex.notes || '') || '—'}</p>
-                </div>`}
+                <div class="flex gap-s mb-m">
+                    <button type="button" class="ghost small" data-action="editExercise">${unassigned ? 'Asignar máquina' : '✎ Editar y plan'}</button>
+                    <button type="button" class="danger small" data-action="deleteExercise">🗑 Eliminar</button>
+                </div>` : ''}
 
                 ${!locked && nextEx ? `
                     <button class="primary w-full mt-m" data-action="openExercise" data-exercise-id="${utils.esc(nextEx.exercise_id)}">

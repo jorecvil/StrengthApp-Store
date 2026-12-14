@@ -562,7 +562,6 @@ await test('U-4/U-9b/U-15: diálogo de serie, filas de grid y pares label/for', 
     assert.match(src, /for="modal_load"/);
     assert.match(src, /for="modal_notes"/);
     assert.match(src, /for="session_notes_input"/);
-    assert.match(src, /for="ex_reco_input"/);
     assert.match(src, /for="ex_notes_input"/);
     assert.match(src, /aria-labelledby="rir_group_label"/, 'el grupo RIR se etiqueta por referencia');
 });
@@ -774,8 +773,9 @@ await test('S-6d: el modal de serie muestra 🗑/⧉ salvo en sesión completada
 await test('S-6e [REVISIÓN Chew]: en sesión completada las notas/recomendaciones siguen legibles (solo-lectura)', async () => {
     const setStateExercise = () => setState({ ...getState(), view: 'exercise', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: 'e1' });
 
-    // Sesión completada: el dato NO se pierde de vista — se renderiza en
-    // solo-lectura (párrafos escapados), no se oculta la tarjeta entera.
+    // Sesión completada: el dato NO se pierde de vista — el cuadro fusionado
+    // (notas y recomendaciones en un único campo de solo-lectura) se renderiza
+    // escapado, no se oculta la tarjeta entera.
     const dbLocked = baseDb();
     const exLocked = dbLocked.weeks.w1.sessions[0].exercises[0];
     exLocked.recommendations = 'Bajar el codo 10°';
@@ -784,11 +784,21 @@ await test('S-6e [REVISIÓN Chew]: en sesión completada las notas/recomendacion
     setDb(dbLocked);
     setStateExercise();
     await ui.renderExercise();
-    assert.match(app.innerHTML, /Bajar el codo 10°/, 'recomendaciones visibles en modo consulta');
     assert.match(app.innerHTML, /Hombro derecho incómodo &lt;en la serie 3&gt;/, 'notas visibles y escapadas en modo consulta');
     assert.match(app.innerHTML, /openExerciseHistory/, 'el botón Historial sigue accesible');
     assert.doesNotMatch(app.innerHTML, /data-change-action="updateExerciseNote"/, 'sin textarea editable en sesión completada');
     assert.doesNotMatch(app.innerHTML, /data-change-action="updateExerciseRecommendations"/, 'sin textarea editable en sesión completada');
+
+    // Respaldo: sin notas, el cuadro fusionado muestra las recomendaciones (el dato no desaparece).
+    const dbFb = baseDb();
+    const exFb = dbFb.weeks.w1.sessions[0].exercises[0];
+    exFb.recommendations = 'Bajar el codo 10°';
+    exFb.notes = '';
+    dbFb.weeks.w1.sessions[0].session_completion.status = 'completed';
+    setDb(dbFb);
+    setStateExercise();
+    await ui.renderExercise();
+    assert.match(app.innerHTML, /Bajar el codo 10°/, 'sin notas el cuadro fusionado muestra recomendaciones (respaldo)');
 
     // Sin datos: la tarjeta se conserva con el marcador "—".
     const dbEmpty = baseDb();
@@ -796,15 +806,15 @@ await test('S-6e [REVISIÓN Chew]: en sesión completada las notas/recomendacion
     setDb(dbEmpty);
     setStateExercise();
     await ui.renderExercise();
-    assert.match(app.innerHTML, /Notas del Ejercicio/, 'la tarjeta de notas existe aun vacía');
+    assert.match(app.innerHTML, /Notas y recomendaciones/, 'la tarjeta de notas/recomendaciones existe aun vacía');
     assert.match(app.innerHTML, /—/, 'campo vacío → marcador —');
 
-    // Sesión activa: los textareas editables siguen en su sitio.
+    // Sesión activa: el cuadro fusionado es editable (el cambio es sólo para completadas).
     setDb(baseDb());
     setStateExercise();
     await ui.renderExercise();
-    assert.match(app.innerHTML, /data-change-action="updateExerciseNote"/, 'sesión activa: notas editables');
-    assert.match(app.innerHTML, /data-change-action="updateExerciseRecommendations"/, 'sesión activa: recomendaciones editables');
+    assert.match(app.innerHTML, /data-change-action="updateExerciseNote"/, 'sesión activa: cuadro fusionado editable');
+    assert.doesNotMatch(app.innerHTML, /data-change-action="updateExerciseRecommendations"/, 'sesión activa: recomendaciones fundidas en notas (sin cuadro aparte)');
 });
 
 await test('S-6f [REVISIÓN Chew]: campos de plan vacíos/iguales ⇒ "sin cambio", sin excepción parcial', async () => {
