@@ -2,6 +2,24 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [Unreleased] — Fix: cambiar máquina y plan a la vez perdía el plan (2026-12-16)
+
+Al editar un ejercicio y cambiar **a la vez** la máquina y el plan
+(series/reps/kg), el cambio de plan se perdía en silencio: la app mostraba
+«✓ Guardado» pero el plan quedaba como estaba.
+
+### Corregido
+
+- **Máquina + plan en el mismo guardado**: `editExercise` cambia el
+  `exercise_id` (la clave de variante incluye la máquina), pero `submitForm`
+  seguía aplicando el plan con el `exerciseId` **viejo** que traía el
+  formulario → no encontraba el ejercicio y `applyFlatOverride` no hacía nada.
+  Ahora `editExercise` devuelve el id nuevo y `submitForm` lo usa para
+  `getExercise`/`applyFlatOverride` (con respaldo al id viejo). Verificado
+  end-to-end: máquina y plan persisten juntos en `localStorage`. Los tests
+  S-6c/S-6f (mock de `editExercise`→`undefined`) siguen en verde gracias al
+  respaldo.
+
 ## [Unreleased] — Cuadro único de notas y recomendaciones, reorden y ajustes móviles (2026-12-14)
 
 Refactor de la pantalla de detalle de ejercicio con el feedback de Jorge

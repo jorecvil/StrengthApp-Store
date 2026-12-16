@@ -236,7 +236,12 @@ export const actions = {
             } else if (formId === 'edit_session') {
                 await logic.editSession(values.weekId, values.sessionId, values);
             } else if (formId === 'edit_exercise') {
-                await logic.editExercise(values.weekId, values.sessionId, values.exerciseId, values);
+                // [FIX 2026-12] editExercise puede cambiar exercise_id (al cambiar
+                // máquina o ejercicio cambia la clave de variante). Se captura el id
+                // devuelto y se usa más abajo para aplicar el plan; si no,
+                // applyFlatOverride buscaría el ejercicio con el id viejo, no lo
+                // encontraría y el cambio de plan se perdía en silencio.
+                const editedId = (await logic.editExercise(values.weekId, values.sessionId, values.exerciseId, values)) || values.exerciseId;
                 // [AUD26-1/S-6] Si los campos de plan vienen rellenos (vienen
                 // prellenados con el plan vigente), se aplica el override:
                 // editar el ejercicio y ajustar el plan son un solo gesto.
@@ -250,13 +255,13 @@ export const actions = {
                 const planValues = [values.plan_sets, values.plan_reps, values.plan_load];
                 const planFilled = planValues.every((v) => v !== null && v !== undefined && utils.parseDecimal(v) !== null);
                 if (planFilled) {
-                    const ex = await logic.getExercise(values.weekId, values.sessionId, values.exerciseId);
+                    const ex = await logic.getExercise(values.weekId, values.sessionId, editedId);
                     const planArr = ex ? logic.getResolvedPlan(ex) : [];
                     const lastPlan = planArr.length > 0 ? planArr[planArr.length - 1] : { reps: '', load: '' };
                     const prefill = [String(planArr.length || ''), String(lastPlan.reps ?? ''), String(lastPlan.load ?? '')];
                     const changed = planValues.some((v, i) => String(v).trim() !== prefill[i].trim());
                     if (changed) {
-                        await logic.applyFlatOverride(values.weekId, values.sessionId, values.exerciseId, values.plan_sets, values.plan_reps, values.plan_load);
+                        await logic.applyFlatOverride(values.weekId, values.sessionId, editedId, values.plan_sets, values.plan_reps, values.plan_load);
                     }
                 }
             } else if (formId === 'delete_exercise') {

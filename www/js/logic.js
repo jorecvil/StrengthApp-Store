@@ -741,7 +741,7 @@ export const logic = {
             setDb(db);
             const { ui } = await import('./ui.js');
             ui.render();
-            return;
+            return ex.exercise_id;
         }
 
         const currentCanonical = ex.canonical_exercise_id || normalizeExerciseId(ex.exercise_id);
@@ -773,6 +773,7 @@ export const logic = {
         const { ui } = await import('./ui.js');
         ui.render();
         ui.toast('✓ Ejercicio actualizado');
+        return ex.exercise_id;
     },
     deleteExercise: async (wId, sId, exId) => {
         const s = await logic.getSession(wId, sId);
