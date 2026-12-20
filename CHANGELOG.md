@@ -2,7 +2,7 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
-## [Unreleased] — Fix: cambiar máquina y plan a la vez perdía el plan (2026-12-16)
+## [1.1.2] — Fix: cambiar máquina y plan a la vez perdía el plan (2026-12-16)
 
 Al editar un ejercicio y cambiar **a la vez** la máquina y el plan
 (series/reps/kg), el cambio de plan se perdía en silencio: la app mostraba
@@ -20,7 +20,7 @@ Al editar un ejercicio y cambiar **a la vez** la máquina y el plan
   S-6c/S-6f (mock de `editExercise`→`undefined`) siguen en verde gracias al
   respaldo.
 
-## [Unreleased] — Cuadro único de notas y recomendaciones, reorden y ajustes móviles (2026-12-14)
+## [1.1.2] — Cuadro único de notas y recomendaciones, reorden y ajustes móviles (2026-12-14)
 
 Refactor de la pantalla de detalle de ejercicio con el feedback de Jorge
 (capturas 2026-12-14): «Recomendaciones» y «Notas del Ejercicio» se muestran
@@ -53,7 +53,7 @@ ahora en un único cuadro y la pantalla se reordena para leerse mejor en móvil.
 - Regresión S-6e con caso de respaldo: sin notas, el cuadro fusionado muestra
   las recomendaciones. S-6e y U-15 actualizados al cuadro único.
 
-## [Unreleased] — Modal de serie compacto y sin desbordes (2026-12-14)
+## [1.1.2] — Modal de serie compacto y sin desbordes (2026-12-14)
 
 Corrección de la pantalla de guardado de serie (captura de Jorge 2026-12-13):
 la fila RIR desbordaba la tarjeta («4+» fuera del borde) entre ~421 y ~475 px,

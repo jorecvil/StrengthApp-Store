@@ -1,4 +1,4 @@
-(()=>{var vs=Object.defineProperty;var J=(e,t,a)=>()=>{if(a)throw a[0];try{return e&&(t=e(e=0)),t}catch(n){throw a=[n],n}};var le=(e,t)=>{for(var a in t)vs(e,a,{get:t[a],enumerable:!0})};var gt={};le(gt,{APP_VERSION:()=>Ct,BACKUP_KEEP_COUNT:()=>_t,BACKUP_PREFIX:()=>xe,DB_SCHEMA_VERSION:()=>ee,ID_PATTERN:()=>tt,LLM_PROMPT_TEMPLATE:()=>ws,LOCALSTORAGE_QUOTA_MAX:()=>jt,LOCALSTORAGE_QUOTA_WARN:()=>Mt,LOCAL_LLM_SYSTEM:()=>At,MAX_ID_LENGTH:()=>He,MAX_IMPORT_BYTES:()=>de,REST_TIMER_KEY:()=>et,STORE_KEY:()=>me,THEME_KEY:()=>ys,wakeLock:()=>Z});var Ct,me,ys,xe,et,ee,de,tt,He,_t,Mt,jt,ws,At,Re,De,ga,Z,ue=J(()=>{Ct="1.1.1",me="strength_app_v6_data",ys="strength_app_theme",xe="strength_app_backup_",et="***",ee=4,de=5242880,tt=/^[a-zA-Z0-9_-]+$/,He=64,_t=10,Mt=4194304,jt=5242880,ws=`Act\xFAa como un entrenador personal y metod\xF3logo de fuerza de \xE9lite.
+(()=>{var vs=Object.defineProperty;var J=(e,t,a)=>()=>{if(a)throw a[0];try{return e&&(t=e(e=0)),t}catch(n){throw a=[n],n}};var le=(e,t)=>{for(var a in t)vs(e,a,{get:t[a],enumerable:!0})};var gt={};le(gt,{APP_VERSION:()=>Ct,BACKUP_KEEP_COUNT:()=>_t,BACKUP_PREFIX:()=>xe,DB_SCHEMA_VERSION:()=>ee,ID_PATTERN:()=>tt,LLM_PROMPT_TEMPLATE:()=>ws,LOCALSTORAGE_QUOTA_MAX:()=>jt,LOCALSTORAGE_QUOTA_WARN:()=>Mt,LOCAL_LLM_SYSTEM:()=>At,MAX_ID_LENGTH:()=>He,MAX_IMPORT_BYTES:()=>de,REST_TIMER_KEY:()=>et,STORE_KEY:()=>me,THEME_KEY:()=>ys,wakeLock:()=>Z});var Ct,me,ys,xe,et,ee,de,tt,He,_t,Mt,jt,ws,At,Re,De,ga,Z,ue=J(()=>{Ct="1.1.2",me="strength_app_v6_data",ys="strength_app_theme",xe="strength_app_backup_",et="***",ee=4,de=5242880,tt=/^[a-zA-Z0-9_-]+$/,He=64,_t=10,Mt=4194304,jt=5242880,ws=`Act\xFAa como un entrenador personal y metod\xF3logo de fuerza de \xE9lite.
 
 ## ESTRUCTURA DE CADA EJERCICIO
 
@@ -1106,3 +1106,4 @@ ${String(e).slice(0,2e3)}`)}catch{}Promise.resolve().then(()=>(b(),h)).then(({ui
 @capacitor/core/dist/index.js:
   (*! Capacitor: https://capacitorjs.com/ - MIT License *)
 */
+//# sourceMappingURL=app.js.map
