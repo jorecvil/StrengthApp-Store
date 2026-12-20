@@ -14,8 +14,7 @@ import { restTimer } from './restTimer.js';
 /**
  * [D.1] El dispatcher lanza las acciones sin `await`, así que cualquier
  * promesa rechazada muere en silencio (el usuario pulsa y "no pasa nada").
- * Este handler global las hace visibles: log + toast, y evita que el modal
- * de IA se quede en "Generando…" si algo lanza fuera del flujo controlado.
+ * Este handler muestra el error en pantalla.
  */
 const setupRejectionHandler = () => {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
@@ -24,23 +23,7 @@ const setupRejectionHandler = () => {
         const message = (reason && reason.message) || 'Error inesperado';
         console.error('Operación fallida:', reason);
         if (event && typeof event.preventDefault === 'function') event.preventDefault();
-        Promise.all([
-            import('./ui.js').catch(() => null),
-            import('./data.js').catch(() => null)
-        ]).then(([uiMod, dataMod]) => {
-            if (uiMod && dataMod) {
-                try {
-                    const state = dataMod.getState();
-                    if (state.aiOutput && state.aiOutput.loading) {
-                        dataMod.setState({ ...state, aiOutput: { ...state.aiOutput, loading: false, text: '', error: message } });
-                    }
-                } catch (_e) { /* noop */ }
-            }
-            if (uiMod) {
-                uiMod.ui.render();
-                uiMod.ui.toast(`⚠️ ${message}`);
-            }
-        }).catch(() => { /* noop */ });
+        ui.toast(`⚠️ ${message}`);
     });
 };
 
@@ -106,11 +89,6 @@ export const init = async () => {
         }
     } catch (_e) { /* noop */ }
     await ui.render();
-    try {
-        const { ai } = await import('./ai.js');
-        const status = await ai.init();
-        if (status === 'available' || status === 'downloadable') ui.render();
-    } catch (_e) { /* IA opcional: nunca bloquea el arranque */ }
     console.log(`%c Strength Tracker v${APP_VERSION}`, 'background: #10b981; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;');
 };
 

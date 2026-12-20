@@ -1,3 +1,4 @@
+import { cleanLibrary, checkLimits } from './library.js';
 /**
  * ============================================================================
  * STRENGTH TRACKER — MÓDULO DE VALIDACIÓN
@@ -260,12 +261,18 @@ export const validate = {
 
             const rawExercises = Array.isArray(s.exercises) ? s.exercises : [];
             if (rawExercises.length > 50) throw new Error('El día contiene demasiados ejercicios (máximo 50)'); // [AUD26-1/F-9]
+            const instanceIds = new Set();
             const cleanExercises = rawExercises.map((e, eIdx) => {
                 const rawExId = validate.id(e.exercise_id, 'exercise_id');
-                const exId = normalizeExerciseId(rawExId);
+                const baseId = normalizeExerciseId(rawExId);
+                let exId = baseId;
+                let suffix = 2;
+                while (instanceIds.has(exId)) exId = baseId.slice(0, 56) + '__' + suffix++;
+                instanceIds.add(exId);
+                const machineId = e.machine_id || (exId !== baseId && baseId.split('-').slice(1).join('-'));
                 const exName = validate.string(e.name, 100, 'name', `Ejercicio ${eIdx + 1}`);
                 const rawCanonical = validate.string(e.canonical_exercise_id, MAX_ID_LENGTH, 'canonical_exercise_id', '');
-                const canonicalExerciseId = rawCanonical ? normalizeExerciseId(rawCanonical) : null;
+                const canonicalExerciseId = rawCanonical ? normalizeExerciseId(rawCanonical) : exId !== baseId ? baseId.split('-')[0] : null;
 
                 let baseline = null;
                 if (e.baseline && typeof e.baseline === 'object') {
@@ -275,7 +282,8 @@ export const validate = {
                             set_plan: e.baseline.set_plan.map((sp, spIdx) => ({
                                 set_index: Number.isFinite(parseInt(sp.set_index, 10)) ? parseInt(sp.set_index, 10) : (spIdx + 1),
                                 reps: Math.min(200, Math.max(1, parseInt(sp.reps, 10) || 10)),
-                                load: Math.min(2000, Math.max(0, parseFloat(sp.load) || 0)),
+                                load: utils.parseDecimal(sp.load) === null ? null : Math.min(2000, Math.max(0, utils.parseDecimal(sp.load))),
+                                ...(Number.isInteger(sp.target_rir) && sp.target_rir >= 0 && sp.target_rir <= 4 ? { target_rir:sp.target_rir } : {}),
                                 unit: validate.string(sp.unit, 10, 'unit', 'kg')
                             }))
                         };
@@ -283,7 +291,7 @@ export const validate = {
                         baseline = {
                             planned_sets: Math.min(50, Math.max(1, parseInt(e.baseline.planned_sets, 10) || 3)),
                             planned_reps: Math.min(200, Math.max(1, parseInt(e.baseline.planned_reps, 10) || 10)),
-                            planned_load: Math.min(2000, Math.max(0, parseFloat(e.baseline.planned_load) || 0))
+                            planned_load: Math.min(2000, Math.max(0, utils.parseDecimal(e.baseline.planned_load) || 0))
                         };
                     }
                 }
@@ -338,6 +346,7 @@ export const validate = {
 
                     return {
                         set_index: stIdx,
+                        ...(Number.isInteger(st.plan_index) && st.plan_index >= 0 && st.plan_index < 50 ? {plan_index:st.plan_index} : {}),
                         reps: reps,
                         load: load,
                         rir: rir,
@@ -352,6 +361,11 @@ export const validate = {
                 return {
                     exercise_id: exId,
                     canonical_exercise_id: canonicalExerciseId,
+                    ...(machineId && ID_PATTERN.test(machineId) ? {machine_id:validate.string(machineId,64)} : {}),
+                    ...(e.pattern ? {pattern:validate.string(e.pattern,50)} : {}),
+                    ...(e.group ? {group:validate.string(e.group,50)} : {}),
+                    ...(e.original_variant ? {original_variant:validate.string(e.original_variant,200)} : {}),
+                    ...(typeof e.progression === 'string' ? {progression:validate.string(e.progression,1000)} : {}),
                     name: exName,
                     machine_name: validate.string(e.machine_name || e.equipment_csv_name, 100, 'machine_name', 'General'),
                     equipment_csv_name: normalizeEquipmentCsv(validate.string(e.equipment_csv_name, 100, 'equipment_csv_name', '')),
@@ -456,6 +470,8 @@ export const validate = {
             return out;
         };
 
+        checkLimits(rawCatalogs);
+        if (rawCatalogs.library) clean.library = cleanLibrary(rawCatalogs.library);
         clean.exercises = sanitizeList(rawCatalogs.exercises, 'exercises');
         clean.machines = sanitizeList(rawCatalogs.machines, 'machines');
         return clean;

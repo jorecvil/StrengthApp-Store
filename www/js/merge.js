@@ -1,3 +1,4 @@
+import { checkLimits, mergeLibrary } from './library.js';
 /**
  * ============================================================================
  * STRENGTH TRACKER — MÓDULO DE FUSIÓN
@@ -75,6 +76,8 @@ export const mergeEngine = {
 
         apply('exercises', EXERCISE_CATALOG, incomingCatalogs?.exercises);
         apply('machines', MACHINE_CATALOG, incomingCatalogs?.machines);
+        checkLimits(result);
+        if (local.library || incomingCatalogs?.library) result.library = mergeLibrary(local.library, incomingCatalogs?.library);
         return result;
     },
     startDataMerge: async (importedData, actions, toastFn) => {
@@ -89,7 +92,7 @@ export const mergeEngine = {
         backup.auto();
         await yieldToMain();
 
-        const currentData = getDb();
+        const currentData = { ...getDb() };
         await yieldToMain();
 
         const conflicts = [];
@@ -126,6 +129,9 @@ export const mergeEngine = {
                     if (!existing) {
                         mergedSessions.push(incomingSession);
                     } else {
+                        // Al corregir un plan externo nunca reemplazar una sesión ya iniciada.
+                        if (importedData.planImport && (['completed','in_progress'].includes(existing.session.session_completion?.status)
+                            || existing.session.exercises?.some(e=>e.execution?.sets?.some(set=>set.reps>0)))) continue;
                         const isConflict = mergeEngine.detectSessionConflict(existing.session, incomingSession);
                         if (isConflict) {
                             conflicts.push({
@@ -187,7 +193,7 @@ export const mergeEngine = {
             const saved = utils.save(currentData, backup.auto, true);
             if (!saved) {
                 toastFn('⚠️ No se pudo guardar la fusión: almacenamiento lleno');
-                return;
+                return false;
             }
             setDb(currentData);
             toastFn('✓ Datos fusionados sin conflictos');

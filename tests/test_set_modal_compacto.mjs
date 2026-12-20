@@ -95,9 +95,9 @@ await test('CSS: la grid RIR permite encoger columnas y no desborda', async () =
     assert.match(css, /button\.rir-btn\s*{[^}]*min-width:\s*0/, 'los botones RIR deben poder encoger (min-width: 0)');
 });
 
-await test('CSS: Reps y Carga comparten grid de 3 columnas con ✨ de 48 px', async () => {
-    assert.match(css, /\.set-modal-fields\s*{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(0,\s*1fr\)\s*48px/s,
-        'Reps y Carga deben medir lo mismo: grid 1fr 1fr 48px');
+await test('CSS: Reps y Carga comparten grid de dos columnas iguales', async () => {
+    assert.match(css, /\.set-modal-fields\s*{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(0,\s*1fr\)\s*;/s,
+        'Reps y Carga deben medir lo mismo: grid 1fr 1fr');
     assert.doesNotMatch(css, /\.set-modal-fields\s*{\s*flex-direction:\s*column/, 'el apilado vertical a ≤360 px debe desaparecer');
 });
 

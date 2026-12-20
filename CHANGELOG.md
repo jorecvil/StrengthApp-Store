@@ -2,6 +2,22 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [1.3.0] — Biblioteca y revisión semanal (2026-12-20)
+
+- Biblioteca ampliable con alias, favoritos, gimnasios, variantes y agrupación reversible de historiales.
+- Edición por CSV, intercambio de biblioteca por JSON y catálogo compacto por gimnasio.
+- Revisión previa de planes, resolución de ejercicios y equipos nuevos y protección de sesiones iniciadas.
+- Informe semanal con plan, ajustes, resultados y notas opcionales.
+- Retirada de Gemini Nano y del complemento de IA local de Android.
+
+## [1.2.0] — Progreso y registro de entrenamientos (2026-12-20)
+
+- Inicio con acceso a la sesión en curso, racha y progreso semanal.
+- Análisis e historial con gráficas interactivas, metas por variante y comparativas.
+- Ajustes rápidos de carga y repeticiones, repetición de series y deshacer antes de guardar.
+- Resumen con récords y opción de compartir imagen o exportar JSON.
+- Navegación inferior y vibración de guardado configurable.
+
 ## [1.1.2] — Fix: cambiar máquina y plan a la vez perdía el plan (2026-12-16)
 
 Al editar un ejercicio y cambiar **a la vez** la máquina y el plan

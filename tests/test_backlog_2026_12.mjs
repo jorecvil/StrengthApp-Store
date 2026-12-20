@@ -272,20 +272,14 @@ await test('S-7: cada día luce un único estado de datos (done > vencido > plan
 
 console.log('--- Backlog 2026-12 Fase 3: S-2 IDs y jerga fuera de la UI ---');
 
-await test('S-2: el estado de la IA vive en la rejilla de configuración, no como badge de Home', async () => {
+await test('Ajustes ofrece biblioteca y copias sin descarga de modelo', async () => {
     setDb(baseDb());
-    setState({ ...getState(), view: 'home', aiSupported: false, aiStatus: 'unavailable' });
+    setState({ ...getState(), view:'settings' });
     await ui.renderHome();
-    let html = app.innerHTML;
-    assert.doesNotMatch(html, /ai-badge/, 'el badge antiguo ha desaparecido');
-    assert.match(html, /settings-grid/, 'la rejilla de configuración sigue ahí');
-    assert.match(html, /IA no disponible/, 'el estado de la IA se muestra como tile');
-
-    setState({ ...getState(), aiStatus: 'downloadable' });
-    await ui.renderHome();
-    html = app.innerHTML;
-    assert.match(html, /data-action="aiDownload"/, 'la descarga del modelo sigue accesible desde la tile');
-    assert.match(html, /Descargar IA/);
+    assert.match(app.innerHTML, /settings-grid/);
+    assert.match(app.innerHTML, /data-action="openBackups"/);
+    assert.match(app.innerHTML, /data-action="library"/);
+    assert.doesNotMatch(app.innerHTML, /aiDownload|IA local/);
 });
 
 await test('S-2: la semana no muestra IDs internos y los estados van en español', async () => {

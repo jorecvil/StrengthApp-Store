@@ -1,3 +1,7 @@
+import { catalogPicker, machineDetails } from './catalogPicker.js';
+import { openLibrary, renderLibrary } from './libraryView.js';
+import { entries } from './library.js';
+import { renderWeekResult } from './weekResult.js';
 /**
  * ============================================================================
  * STRENGTH TRACKER — MÓDULO DE UI
@@ -12,6 +16,11 @@ import { perf } from './perf.js';
 import { validate } from './validate.js';
 import { restTimer } from './restTimer.js';
 import { isUnassignedMachine } from './exerciseCatalog.js';
+import { bottomNav } from './navigation.js';
+import { sessionSummary, summaryHtml } from './sessionSummary.js';
+import { goalHtml } from './milestones.js';
+import { quickControls, adjustSet } from './setControls.js';
+import { dashboardHtml, previousBounds, progressNav, chartHtml } from './progress.js';
 import { calendar } from './calendar.js';
 
 // [Opción D · 2026-12] Etiqueta honesta de fiabilidad del e1RM: 'high' =
@@ -166,15 +175,24 @@ export const ui = {
         state.importSessionPreview ? JSON.stringify(state.importSessionPreview) : '',
         state.calendarMonth ? `${state.calendarMonth.year}-${state.calendarMonth.month}` : '',
         state.calendarSelectedDay || '',
-        state.aiSupported ? 'ai1' : 'ai0',
-        state.aiStatus || '',
-        state.aiOutput ? JSON.stringify(state.aiOutput) : '',
         db?.modified_at || '',
         document.body.className
     ].join('|'),
     renderBaseView: async (state) => {
         switch (state.view) {
+            case 'library': renderLibrary(ui); break;
+            case 'week_result': {
+                const { getDb } = await getUiDeps();
+                renderWeekResult(ui,getDb(),state.activeWeekId);
+                break;
+            }
+            case 'settings':
             case 'home': await ui.renderHome(); break;
+            case 'summary': {
+                const { getDb } = await getUiDeps();
+                ui.app.innerHTML = summaryHtml(sessionSummary(getDb(), state.activeWeekId, state.activeSessionId));
+                break;
+            }
             case 'planes': await ui.renderPlanes(); break;
             case 'calendar': await ui.renderCalendar(); break;
             case 'week': await ui.renderWeek(); break;
@@ -185,6 +203,7 @@ export const ui = {
             case 'analytics': await ui.renderAnalytics(); break;
             default: await ui.renderHome();
         }
+        ui.app.insertAdjacentHTML?.('beforeend', bottomNav(state.view));
     },
     render: async () => {
         const deps = await getUiDeps();
@@ -513,28 +532,19 @@ export const ui = {
         } catch (_e) { /* noop */ }
     },
     renderHome: async () => {
-        const { getState } = await getUiDeps();
+        const { getState, getDb } = await getUiDeps();
         const state = getState();
-        // [AUD26-1/S-2] El badge de IA ya no encabeza Home: pasa a la rejilla
-        // de configuración (junto a Backups/Importar). Home queda solo navegación.
-        const aiTile = state.aiSupported
-            ? `<div class="setting-tile" role="status" style="grid-column: 1 / -1;" aria-label="IA local disponible en este dispositivo"><div class="setting-tile-icon" aria-hidden="true">✨</div><div class="setting-tile-title">IA local</div></div>`
-            : (state.aiStatus === 'downloadable'
-                ? `<button type="button" class="setting-tile" data-action="aiDownload" style="grid-column: 1 / -1;" aria-label="Descargar el modelo de IA local"><div class="setting-tile-icon" aria-hidden="true">✨</div><div class="setting-tile-title">Descargar IA</div></button>`
-                // [T-17] Mientras `ai.init()` resuelve no sabemos si hay IA:
-                // no debemos afirmar que no está disponible.
-                : (state.aiStatus === 'unknown'
-                    ? `<div class="setting-tile" role="status" aria-live="polite" style="grid-column: 1 / -1;" aria-label="Comprobando disponibilidad de la IA local"><div class="setting-tile-icon" aria-hidden="true">✨</div><div class="setting-tile-title">Comprobando IA…</div></div>`
-                    : `<div class="setting-tile" role="status" style="grid-column: 1 / -1;" aria-label="La IA on-device no está disponible aquí; el flujo manual sigue funcionando"><div class="setting-tile-icon" aria-hidden="true">✨</div><div class="setting-tile-title">IA no disponible</div></div>`));
+        const settings = state.view === 'settings';
         ui.app.innerHTML = `
             <header>
-                <h1>Strength Tracker</h1>
+                <h1>${settings ? 'Ajustes' : 'Strength Tracker'}</h1>
                 <div class="flex gap-s">
                     <button type="button" class="icon-btn ghost" data-action="openHelp" title="Ayuda" aria-label="Abrir ayuda" style="color: var(--danger); font-size: 1.35rem; font-weight: 800;">?</button>
                     <button type="button" class="icon-btn ghost" data-action="toggleTheme" title="Cambiar tema" aria-label="Cambiar tema" style="font-size: 1.35rem;">${ui.getThemeIcon()}</button>
                 </div>
             </header>
             <div class="container">
+                ${settings ? '' : `${dashboardHtml(getDb())}
                 <div class="nav-tiles">
                 <button type="button" class="nav-tile" data-action="openPlanes" aria-label="Abrir Mis Planes">
                     <div class="nav-tile-icon" aria-hidden="true">📝</div>
@@ -544,22 +554,13 @@ export const ui = {
                     </div>
                 </button>
 
-                <button type="button" class="nav-tile" data-action="openHistory" aria-label="Abrir Historial de Ejercicios">
-                    <div class="nav-tile-icon" aria-hidden="true">📊</div>
-                    <div class="nav-tile-body">
-                        <div class="nav-tile-title">Historial de Ejercicios</div>
-                        <div class="nav-tile-desc">Consulta tu progreso y récords (1RM)</div>
-                    </div>
-                </button>
-
-                <button type="button" class="nav-tile" data-action="openAnalytics" aria-label="Abrir Análisis de Esfuerzo">
+                <button type="button" class="nav-tile" data-action="openAnalytics">
                     <div class="nav-tile-icon" aria-hidden="true">📈</div>
                     <div class="nav-tile-body">
-                        <div class="nav-tile-title">Análisis de Esfuerzo</div>
-                        <div class="nav-tile-desc">Métricas de volumen, RIR y carga</div>
+                        <div class="nav-tile-title">Mi progreso</div>
+                        <div class="nav-tile-desc">Análisis, historial y récords</div>
                     </div>
                 </button>
-
                 <button type="button" class="nav-tile" data-action="openCalendar" aria-label="Abrir Calendario de entrenamientos">
                     <div class="nav-tile-icon" aria-hidden="true">📅</div>
                     <div class="nav-tile-body">
@@ -569,6 +570,7 @@ export const ui = {
                 </button>
                 </div>
 
+                `}
                 <div class="config-divider" role="separator" aria-label="Configuración">Configuración</div>
 
                 <div class="settings-grid">
@@ -580,10 +582,11 @@ export const ui = {
                         <div class="setting-tile-icon" aria-hidden="true">📥</div>
                         <div class="setting-tile-title">Importar</div>
                     </button>
-                    ${aiTile}
+                    <button class="setting-tile" data-action="library"><span class="setting-tile-icon" aria-hidden="true">📚</span><span class="setting-tile-title">Biblioteca</span></button>
+                    ${settings ? `<button class="secondary vibration-pref" data-action="toggleSaveVibration" aria-pressed="${utils.hapticsEnabled()}">Vibración al guardar series y sesiones · ${utils.hapticsEnabled() ? 'Sí' : 'No'}</button>` : ''}
                 </div>
             </div>
-            <button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vacía" title="Crear semana">＋</button>
+            ${settings ? '' : '<button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vacía" title="Crear semana">＋</button>'}
         `;
     },
     renderPlanes: async () => {
@@ -614,7 +617,6 @@ export const ui = {
                         ? `${weeks.length} de ${allWeeks.length} semanas coinciden`
                         : `${weeks.length} ${weeks.length === 1 ? 'semana registrada' : 'semanas registradas'}`}</span>
                     <div class="flex gap-s">
-                        <button type="button" class="secondary small" data-action="aiGenerateRoutine" aria-label="Generar rutina con IA local">✨ IA</button>
                         <button type="button" class="primary small" data-action="createManualWeek" aria-label="Crear nueva semana">+ Nueva Semana</button>
                     </div>
                 </div>
@@ -771,7 +773,8 @@ export const ui = {
                 </div>
             </header>
             <div class="container">
-                <div class="flex justify-end mb-m">
+                <div class="flex justify-between mb-m">
+                    <button class="primary small" data-action="weekResult">Revisar semana</button>
                     <button class="danger small" data-action="deleteWeek" data-week-id="${utils.esc(w.week.week_id)}" aria-label="Borrar semana">Borrar</button>
                 </div>
                 ${w.sessions.length === 0 ? '<div class="card text-center text-muted">Semana vacía</div>' : ''}
@@ -842,6 +845,8 @@ export const ui = {
             return;
         }
         const locked = s.session_completion.status === 'completed';
+        const total = s.exercises.reduce((n, ex) => n + Math.max(logic.getResolvedPlan(ex).length, ex.execution.sets.length), 0);
+        const logged = s.exercises.reduce((n, ex) => n + ex.execution.sets.filter(set => set.reps > 0).length, 0);
         ui.app.innerHTML = `
             <header>
                 <button class="ghost" data-action="openWeek" data-week-id="${utils.esc(wId)}">← Semana</button>
@@ -856,6 +861,7 @@ export const ui = {
                         <h2>${utils.esc(s.title || 'Sin Título')}</h2>
                         <button type="button" class="ghost small" data-action="editSession">✎ Editar</button>
                     </div>
+                    ${total ? `<label class="text-small">${logged} de ${total} series registradas<progress max="${total}" value="${logged}"></progress></label>` : ''}
                     <p class="text-small text-muted">Duración: ~${utils.esc(s.estimated_duration_min || '?')} min · Objetivo: ${utils.esc(s.goal_summary || '—')}${!locked && s.session_completion.started_at ? ` · Tiempo: <span id="session_chrono">${ui.formatElapsed(s.session_completion.started_at)}</span>` : ''}</p>
                     <button type="button" class="ghost small mb-s" data-action="exportSession" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" aria-label="Exportar día en JSON">Exportar día</button>
                     <label class="text-small text-muted display-block">Fecha programada
@@ -889,6 +895,7 @@ export const ui = {
                     </div>`;
                 }).join('')}
                 ${!locked ? `
+                    <button class="primary w-full mb-s" data-action="sessionLibrary">Añadir desde Biblioteca</button>
                     <button class="secondary w-full mb-m" data-action="addNewExerciseToSession" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}">
                         + Añadir Ejercicio Extra
                     </button>
@@ -907,11 +914,10 @@ export const ui = {
                 ` : '')}
                 <div class="mt-m pt-m" style="border-top:1px solid var(--border)">
                     ${locked 
-                        ? `<button type="button" class="secondary w-full" data-action="viewReport">Ver Reporte JSON</button>
+                        ? `<button type="button" class="secondary w-full" data-action="viewReport">Ver resumen</button>
                            <button type="button" class="ghost w-full mt-s" data-action="reopenSession">↩ Reabrir sesión</button>`
                         : `<button type="button" class="primary w-full" data-action="finishSession">Finalizar Sesión</button>`
                     }
-                    <button type="button" class="ghost w-full mt-s" data-action="aiInsight" title="Resumen generado con IA local (30 días)">✨ Insight de la semana</button>
                 </div>
             </div>
         `;
@@ -951,6 +957,7 @@ export const ui = {
             </header>
             <div class="container">
                 <h2 class="mb-m">${utils.esc(ex.name)}</h2>
+                ${ex.progression ? `<p class="card"><strong>Progresión</strong> · ${utils.esc(ex.progression)}</p>` : ''}
                 <div class="text-small text-muted mb-m">
                     Máquina: ${utils.esc(ex.equipment_csv_name || ex.machine_name || 'Sin máquina')}
                     ${unassigned ? '<span class="badge" style="margin-left:8px;color:var(--danger);">Máquina sin asignar</span>' : ''}
@@ -961,7 +968,6 @@ export const ui = {
                         <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
                             📊 Historial
                         </button>
-                        <button type="button" class="ghost small" data-action="aiRecommend" title="Sugerir con IA local">✨ IA</button>
                     </div>
                     <label id="ex_notes_label" for="ex_notes_input" class="text-small text-muted mb-m display-block">Notas y recomendaciones</label>
                     <textarea id="ex_notes_input" rows="4" placeholder="Sensaciones, ajustes, tempo, objetivos..."
@@ -1047,7 +1053,7 @@ export const ui = {
         const db = getDb();
         const state = getState();
         const variants = analytics.getVariants(db);
-        const selected = state.analyticsExerciseKey || variants[0]?.exercise_key || null;
+        const selected = variants.find(v => v.exercise_key === state.analyticsExerciseKey)?.exercise_key || variants[0]?.exercise_key || null;
         const activeSeason = Object.values(db.seasons || {}).find(season => !season.end_date);
         const period = analytics.effectivePeriod(state.analyticsPeriod, db.seasons);
         const display = (value, suffix = '') => value === null || value === undefined ? '—' : `${value}${suffix}`;
@@ -1063,19 +1069,21 @@ export const ui = {
             if (metrics.unplanned_completed_sessions > 0) return `${metrics.unplanned_completed_sessions} no planificadas`;
             return 'Sin sesiones planificadas';
         };
-        const periods = [['active_season', 'Temporada', !activeSeason], ['last_30_days', 'Último mes'], ['last_3_months', '3 meses'], ['last_6_months', '6 meses'], ['last_year', '1 año'], ['all_time', 'Toda la vida'], ...Object.values(db.seasons || {}).filter(season => season.end_date).sort((a, b) => b.start_date.localeCompare(a.start_date)).map(season => [`season:${season.season_id}`, season.name])];
-        const selectedSeasonId = period.startsWith('season:') ? period.slice(7) : null;
-        const bundleKey = `${period}|${selected ?? ''}`;
+        const periods = [['active_season', 'Temporada', !activeSeason], ['last_7_days', '7 días'], ['last_30_days', '30 días'], ['last_3_months', '3 meses'], ['last_6_months', '6 meses'], ['last_year', '1 año'], ['all_time', 'Toda la vida'], ...Object.values(db.seasons || {}).filter(season => season.end_date).sort((a, b) => b.start_date.localeCompare(a.start_date)).map(season => [`season:${season.season_id}`, season.name])];
+        const selectedSeasonId = period.startsWith('season:') ? period.slice(7) : period === 'active_season' ? activeSeason?.season_id : null;
+        const bounds = analytics.periodBounds(period, db.seasons);
+        const bundleKey = `${bounds.end}|${period}|${selected ?? ''}`;
         const modifiedAt = db?.modified_at || '';
         let bundle = analyticsCache.db === db && analyticsCache.modifiedAt === modifiedAt && analyticsCache.key === bundleKey
             ? analyticsCache.value
             : null;
         if (!bundle) {
-            const bounds = analytics.periodBounds(period, db.seasons);
+            const prior = previousBounds(bounds);
             const metrics = analytics.summarize(db, selected, bounds);
             const seasonReport = selectedSeasonId ? (await import('./seasons.js')).seasons.summary(db, selectedSeasonId) : null;
             bundle = {
                 metrics,
+                previous: prior ? analytics.summarize(db, selected, prior).tonnage : null,
                 performance: analytics.movingTrend(metrics.exposures),
                 weekly: analytics.weeklyLoad(db, selected, bounds),
                 intensity: analytics.intensityDistribution(db, selected, bounds),
@@ -1085,34 +1093,31 @@ export const ui = {
             analyticsCache = { db, modifiedAt, key: bundleKey, value: bundle };
         }
         const { metrics, performance, weekly, intensity, comparable, seasonReport } = bundle;
-        // [E.1] min/max se calculan una vez: antes se recalculaban en cada punto
-        // del gráfico (O(n²) para n exposiciones).
-        const values = performance.map(item => item.adjusted_e1rm);
-        const minValue = values.length ? Math.min(...values) : 0;
-        const maxValue = values.length ? Math.max(...values) : 0;
-        const y = (value) => 90 - (value - minValue) / (maxValue - minValue || 1) * 70;
-        const x = (index) => performance.length === 1 ? 150 : 10 + index * 280 / (performance.length - 1);
-        const polyline = performance.length > 1 ? performance.map((item, index) => `${x(index)},${y(item.adjusted_e1rm)}`).join(' ') : '';
-        const trendLine = performance.length > 1 ? performance.map((item, index) => `${x(index)},${y(item.trend)}`).join(' ') : '';
+        const delta = bundle.previous && metrics.registered_sets ? Math.round((metrics.tonnage / bundle.previous - 1) * 100) : null;
         const maxLoad = Math.max(...weekly.map(item => item.tonnage), 1);
         ui.app.innerHTML = `
-            <header><button type="button" class="ghost" data-action="goHome">← Inicio</button><h3>Análisis de Esfuerzo</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button></header>
+            <header><button type="button" class="ghost" data-action="goHome">← Inicio</button><h3>Mi progreso</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button></header>
             <main class="container analytics-view">
-                <section class="card"><div class="analytics-season-toolbar"><strong>${activeSeason ? utils.esc(activeSeason.name) : 'Sin temporada activa'}</strong><div class="analytics-season-actions"><button type="button" class="secondary small" data-action="createSeason">${activeSeason ? 'Nueva' : 'Crear'} temporada</button>${activeSeason ? '<button type="button" class="ghost small" data-action="closeActiveSeason">Cerrar</button>' : ''}<button type="button" class="ghost small" data-action="manageSeasons">Gestionar</button></div></div>${activeSeason ? `<button type="button" class="ghost small mt-m" data-action="exportSeasonJSON" data-season-id="${utils.esc(activeSeason.season_id)}">Exportar resumen</button>` : ''}</section>
+                ${progressNav('analytics')}
+                <div class="quick-periods">${periods.filter(([id]) => ['last_7_days', 'last_30_days', 'last_3_months', 'last_year'].includes(id)).map(([id, label]) => `<button class="small" data-action="quickPeriod" data-period="${id}" aria-pressed="${period === id}">${label}</button>`).join('')}</div>
                 <label class="text-small text-muted">Periodo<select data-change-action="selectAnalyticsPeriod">${periods.map(([id, label, disabled]) => `<option value="${utils.esc(id)}" ${disabled ? 'disabled' : ''} ${id === period && !disabled ? 'selected' : ''}>${utils.esc(label)}${disabled ? ' (crea una temporada)' : ''}</option>`).join('')}</select></label>
                 <label class="text-small text-muted">Variante<select data-change-action="selectAnalyticsVariant">${variants.length ? variants.map(item => `<option value="${utils.esc(item.exercise_key)}" ${item.exercise_key === selected ? 'selected' : ''}>${utils.esc(item.display_name)}${item.equipment_name !== 'General' ? ` (${utils.esc(item.equipment_name)})` : ''}</option>`).join('') : '<option>Sin series completadas</option>'}</select></label>
+                <h2 class="mt-m">Análisis de Esfuerzo</h2>
                 <section class="analytics-grid" aria-label="Resumen del periodo">
                     <article class="card"><span class="text-small text-muted">e1RM de referencia</span><strong>${display(metrics.reference_e1rm, ' kg')}</strong><small>${metrics.reference_e1rm === null ? 'Sin series con RIR en el periodo' : `${utils.esc(variantLabel)} · ${confidenceQualityLabel(metrics.reference_confidence)}`}</small></article>
-                    <article class="card"><span class="text-small text-muted">Cambio</span><strong>${display(metrics.change, ' kg')}</strong><small>${utils.esc(variantLabel)}</small></article>
-                    <article class="card"><span class="text-small text-muted">Tonelaje</span><strong>${display(metrics.tonnage, ' kg')}</strong></article>
-                    <article class="card"><span class="text-small text-muted">Series duras / RIR</span><strong>${metrics.hard_sets} / ${display(metrics.average_rir)}</strong></article>
-                    <article class="card"><span class="text-small text-muted">Adherencia al plan</span><strong>${display(metrics.adherence, '%')}</strong><small>${utils.esc(adherenceDetail(metrics))}</small></article>
+                    <article class="card"><span class="text-small text-muted">Cambio de fuerza</span><strong>${performance.length === 1 ? 'Primera medición' : display(metrics.change, ' kg')}</strong><small>${utils.esc(variantLabel)}</small></article>
+                    <article class="card"><span class="text-small text-muted">Tonelaje</span><strong>${display(metrics.tonnage, ' kg')}</strong><small>${delta !== null ? (delta > 0 ? '+' : '') + delta + ' % frente al periodo anterior' : 'Repeticiones × carga'}</small></article>
+                    <article class="card"><span class="text-small text-muted">Series duras / RIR medio</span><strong>${metrics.hard_sets} / ${display(metrics.average_rir)}</strong></article>
+                    <article class="card"><span class="text-small text-muted">Adherencia al plan · global</span><strong>${display(metrics.adherence, '%')}</strong><small>${utils.esc(adherenceDetail(metrics))}</small></article>
                 </section>
-                <section class="card"><h3>Rendimiento</h3>${performance.length ? `<svg class="analytics-chart" viewBox="0 0 300 100" role="img" aria-label="Evolución por mejor e1RM de cada sesión">${polyline ? `<polyline fill="none" stroke="var(--accent)" stroke-width="3" points="${polyline}"/>` : ''}${trendLine ? `<polyline fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="4" points="${trendLine}"/>` : ''}${performance.map((item, index) => `<circle cx="${x(index)}" cy="${y(item.adjusted_e1rm)}" r="4" fill="var(--accent)"><title>${utils.esc(`${item.date}: ${item.load} kg × ${item.reps}, RIR ${item.rir}, e1RM ajustado ${item.adjusted_e1rm} kg, e1RM bruto ${item.raw_e1rm} kg`)}</title></circle>`).join('')}</svg><div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Serie</th><th>e1RM</th><th>Tendencia</th></tr></thead><tbody>${performance.map(item => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} × ${item.reps} @${item.rir}</td><td>${item.adjusted_e1rm} kg</td><td>${item.consolidated ? `${item.trend} kg` : 'En formación'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">Aún no hay series con e1RM calculable en el periodo: se necesita una sesión completada con RIR entero (0-3).</p>'}<p class="text-small text-muted">Cada punto es la mejor serie válida de una sesión. La línea discontinua es la media de las tres últimas exposiciones.</p></section>
+                ${selected ? goalHtml(selected, analytics.getExerciseHistory(selected)) : ''}
+                <section class="card"><h3>Rendimiento</h3>${chartHtml(metrics, performance)}${performance.length ? `<details><summary>Detalle de fuerza estimada</summary><div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Serie</th><th>e1RM</th><th>Tendencia</th></tr></thead><tbody>${performance.map(item => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} × ${item.reps} @${item.rir}</td><td>${item.adjusted_e1rm} kg</td><td>${item.consolidated ? `${item.trend} kg` : 'En formación'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</section>
+                <details class="card"><summary>Cómo leer los datos</summary><p>El e1RM estima el peso máximo para una repetición. El RIR indica cuántas repeticiones quedaban en reserva. Las series duras tienen un RIR de 0 a 3. El cambio compara la primera y la última estimación del periodo.</p></details>
                 <section class="card"><h3>Volumen semanal</h3>${weekly.length ? `<div class="bar-chart" role="img" aria-label="Tonelaje y series duras por semana">${weekly.map(item => `<div><div class="bar" style="height:${item.tonnage ? Math.max(3, item.tonnage / maxLoad * 100) : 0}px"></div><small>${utils.esc(item.week.slice(5))}</small></div>`).join('')}</div><div class="table-scroll"><table class="progress-table"><thead><tr><th>Semana</th><th>Tonelaje</th><th>Series duras</th><th>Reps</th></tr></thead><tbody>${weekly.map(item => `<tr><td>${utils.esc(item.week)}</td><td>${item.tonnage} kg</td><td>${item.hard_sets}</td><td>${item.reps}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-muted">No hay volumen registrado en este periodo.</p>'}<p class="text-small text-muted">Las semanas sin carga conservan su espacio y se muestran con cero.</p></section>
                 <section class="card"><h3>Distribución de intensidad</h3><p class="text-small text-muted">${utils.esc(variantLabel)} · referencia: último e1RM calculable estrictamente anterior a cada sesión</p>${intensity.some(item => item.reps) ? `<ul class="metric-list">${intensity.map(item => `<li>${item.label}: <strong>${item.reps} reps</strong></li>`).join('')}</ul>` : '<p class="text-muted">No hay e1RM de referencia suficiente para clasificar intensidad.</p>'}</section>
                 <section class="card"><h3>RIR a carga comparable</h3>${comparable ? `<p>${comparable.load} kg: RIR medio <strong>${comparable.average_rir}</strong> (${comparable.observations.length} series exactas)</p>` : '<p class="text-muted">Aún no hay suficientes series comparables.</p>'}</section>
-                ${seasonReport ? `<section class="card"><h3>Comparativa de temporada</h3><p class="text-small text-muted">${utils.esc(seasonReport.season.objective)} · ${utils.esc(seasonReport.season.start_date)} a ${utils.esc(seasonReport.season.end_date || '')}</p>${seasonReport.exercises.length ? `<ul class="metric-list">${seasonReport.exercises.map(item => `<li><span>${utils.esc(item.exercise_key)}</span><span>${display(item.metrics.best_e1rm, ' kg')} ${item.previous?.best_e1rm !== null && item.previous?.best_e1rm !== undefined ? `vs ${item.previous.best_e1rm} kg` : ''}</span></li>`).join('')}</ul>` : '<p class="text-muted">Esta temporada no tiene variantes prioritarias.</p>'}</section>` : ''}
+                <section class="card"><div class="analytics-season-toolbar"><strong>${activeSeason ? utils.esc(activeSeason.name) : 'Sin temporada activa'}</strong><div class="analytics-season-actions"><button type="button" class="secondary small" data-action="createSeason">${activeSeason ? 'Nueva' : 'Crear'} temporada</button>${activeSeason ? '<button type="button" class="ghost small" data-action="closeActiveSeason">Cerrar</button>' : ''}<button type="button" class="ghost small" data-action="manageSeasons">Gestionar</button></div></div>${activeSeason ? `<button type="button" class="ghost small mt-m" data-action="exportSeasonJSON" data-season-id="${utils.esc(activeSeason.season_id)}">Exportar resumen</button>` : ''}</section>
+                ${seasonReport ? `<section class="card"><h3>Comparativa de temporada</h3><p class="text-small text-muted">${utils.esc(seasonReport.season.objective)} · ${utils.esc(seasonReport.season.start_date)} a ${utils.esc(seasonReport.season.end_date || 'hoy')}</p>${seasonReport.exercises.length ? `<ul class="metric-list">${seasonReport.exercises.map(item => `<li><span>${utils.esc(variants.find(v => v.exercise_key === item.exercise_key)?.display_name || item.exercise_key)}</span><span>${display(item.metrics.best_e1rm, ' kg')} ${Number.isFinite(item.previous?.best_e1rm) ? `· ${utils.esc(db.seasons[item.previous.season_id]?.name || 'Anterior')} ${item.previous.best_e1rm} kg` : ''}</span></li>`).join('')}</ul>` : '<p class="text-muted">Esta temporada no tiene variantes prioritarias.</p>'}</section>` : ''}
                 <section class="card"><h3>Histórico del periodo</h3>${metrics.observations.length ? (() => {
                     const obsPage = state.analyticsObsPage || 0;
                     const visibleObs = metrics.observations.slice(0, (obsPage + 1) * PAGE_SIZE);
@@ -1136,12 +1141,13 @@ export const ui = {
         ui.app.innerHTML = `
             <header>
                 <button type="button" class="ghost" data-action="goHome">← Volver</button>
-                <h3>Historial</h3>
+                <h3>Mi progreso</h3>
                 <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
             </header>
             <div class="container">
+                ${progressNav('history')}
                 <div class="flex justify-between align-center mb-m">
-                    <h2 class="mb-m">Progreso</h2>
+                    <h2 class="mb-m">Historial</h2>
                     <button type="button" class="secondary small" data-action="exportAllRMs">📥 Exportar Todo</button>
                 </div>
                 ${allExercises.length > PAGE_SIZE ? `<input type="search" class="list-search" placeholder="Buscar ejercicio..." data-input-action="filterHistory" aria-label="Buscar ejercicio" value="${utils.esc(state.historyQuery || '')}" style="width:100%; margin-bottom:12px;">` : ''}
@@ -1301,6 +1307,11 @@ export const ui = {
         }
         if (state.modal === 'form' && state.form) {
             ui.app.innerHTML = ui.renderFormDialog(state.form);
+            const machine = document.getElementById('form_machine_key');
+            if (machine && typeof window !== 'undefined') {
+                const { getDb } = await getUiDeps();
+                catalogPicker(machine,'Elegir máquina',machineDetails(entries(getDb().catalogs,'machines')));
+            }
             document.getElementById(`form_${state.form.fields[0]?.name}`)?.focus();
             return;
         }
@@ -1358,6 +1369,8 @@ export const ui = {
         }
         if (state.modal === 'import_preview' && state.importPreview) {
             const preview = state.importPreview;
+            const { getDb } = await getUiDeps();
+            const choices = preview.questions?.length ? Object.fromEntries(['exercises','machines'].map(type => [type,entries(getDb().catalogs,type)])) : {};
             ui.app.innerHTML = `
                 <div class="modal-overlay" data-action="closeModalOnOverlay">
                     <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="preview-title">
@@ -1369,9 +1382,15 @@ export const ui = {
                             <div class="flex justify-between"><span class="text-small text-muted">Series</span><strong>${utils.esc(preview.sets)}</strong></div>
                         </div>
                         ${preview.sessionDetails?.length
-                            ? `<div class="card"><div class="text-small text-muted mb-s">Ejercicios por día:</div>${preview.sessionDetails.map((ses, idx) => `<details ${idx === 0 ? 'open' : ''} class="mb-s"><summary class="text-small"><strong>${utils.esc(ses.title)}</strong> · ${ses.exercises.length} ejercicio(s)</summary><ul class="metric-list">${ses.exercises.map(ex => `<li>${utils.esc(ex.name)} · ${utils.esc(ex.equipment)} · ${utils.esc(ex.sets)}×${utils.esc(ex.reps ?? '—')} @ ${utils.esc(ex.load ?? '—')} kg</li>`).join('')}</ul></details>`).join('')}</div>`
+                            ? `<div class="card"><div class="text-small text-muted mb-s">Ejercicios por día:</div>${preview.sessionDetails.map((ses, idx) => `<details ${idx === 0 ? 'open' : ''} class="mb-s"><summary class="text-small"><strong>${utils.esc(ses.title)}</strong> · ${ses.exercises.length} ejercicio(s)</summary><ul class="metric-list">${ses.exercises.map(ex => `<li>${utils.esc(ex.name)} · ${utils.esc(ex.equipment)} · ${utils.esc(ex.summary)}</li>`).join('')}</ul></details>`).join('')}</div>`
                             : (preview.sessionTitles?.length ? `<div class="card"><div class="text-small text-muted mb-s">Días:</div><ul class="metric-list">${preview.sessionTitles.map(t => `<li>${utils.esc(t)}</li>`).join('')}</ul></div>` : '')}
                         ${preview.warnings?.length ? `<div class="card" style="border-color: var(--warning, #f59e0b);"><strong>⚠️ Avisos</strong><ul class="metric-list">${preview.warnings.map(w => `<li>${utils.esc(w)}</li>`).join('')}</ul></div>` : ''}
+                        ${preview.questions?.length ? `<section class="card library"><h3>Revisar biblioteca</h3>
+                            <p>Referencias nuevas o ambiguas. Cada elección se aplica a todas sus apariciones.</p>
+                            ${preview.questions.map((q,i)=>`<label>${q.type==='exercises'?'Ejercicio':'Máquina'} · ${utils.esc(q.name)} (${q.count})
+                                <select data-change-action="libraryChoice" data-index="${i}"><option value="">Dejar pendiente</option>
+                                <option value="new" ${preview.decisions[q.token]==='new'?'selected':''}>Añadir a mi biblioteca</option>
+                                ${choices[q.type].map(r=>`<option value="${utils.esc(r.id)}" ${preview.decisions[q.token]===r.id?'selected':''}>${utils.esc(r.label || r.name)}</option>`).join('')}</select></label>`).join('')}</section>` : ''}
                         ${preview.schedule ? `<div class="card mt-m">
                             <div class="flex justify-between align-center mb-s"><strong>Agenda</strong><span class="text-small text-muted">${utils.esc(preview.schedule.preservedCount)} fechas existentes se conservan</span></div>
                             <label class="flex align-center gap-s text-small"><input type="checkbox" ${preview.schedule.enabled ? 'checked' : ''} data-change-action="updateImportScheduleField" data-field="enabled"> Programar automáticamente</label>
@@ -1388,23 +1407,12 @@ export const ui = {
                         </div>
                     </div>
                 </div>`;
-            return;
-        }
-        if (state.modal === 'ai_output' && state.aiOutput) {
-            const out = state.aiOutput;
-            ui.app.innerHTML = `
-                <div class="modal-overlay">
-                    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="ai-output-title">
-                        <h3 id="ai-output-title">${utils.esc(out.title || 'IA local')}</h3>
-                        ${out.loading ? '<p class="text-small text-muted mt-m">Generando en el dispositivo…</p>' : ''}
-                        ${out.error ? `<p class="text-small mt-m" style="color: var(--danger);">${utils.esc(out.error)}</p><p class="text-small text-muted">El flujo manual (copiar prompt) sigue disponible en Ayuda.</p>` : ''}
-                        ${out.text ? `<div class="card mt-m" style="white-space: pre-line;">${utils.esc(out.text)}</div>` : ''}
-                        <div class="flex gap-s mt-m">
-                            ${out.applyAction && out.text ? `<button type="button" class="primary w-full" data-action="${utils.esc(out.applyAction)}">Usar</button>` : ''}
-                            <button type="button" class="${out.applyAction && out.text ? 'ghost' : 'primary'} w-full" data-action="closeModal">${out.applyAction && out.text ? 'Cerrar' : 'Entendido'}</button>
-                        </div>
-                    </div>
-                </div>`;
+            ui.app.querySelectorAll?.('select[data-change-action="libraryChoice"]').forEach(select=>{
+                const q = preview.questions[Number(select.dataset.index)];
+                const equipment = q.type === 'machines';
+                catalogPicker(select, equipment ? 'Vincular máquina' : 'Vincular ejercicio',
+                    equipment ? machineDetails(choices.machines) : id=>({detail:id && id!=='new' ? id : ''}));
+            });
             return;
         }
         if (state.modal === 'season_form') {
@@ -1688,7 +1696,7 @@ export const ui = {
         const totalSets = Math.max(planArr.length, ex.execution.sets.length);
 
         const reps = currentReps !== undefined ? currentReps : (set.reps || '');
-        const load = currentLoad !== undefined ? currentLoad : (set.load || '');
+        const load = currentLoad !== undefined ? currentLoad : (set.load ?? '');
 
         const selectedRIR = state.selectedRIR;
         const selectedRIRIsOpenEnded = state.selectedRIRIsOpenEnded;
@@ -1707,7 +1715,7 @@ export const ui = {
         const previousSet = setIndex > 0 ? ex.execution.sets[setIndex - 1] : null;
         const exerciseKey = analytics.exerciseKey(ex);
         const history = analytics.getExerciseHistory(exerciseKey).filter(item => item.reps > 0 && item.load > 0);
-        const lastHistory = history[0] || null;
+        const lastHistory = history.find(item => item.session_key === history[0].session_key && item.set_index === setIndex);
         const best1rm = ex.target_1rm?.value || analytics.getBest1RM(exerciseKey);
         const formatContextSet = (item) => `${item.reps ?? '—'} × ${item.load ?? '—'} kg`;
 
@@ -1729,11 +1737,11 @@ export const ui = {
                             ${best1rm ? `<span class="badge">1RM ${utils.esc(best1rm)} kg</span>` : ''}
                         </div>
                         <div class="flex justify-between text-small">
-                            <span>Plan</span>
+                            <span>Plan${planSet?.target_rir !== undefined ? ` · RIR ${utils.esc(planSet.target_rir)}` : ''}</span>
                             <strong>${planSet ? utils.esc(formatContextSet(planSet)) : 'Sin plan'}</strong>
                         </div>
                         ${previousSet ? `<div class="flex justify-between text-small mt-s"><span>Serie anterior</span><strong>${utils.esc(formatContextSet(previousSet))}</strong></div>` : ''}
-                        ${!previousSet && lastHistory ? `<div class="flex justify-between text-small mt-s"><span>Último registro</span><strong>${utils.esc(formatContextSet(lastHistory))}</strong></div>` : ''}
+                        ${lastHistory ? `<div class="flex justify-between text-small mt-s"><span>Sesión anterior · serie ${setIndex + 1}</span><strong>${utils.esc(formatContextSet(lastHistory))}</strong></div>` : ''}
                     </div>
                     <div class="card mt-m">
                         <div class="set-modal-fields">
@@ -1745,8 +1753,8 @@ export const ui = {
                                 <label for="modal_load" class="text-small text-muted mb-m">Carga (kg)</label>
                                 <input id="modal_load" type="text" inputmode="decimal" enterkeyhint="go" value="${utils.esc(load)}">
                             </div>
-                            <button type="button" class="icon-btn ghost ai-btn" data-action="aiSuggestLoad" title="Sugerir carga con IA local" aria-label="Sugerir carga con IA local">✨</button>
                         </div>
+                        ${locked ? '' : quickControls(previousSet)}
                     </div>
                     <div class="card">
                         <label id="rir_group_label" class="text-small text-muted mb-m display-block">¿Cuántas repeticiones te quedaban? (RIR · opcional)</label>
@@ -1826,7 +1834,7 @@ export const ui = {
                 return;
             }
             if (event.key !== 'Tab') return;
-            const focusable = [...document.querySelectorAll('.modal-content button, .modal-content input, .modal-content select, .modal-content textarea')].filter(element => !element.disabled);
+            const focusable = [...document.querySelectorAll('.modal-content button, .modal-content input, .modal-content select, .modal-content textarea')].filter(element => !element.disabled && !element.hidden);
             if (!focusable.length) return;
             const first = focusable[0];
             const last = focusable[focusable.length - 1];
@@ -1846,6 +1854,15 @@ export const ui = {
         // que la barra de descanso global —montada fuera de #app— dispatche
         // sus acciones por el mismo switch. Todo elemento con data-action
         // dentro de #app se comporta igual.
+        document.addEventListener?.('input', ({ target }) => {
+            if (!target.classList?.contains('chart-slider')) return;
+            const chart = target.closest('.session-chart');
+            const index = Number(target.value);
+            const point = chart.querySelectorAll('circle')[index];
+            const pointer = chart.querySelector('.chart-pointer');
+            for (const axis of ['cx', 'cy']) pointer.setAttribute(axis, point.getAttribute(axis));
+            chart.querySelectorAll('output span').forEach((span, i) => { span.hidden = i !== index; });
+        });
         document.addEventListener?.('click', async (e) => {
             const target = e.target.closest('[data-action]');
             if (!target) return;
@@ -1859,7 +1876,16 @@ export const ui = {
             const { actions } = await import('./actions.js');
             const { backup } = await import('./backup.js');
 
+            if (target.closest?.('.bottom-nav')) window.scrollTo?.({ top: 0, behavior: 'instant' });
             switch (action) {
+                case 'library': await openLibrary(ui); break;
+                case 'sessionLibrary': await openLibrary(ui,true); break;
+                case 'weekResult': {
+                    const { getState,setState } = await getUiDeps();
+                    setState({...getState(),view:'week_result'});
+                    await ui.render();
+                    break;
+                }
                 case 'goHome': actions.goHome(); break;
                 case 'toggleTheme':
                     // [C.6] Repintar para que el icono 🌙/☀️ no se quede congelado:
@@ -1871,6 +1897,7 @@ export const ui = {
                 case 'openPlanes': actions.openPlanes(); break;
                 case 'openCalendar': actions.openCalendar(); break;
                 case 'openHistory': actions.openHistory(); break;
+                case 'quickPeriod': actions.selectAnalyticsPeriod(get('period')); break;
                 case 'openAnalytics': actions.openAnalytics(); break;
                 case 'shiftCalendarMonth': actions.shiftCalendarMonth(parseInt(get('delta'), 10)); break;
                 case 'calendarToday': actions.calendarToday(); break;
@@ -1907,9 +1934,25 @@ export const ui = {
                 case 'closeActiveSeason': actions.closeActiveSeason(); break;
                 case 'manageSeasons': actions.manageSeasons(); break;
                 case 'exportSeasonJSON': actions.exportSeasonJSON(get('seasonId')); break;
+                case 'editGoal': actions.editGoal(get('exKey')); break;
+                case 'clearGoal': actions.storeGoal(get('exKey'), null); break;
+                case 'openSettings': actions.openSettings(); break;
+                case 'toggleSaveVibration':
+                    try {
+                        localStorage.setItem('strength_save_vibration', utils.hapticsEnabled() ? 'off' : 'on');
+                        ui._lastRenderKey = null;
+                        await ui.render();
+                    } catch { ui.toast('No se pudo guardar la preferencia.'); }
+                    break;
+                case 'backToSession': actions.goBack(); break;
+                case 'shareSummary': actions.shareSummary(); break;
+                case 'exportReport': actions.exportReport(); break;
                 case 'viewReport': actions.viewReport(); break;
                 case 'finishSession': actions.finishSession(); break;
                 case 'exportAllRMs': actions.exportAllRMs(); break;
+                case 'copyPrevious':
+                case 'undoAdjustment':
+                case 'adjustSet': adjustSet(target); break;
                 case 'selectRIR': actions.selectRIR(parseInt(get('rir'), 10), get('rirOpenEnded') === 'true', target); break;
                 case 'saveSet': actions.saveSet(); break;
                 case 'closeSetModalOnOverlay': {
@@ -1952,6 +1995,7 @@ export const ui = {
                 }
                 case 'discardSetChanges': await actions.closeSetModal(); break;
                 case 'openWeek': actions.openWeek(get('weekId')); break;
+                case 'trainToday': actions.openSession(get('sessionId'), get('weekId')); break;
                 case 'openSession': actions.openSession(get('sessionId')); break;
                 case 'openExercise': actions.openExercise(get('exerciseId')); break;
                 case 'openExerciseHistory': actions.openExerciseHistory(get('exKey') || get('exName')); break;
@@ -1986,12 +2030,6 @@ export const ui = {
                 case 'restTimerStart': actions.startRestTimer(parseInt(get('seconds'), 10)); break;
                 case 'restTimerToggle': actions.toggleRestTimer(); break;
                 case 'restTimerCancel': actions.cancelRestTimer(); break;
-                case 'aiDownload': actions.aiDownload(); break;
-                case 'aiSuggestLoad': actions.aiSuggestLoad(); break;
-                case 'aiRecommend': actions.aiRecommend(); break;
-                case 'aiApplyRecommend': actions.aiApplyRecommend(); break;
-                case 'aiInsight': actions.aiInsight(); break;
-                case 'aiGenerateRoutine': actions.aiGenerateRoutine(); break;
                 default: break;
             }
         });
@@ -2007,6 +2045,13 @@ export const ui = {
             const { actions } = await import('./actions.js');
 
             switch (action) {
+                case 'libraryChoice': {
+                    const { getState } = await getUiDeps();
+                    const preview = getState().importPreview;
+                    const question = preview?.questions?.[Number(get('index'))];
+                    if (question) preview.decisions[question.token] = target.value;
+                    break;
+                }
                 case 'selectAnalyticsPeriod': actions.selectAnalyticsPeriod(target.value); break;
                 case 'selectAnalyticsVariant': actions.selectAnalyticsVariant(target.value); break;
                 case 'updateScheduledDate': actions.updateScheduledDate(target.type === 'checkbox' ? target.checked : target.value, get('weekId'), get('sessionId')); break;

@@ -155,6 +155,8 @@ function detectType(obj) {
     if (isPlainObject(obj.weeks)) return 'backup';
     if (obj.export_meta && Array.isArray(obj.backups)) return 'backup';
 
+    if (obj.payload_type === 'week_result') return 'result';
+    if (['training_catalog','exercise_library'].includes(obj.payload_type)) return 'catalog';
     if (obj.payload_type === 'session') return 'session';
     if (isPlainObject(obj.session)) return 'session';
 
@@ -179,6 +181,8 @@ const TYPE_LABEL = {
  */
 function assertType(detected, expected) {
     if (detected === expected) return;
+    if (detected === 'result') throw new Error('Es un informe de resultados. Importa el plan de la próxima semana.');
+    if (detected === 'catalog') throw new Error('Es un catálogo. Abre Biblioteca para gestionar tus fichas.');
     if (expected === 'week' && detected === 'session') {
         throw new Error('El archivo contiene un día/sesión, no una semana. Usa la importación de día.');
     }

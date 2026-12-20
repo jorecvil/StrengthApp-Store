@@ -977,11 +977,13 @@ const getBaseMachineLookup = () => {
   return baseMachineLookup;
 };
 
+const machineIndexes = new WeakMap();
 const getMachineLookup = (catalogs) => {
   const base = getBaseMachineLookup();
   if (!catalogs || !catalogs.machines || typeof catalogs.machines !== 'object' || Array.isArray(catalogs.machines)) {
     return base;
   }
+  if (machineIndexes.has(catalogs.machines)) return machineIndexes.get(catalogs.machines);
   const lookup = new Map(base);
   Object.entries(catalogs.machines).forEach(([key, machine]) => {
     if (!machine || typeof machine !== 'object') return;
@@ -989,6 +991,7 @@ const getMachineLookup = (catalogs) => {
     if (!id) return;
     addMachineEntry(lookup, id, machine, true);
   });
+  machineIndexes.set(catalogs.machines, lookup);
   return lookup;
 };
 
@@ -1055,6 +1058,8 @@ export function resolveMachine(ref, catalogs = null) {
   const candidates = [];
 
   if (exercise) {
+    if (exercise.machine_id === 'general') return { id:null, key:'general', name:'General', equipment_csv:'', generic:true };
+    if (exercise.machine_id && lookup.has(exercise.machine_id)) return { ...lookup.get(exercise.machine_id), generic:false };
     if (exercise.equipment_csv_name) candidates.push(exercise.equipment_csv_name);
     if (exercise.machine_name) candidates.push(exercise.machine_name);
   } else if (ref !== null && ref !== undefined) {
@@ -1109,15 +1114,17 @@ export function buildVariantKeyForExercise(exercise, catalogs = null) {
   if (/\s/.test(canonical)) canonical = normalizeCatalogKey(canonical);
 
   const machine = resolveMachine(ref, catalogs);
-  if (!machine.key || machine.key === 'general') return canonical;
+  const linked = key => Object.hasOwn(catalogs?.library?.links || {},key) ? catalogs.library.links[key] : key;
+  if (!machine.key || machine.key === 'general') return linked(canonical);
+  if (ref.machine_id && ref.canonical_exercise_id) return linked(canonical + '-' + machine.key);
 
   const canonicalLower = canonical.toLowerCase();
   const machineAliases = [machine.key, machine.id, machine.name]
     .filter(Boolean)
     .map((value) => String(value).toLowerCase());
-  if (machineAliases.some((value) => canonicalLower.includes(value))) return canonical;
+  if (machineAliases.some((value) => canonicalLower.includes(value))) return linked(canonical);
 
-  return `${canonical}-${machine.key}`;
+  return linked(`${canonical}-${machine.key}`);
 }
 
 /**
@@ -1250,6 +1257,7 @@ const findDuplicateEntry = (catalog, name) => {
 };
 
 const uniqueCustomId = (prefix, slug, baseCatalog, customCatalog) => {
+  slug = slug.slice(0, 52);
   let id = `${prefix}${slug}`;
   let suffix = 2;
   while (Object.prototype.hasOwnProperty.call(baseCatalog, id)
@@ -1280,6 +1288,7 @@ export function createCustomExercise(name, group = '', pattern = '', catalogs = 
   if (customDuplicate) return { entry: customDuplicate, created: false };
 
   const id = uniqueCustomId('custom_', slug, EXERCISE_CATALOG, store.exercises);
+  if (Object.keys(store.exercises).length >= 500) throw new Error('Límite de 500 ejercicios personales.');
   const now = catalogTimestamp();
   const entry = {
     id,
@@ -1313,6 +1322,7 @@ export function createCustomMachine(name, catalogs = null) {
   const customDuplicate = findDuplicateEntry(listMachineCatalog(catalogs).filter(entry => entry.custom), cleanName);
   if (customDuplicate) return { entry: customDuplicate, created: false };
 
+  if (Object.keys(store.machines).length >= 200) throw new Error('Límite de 200 máquinas personales.');
   const id = uniqueCustomId('custom_', slug, MACHINE_CATALOG, store.machines);
   const now = catalogTimestamp();
   const entry = {
@@ -1324,6 +1334,7 @@ export function createCustomMachine(name, catalogs = null) {
     modified_at: now
   };
   store.machines[id] = entry;
+  machineIndexes.delete(store.machines);
   return { entry, created: true };
 }
 

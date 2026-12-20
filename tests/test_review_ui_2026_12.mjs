@@ -149,7 +149,7 @@ await test('ALTA-1: CSS muerto retirado (.ai-badge*, .nav-tile.active)', () => {
     // Selectores reales (no menciones en comentarios): .ai-badge seguido de
     // '{', '.' o ',' — las reglas estaban en la sección FASE 3.
     assert.doesNotMatch(css, /\.ai-badge\s*[.{,]/, 'reglas .ai-badge* fuera (cero referencias desde S-2)');
-    assert.match(css, /\.ai-btn/, '.ai-btn se conserva (lo pinta ui.js)');
+    assert.doesNotMatch(css, /\.ai-btn/);
     assert.doesNotMatch(css, /\.nav-tile\.active\s*[,{]/, '.nav-tile.active fuera (ningún JS lo aplica)');
     assert.match(css, /\.card\.active/, '.card.active se conserva (se usa en ui.js)');
 });

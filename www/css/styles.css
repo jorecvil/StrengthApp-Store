@@ -816,12 +816,9 @@ input:disabled, textarea:disabled {
 .set-modal-title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .set-modal-title-row h3 { margin: 0; }
 .set-modal-title-actions { display: flex; gap: 2px; }
-/* [SET-MODAL-COMPACTO] Reps y Carga con el mismo ancho: ✨ pasa a ser la
-   tercera columna de la grid (antes restaba 56 px al campo de Carga y los
-   campos medían 150 vs 94 px a 432 px de viewport). */
 .set-modal-fields {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
     align-items: end;
     margin-bottom: 4px;
@@ -1000,12 +997,6 @@ body:has(.rest-timer.active:not([hidden])) #toast { bottom: calc(100px + env(saf
     min-width: 3ch;
 }
 .rest-timer-presets { display: flex; gap: 6px; }
-
-/* --- FASE 3: IA ON-DEVICE --- */
-/* [REVISIÓN UI 2026-12/BAJA] Retiradas las reglas .ai-badge* (CSS muerto:
-   cero referencias en www/js y www/index.html desde S-2). .ai-btn se queda:
-   lo pinta ui.js (botón ✨ de sugerencia de carga). */
-.ai-btn { color: var(--accent) !important; }
 
 /* ============================================================================
    FASE 4 · ESTILOS COVAE (fusión de styles.covae.css — hoja eliminada)
@@ -1257,3 +1248,156 @@ textarea:focus {
     header { max-width: 1100px; }
     .settings-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* Inicio y progreso */
+.training-today {
+    background: var(--covae-green);
+    color: var(--covae-on-green);
+    padding: 20px;
+    margin-bottom: 18px;
+    border-radius: 20px;
+    overflow-wrap: anywhere;
+}
+.training-today h2 { color: inherit; margin: 6px 0 16px; }
+.training-today button { width: 100%; background: var(--covae-green-soft); color: var(--covae-green-dark); margin-bottom: 18px; }
+.training-today small { display: block; color: var(--covae-green-soft); margin-top: 6px; }
+progress { display: block; width: 100%; height: 10px; margin: 8px 0; accent-color: var(--accent); }
+.training-today progress { accent-color: #9de8bc; }
+.today-stats { display: flex; justify-content: space-between; gap: 12px; font-size: .85rem; padding: 12px 0 4px; }
+.today-stats b { display: block; font-size: 1.4rem; }
+.progress-tabs, .quick-periods { display: flex; gap: 5px; background: var(--bg-input); border-radius: 14px; padding: 4px; margin-bottom: 12px; }
+.progress-tabs button, .quick-periods button { flex: 1; background: transparent; color: var(--text-main); padding: 7px 3px; min-width: 0; }
+.progress-tabs [aria-current="page"], .quick-periods [aria-pressed="true"] { background: var(--primary); color: var(--primary-text); }
+.analytics-view summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+.analytics-grid .card { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.session-chart { margin: 12px 0; }
+.session-chart svg { display: block; margin: 8px 0; color: var(--text-main); }
+.session-chart output { display: block; font-size: .9rem; font-weight: 600; text-align: center; }
+.session-chart input[type="range"] { padding: 0; margin: 0; width: 100%; accent-color: var(--accent); }
+.quick-sets { display: grid; grid-template-columns: 1fr 1fr 1fr 2fr 1fr; gap: 4px; margin-top: 6px; }
+.quick-sets button, .quick-sets select { padding: 2px; min-width: 0; min-height: 42px; margin: 0; }
+.quick-sets select { font-size: .85rem; text-align: center; }
+.quick-sets .ghost { grid-column: span 2; font-size: .8rem; }
+.quick-sets [data-action="copyPrevious"] { grid-column: span 3; }
+.quick-sets [disabled] { opacity: .5; }
+.analytics-view > label { display: block; margin: 10px 0; }
+.analytics-view > label select, .quick-sets select {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-main);
+}
+.analytics-view > label select { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 8px; font-size: 1rem; }
+
+/* Destinos principales y espacio para el descanso persistente */
+.bottom-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 110;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 5px max(3px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(3px, env(safe-area-inset-left));
+    background: var(--bg-card);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 20px rgb(0 0 0 / 6%);
+}
+.bottom-nav button {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    min-height: 55px;
+    padding: 5px 0;
+    font-size: clamp(.65rem, 3vw, .8rem);
+    color: var(--text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 12px;
+}
+.bottom-nav svg { width: 23px; height: 23px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.bottom-nav [aria-current] { color: var(--primary-text); background: var(--primary); }
+#app:has(.bottom-nav) { padding-bottom: 76px; }
+body:has(.bottom-nav) :is(.rest-timer, button.fab, #toast) { bottom: calc(80px + env(safe-area-inset-bottom)); }
+body:has(.bottom-nav):has(.rest-timer.active:not([hidden])) :is(button.fab, #toast) { bottom: calc(220px + env(safe-area-inset-bottom)); }
+body:has(.modal-overlay) .bottom-nav { display: none; }
+.summary-values div { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; align-items: baseline; }
+.summary-values div + div, .month-row { border-top: 1px solid var(--border); }
+.summary-values dd { font-size: 1.15rem; font-weight: 700; text-align: right; }
+.month-row { padding: 12px 0; font-size: .9rem; }
+.goals small, .session-summary small { color: var(--text-muted); }
+.session-summary .training-today small { color: var(--covae-green-soft); }
+.goals h3 { margin: 0; }
+.goals p { margin: 10px 0; }
+.goals summary, .session-summary button, .goals button { min-height: 44px; }
+.session-summary, .metric-list li, .card h3, .container h2 { overflow-wrap: anywhere; }
+.metric-list li { gap: 12px; }
+.metric-list li > span { min-width: 0; }
+@media (min-width: 768px) {
+    .bottom-nav { padding-inline: max(12px, calc((100% - 720px) / 2)); }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+.vibration-pref { grid-column: 1 / -1; min-height: 48px; }
+@media (prefers-reduced-motion: no-preference) {
+    .session-summary .training-today { animation: summary-in .24s ease-out; }
+    @keyframes summary-in { from { opacity: .25; transform: translateY(8px); } }
+}
+
+/* Biblioteca y revisión semanal */
+.library { overflow-wrap: anywhere; }
+.library :is(label, summary) { display: block; font-size: .92rem; font-weight: 600; margin-block: 10px; }
+.library summary { display: list-item; cursor: pointer; padding: 8px 0; }
+.library select, .library input:not([type="checkbox"]) {
+    width: 100%; min-width: 0; min-height: 46px; background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    color: var(--text-main); padding: 8px; margin: 4px 0; font-size: 1rem;
+}
+.library :is(input, select, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.library button { min-width: 0; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+.lib-tabs, .lib-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.lib-tabs button { font-size: .91rem; padding: 8px; }
+.lib-filters select { font-size: .87rem; }
+.lib-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-block: 12px; }
+.lib-line > button { flex: 1 1 auto; }
+.lib-row { display: grid; align-items: center; gap: 4px; grid-template-columns: 28px minmax(0,1fr) 44px;
+    background: var(--bg-card); border-radius: var(--radius-md); border: 1px solid var(--border); padding: 6px 6px 6px 12px; margin-bottom: 8px; }
+.lib-row button.ghost { display: block; text-align: left; padding: 8px; border: 0; }
+.lib-row small { display: block; font-weight: 400; color: var(--text-muted); margin-top: 3px; }
+.lib-row button[data-lib="favorite"] { color: var(--accent); font-size: 1.4rem; text-align: center; }
+.library input[type="checkbox"] { width: 22px; height: 22px; flex: none; accent-color: var(--accent); margin: 0; }
+.library label.lib-check { display: flex; gap: 10px; align-items: center; min-height: 44px; margin: 0; }
+.library fieldset { border: 0; margin-block: 16px; }
+.library li { margin-left: 16px; }
+.library .card h3 { margin-top: 12px; }
+.library .card p { margin: 8px 0; }
+.library textarea[readonly] { font-family: monospace; font-size: .82rem; }
+@media (min-width: 600px) {
+    .lib-tabs, .lib-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Selección de máquinas y variantes en pantallas estrechas */
+select.catalog-native[hidden] { display: none; }
+button.catalog-trigger, .catalog-dialog section button {
+    display: block; width: 100%; padding: 12px; min-height: 48px;
+    text-align: left; font-size: 1rem; line-height: 1.4; font-weight: 600;
+    white-space: normal; overflow-wrap: anywhere; color: var(--text-main);
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+button.catalog-trigger { margin-block: 6px; padding-right: 36px; position: relative; }
+button.catalog-trigger::after { content: '⌄'; position: absolute; right: 12px; top: 10px; }
+.catalog-dialog[open] {
+    display: flex; flex-direction: column; gap: 10px; margin: auto;
+    width: min(94vw, 520px); max-width: 94vw; height: 85vh; height: min(85dvh, 760px);
+    padding: 14px; border: 0; border-radius: var(--radius-md);
+    background: var(--bg-card); color: var(--text-main); overflow: hidden;
+}
+.catalog-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.catalog-dialog > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.catalog-dialog input { flex: none; width: 100%; padding: 12px; font-size: 1rem; color: var(--text-main); background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.catalog-dialog section { overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
+.catalog-dialog section button + button { margin-top: 8px; }
+.catalog-dialog small { display: block; font-size: .9rem; color: var(--text-muted); font-weight: 400; margin-top: 4px; }
+.catalog-dialog section button[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--bg-hover); }
+.catalog-dialog section button[aria-pressed="true"]::before { content: '✓ '; }
+.catalog-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

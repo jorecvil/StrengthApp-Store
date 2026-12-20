@@ -1,3 +1,4 @@
+import { cleanLibrary } from './library.js';
 /**
  * ============================================================================
  * STRENGTH TRACKER — MÓDULO DE UTILIDADES Y SANITIZACIÓN
@@ -49,7 +50,7 @@ const normalizeCatalogs = (raw) => {
     const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const exercises = source.exercises && typeof source.exercises === 'object' && !Array.isArray(source.exercises) ? source.exercises : {};
     const machines = source.machines && typeof source.machines === 'object' && !Array.isArray(source.machines) ? source.machines : {};
-    return { exercises, machines };
+    return { exercises, machines, ...(source.library ? { library: cleanLibrary(source.library) } : {}) };
 };
 
 const legacyExerciseKey = (exercise) => {
@@ -63,11 +64,12 @@ const legacyExerciseKey = (exercise) => {
 
 const remapPriorityKeys = (seasons, weeks, catalogs) => {
     const oldToNew = new Map();
+    const originalCatalog = { machines:catalogs?.machines };
     Object.values(weeks || {}).forEach((week) => {
         (week?.sessions || []).forEach((session) => {
             (session?.exercises || []).forEach((exercise) => {
                 const oldKey = legacyExerciseKey(exercise);
-                const newKey = buildVariantKeyForExercise(exercise, catalogs);
+                const newKey = buildVariantKeyForExercise(exercise, originalCatalog);
                 if (oldKey && newKey && oldKey !== newKey) oldToNew.set(oldKey, newKey);
             });
         });
@@ -175,7 +177,12 @@ export const utils = {
         const n = parseFloat(String(value).trim().replace(',', '.'));
         return Number.isFinite(n) ? n : null;
     },
+    hapticsEnabled: () => {
+        try { return localStorage.getItem('strength_save_vibration') !== 'off'; }
+        catch { return true; }
+    },
     haptic: (pattern = 15) => {
+        if (!utils.hapticsEnabled()) return;
         try {
             if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
         } catch (_e) { /* noop */ }

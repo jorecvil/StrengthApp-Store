@@ -5,7 +5,7 @@ title: "Strength Tracker - Política de Privacidad"
 
 # Política de Privacidad — Strength Tracker
 
-**Última actualización:** 2026-08-16
+**Última actualización:** 2026-12-20
 
 ## Resumen
 Strength Tracker es una aplicación **offline-first** de gestión de entrenamientos de gimnasio. **No recopila, almacena ni transmite ningún dato personal.**
@@ -26,11 +26,11 @@ Strength Tracker es una aplicación **offline-first** de gestión de entrenamien
 - En Android está activada la copia automática del sistema (`allowBackup`): la copia de seguridad en la nube de tu dispositivo puede incluir los datos locales de la app — tu entrenamiento y preferencias, que viven en el almacenamiento del WebView —; las cachés quedan excluidas mediante `dataExtractionRules`. Este comportamiento está declarado en el formulario de seguridad de datos de Play Console. Puedes desactivarla desde los ajustes de copia de tu dispositivo.
 - Si desinstalas la aplicación o borras los datos de la app, la información se elimina de forma permanente (salvo que el sistema la conserve en su copia de seguridad).
 
-## IA en el dispositivo (opcional)
-- Opcionalmente, en dispositivos compatibles, la app puede usar el modelo de IA del sistema (Gemini Nano) para sugerencias locales.
-- Estas operaciones se ejecutan **sin conexión** y sus datos no se transmiten por la red (AICore: Private Compute Core, sin logs de prompts).
-- Los prompts y las respuestas generadas **no abandonan tu dispositivo** y no se guardan en ningún servidor de la app.
-- Si el dispositivo no es compatible, la función de IA queda desactivada y la app sigue funcionando igual, sin cambios.
+## Biblioteca e informes semanales
+
+La versión 1.3.0 guarda en el dispositivo los ejercicios, los equipos, los gimnasios y las metas. Puedes exportar la biblioteca o compartir un catálogo y un informe semanal. Las notas personales quedan excluidas del informe salvo que actives su inclusión. Revisa el contenido antes de compartirlo.
+
+La aplicación ya no utiliza Gemini Nano. Si decides copiar o enviar un archivo a un asistente externo, el proveedor tratará los datos que compartas según su política de privacidad.
 
 ## Permisos
 - La aplicación solicita únicamente el permiso de **Internet**, utilizado para el correcto funcionamiento del WebView (no se realizan comunicaciones de red en funcionamiento normal).

@@ -74,11 +74,11 @@ await test('RIR 4 histórico marca el botón 4 y no el 4+', async () => {
     assert.doesNotMatch(html, /class="rir-btn selected"[^>]*data-rir="4" data-rir-open-ended="true"/, '4+ no debe marcarse para un RIR 4 histórico');
 });
 
-await test('la IA desconocida se muestra como "Comprobando" mientras arranca', async () => {
+await test('la biblioteca se puede abrir sin esperar a servicios del dispositivo', async () => {
     setDb({ schema_version: 3, seasons: {}, weeks: {}, modified_at: null });
     setState({ ...getState(), view: 'home', aiStatus: 'unknown', aiSupported: false, setModal: null, modal: null });
     await ui.renderHome();
-    assert.match(app.innerHTML, /Comprobando IA/);
+    assert.match(app.innerHTML, /data-action="library"/);
     assert.doesNotMatch(app.innerHTML, /IA no disponible/);
 });
 

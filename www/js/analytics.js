@@ -221,6 +221,7 @@ export const analytics = {
         const today = day(now);
         if (period === 'active_season') { const active = Object.values(seasons).find(item => !item.end_date); return active ? { start: active.start_date, end: today } : null; }
         if (period?.startsWith('season:')) { const season = seasons[period.slice(7)]; return season ? { start: season.start_date, end: season.end_date || today } : null; }
+        if (period === 'last_7_days') return { start: day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)), end: today };
         if (period === 'last_30_days') return { start: day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), end: today };
         const months = { last_3_months: 3, last_6_months: 6, last_year: 12 }[period];
         return months ? { start: day(subtractNaturalMonths(now, months)), end: today } : { start: null, end: today };
@@ -240,7 +241,7 @@ export const analytics = {
         const adherence = buildAdherence(idx, bounds);
         const first = exposures[0] || null; const last = exposures[exposures.length - 1] || null; const best = exposures.reduce((winner, item) => !winner || item.adjusted_e1rm > winner.adjusted_e1rm ? item : winner, null);
         return { observations, exposures, reference_e1rm: last?.adjusted_e1rm ?? null, reference_date: last?.date ?? null, reference_confidence: last?.confidence ?? null, first_e1rm: first?.adjusted_e1rm ?? null, last_e1rm: last?.adjusted_e1rm ?? null,
-            change: first && last ? round(last.adjusted_e1rm - first.adjusted_e1rm) : null, change_percent: first && last ? round((last.adjusted_e1rm - first.adjusted_e1rm) / first.adjusted_e1rm * 100) : null,
+            change: exposures.length > 1 ? round(last.adjusted_e1rm - first.adjusted_e1rm) : null, change_percent: exposures.length > 1 ? round((last.adjusted_e1rm - first.adjusted_e1rm) / first.adjusted_e1rm * 100) : null,
             best_e1rm: best?.adjusted_e1rm ?? null, best_confidence: best?.confidence ?? null, best_date: best?.date ?? null, high_confidence_exposures: exposures.filter(item => item.confidence === 'high').length, tonnage: round(observations.reduce((sum, item) => sum + item.load * item.reps, 0)), reps: observations.reduce((sum, item) => sum + item.reps, 0), registered_sets: observations.length,
             hard_sets: hard.length, average_rir: hard.length ? round(hard.reduce((sum, item) => sum + item.rir, 0) / hard.length) : null,
             ...adherence, completed_session_keys: adherence.completed_planned_session_keys };

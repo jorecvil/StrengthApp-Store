@@ -61,13 +61,14 @@ export const seasons = {
     summary: (db, seasonId) => {
         const season = db.seasons?.[seasonId];
         if (!season) return null;
+        const mapped = key => db.catalogs?.library?.links?.[key] || key;
         const bounds = analytics.periodBounds(`season:${seasonId}`, db.seasons);
         return {
             season,
             summary: analytics.summarize(db, null, bounds),
-            exercises: season.priority_exercise_keys.map((key) => {
+            exercises: [...new Set((season.priority_exercise_keys || []).map(mapped))].map((key) => {
                 const current = analytics.summarize(db, key, bounds);
-                const previous = seasons.list(db).find(item => item.end_date && item.end_date < season.start_date && item.priority_exercise_keys.includes(key));
+                const previous = seasons.list(db).find(item => item.end_date && item.end_date < season.start_date && item.priority_exercise_keys?.some(id=>mapped(id)===key));
                 const previousMetrics = previous ? analytics.summarize(db, key, analytics.periodBounds(`season:${previous.season_id}`, db.seasons)) : null;
                 return { exercise_key: key, metrics: current, previous: previousMetrics ? { season_id: previous.season_id, first_e1rm: previousMetrics.first_e1rm, last_e1rm: previousMetrics.last_e1rm, best_e1rm: previousMetrics.best_e1rm, best_date: previousMetrics.best_date, change: previousMetrics.change, change_percent: previousMetrics.change_percent, tonnage: previousMetrics.tonnage, reps: previousMetrics.reps, hard_sets: previousMetrics.hard_sets, completed_sessions: previousMetrics.completed_sessions, planned_sessions: previousMetrics.planned_sessions, adherence: previousMetrics.adherence } : null };
             })

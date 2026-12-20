@@ -1,3 +1,5 @@
+import { resolveWeek } from './libraryExchange.js';
+import { entries } from './library.js';
 /**
  * ============================================================================
  * STRENGTH TRACKER — MÓDULO DE ACCIONES
@@ -15,13 +17,12 @@ import { logic } from './logic.js';
 import { importPayload } from './importPayload.js';
 import { scheduling } from './scheduling.js';
 import {
-    MACHINE_CATALOG,
-    listExerciseCatalog,
-    listMachineCatalog,
     normalizeExerciseId,
     resolveMachine
 } from './exerciseCatalog.js';
-import { getState, setState } from './data.js';
+import { readGoal, saveGoal } from './milestones.js';
+import { sessionSummary, shareSummary } from './sessionSummary.js';
+import { getDb, getState, setState } from './data.js';
 import { restTimer } from './restTimer.js';
 
 let pendingImportWeek = null;
@@ -209,6 +210,12 @@ export const actions = {
             return;
         }
         switch (state.view) {
+            case 'library':
+                if (state.librarySession) await actions.openSession(state.activeSessionId);
+                else await actions.goHome();
+                break;
+            case 'week_result': await actions.openWeek(state.activeWeekId); break;
+            case 'summary':
             case 'exercise': await actions.openSession(state.activeSessionId); break;
             case 'session': await actions.openWeek(state.activeWeekId); break;
             case 'week': case 'history': case 'analytics': case 'exercise_history': await actions.goHome(); break;
@@ -227,6 +234,10 @@ export const actions = {
     submitForm: async (formId, values) => {
         try {
             let result = null;
+            if (formId === 'goal') {
+                await actions.storeGoal(values.key, values);
+                return;
+            }
             if (formId === 'add_exercise') {
                 result = await logic.addNewExerciseToSession(values.weekId, values.sessionId, values);
             } else if (formId === 'create_catalog_exercise') {
@@ -266,27 +277,12 @@ export const actions = {
                 }
             } else if (formId === 'delete_exercise') {
                 await logic.deleteExercise(values.weekId, values.sessionId, values.exerciseId);
-            } else if (formId === 'ai_routine') {
-                await actions.generateRoutineFromAI(values);
-                return;
             }
             if (result?.reopened) return;
             const { ui } = await import('./ui.js');
             ui.toast('✓ Guardado');
         } catch (error) {
             const { ui } = await import('./ui.js');
-            // [D.2] Si la generación con IA lanza, el modal no puede quedarse
-            // en "Generando…": se descarga el spinner y se muestra el error.
-            try {
-                const current = getState();
-                if (current.aiOutput && current.aiOutput.loading) {
-                    setState({
-                        ...current,
-                        aiOutput: { ...current.aiOutput, loading: false, text: '', error: error.message }
-                    });
-                    ui.render();
-                }
-            } catch (_e) { /* noop */ }
             ui.toast(`⚠️ ${error.message}`);
         }
     },
@@ -316,7 +312,7 @@ export const actions = {
         const { getDb } = await import('./data.js');
         const db = getDb();
         const currentCanonical = ex.canonical_exercise_id || normalizeExerciseId(ex.exercise_id);
-        const exerciseEntries = listExerciseCatalog(db.catalogs);
+        const exerciseEntries = entries(db.catalogs,'exercises').filter(r=>!r.archived || r.id===currentCanonical);
         if (!exerciseEntries.some((entry) => entry.id === currentCanonical)) {
             exerciseEntries.unshift({ id: currentCanonical, name: ex.name || currentCanonical, group: '', custom: false });
         }
@@ -329,7 +325,7 @@ export const actions = {
         ];
 
         const currentMachine = resolveMachine(ex, db.catalogs);
-        const machineEntries = listMachineCatalog(db.catalogs);
+        const machineEntries = entries(db.catalogs,'machines').filter(r=>!r.archived || r.id===currentMachine.key);
         const nameCounts = new Map();
         machineEntries.forEach((entry) => {
             const key = String(entry.name || '').toLowerCase();
@@ -570,7 +566,8 @@ export const actions = {
             : pendingImportWeek;
         setState({ ...getState(), modal: null, importPreview: null });
         try {
-            await logic.createWeekFromImport(week, actions);
+            const resolved = resolveWeek(week,getDb().catalogs,preview?.decisions);
+            await logic.createWeekFromImport(resolved.week, actions, resolved.catalogs);
             pendingImportWeek = null;
         } catch (e) {
             // [B.3] El payload sólo se consume cuando la importación termina:
@@ -583,272 +580,6 @@ export const actions = {
             ui.toast(`⚠️ No se pudo importar: ${e.message}`);
             await ui.render();
         }
-    },
-    aiDownload: async () => {
-        const { ai } = await import('./ai.js');
-        const { ui } = await import('./ui.js');
-        ui.toast('⬇ Descargando modelo de IA…');
-        const ok = await ai.download();
-        if (ok) {
-            await ai.init();
-            ui.render();
-            ui.toast('✓ IA local lista');
-        } else {
-            ui.toast('⚠️ No se pudo descargar la IA');
-        }
-    },
-    aiSuggestLoad: async () => {
-        const state = getState();
-        const { ai } = await import('./ai.js');
-        const { ui } = await import('./ui.js');
-        if (!state.setModal) return;
-        const { wId, sId, exId, setIndex } = state.setModal;
-        const ex = await logic.getExercise(wId, sId, exId);
-        if (!ex) return;
-        const history = analytics.getExerciseHistory(analytics.exerciseKey(ex))
-            .slice(0, 6)
-            .map((item) => ({ reps: item.reps, load: item.load, rir: item.rir }));
-        const planArr = logic.getResolvedPlan(ex);
-        const plan = planArr[setIndex] || planArr[planArr.length - 1] || { reps: 8 };
-        const targetRir = 2;
-        const result = await ai.suggestLoad({
-            exerciseName: ex.name,
-            history,
-            targetReps: plan.reps || 8,
-            targetRir
-        });
-        const input = document.getElementById('modal_load');
-        if (!result.ok) {
-            if (input) input.focus();
-            ui.toast(`⚠️ ${result.error}`);
-            return;
-        }
-        if (input) {
-            input.value = String(result.value);
-            input.focus();
-        }
-        ui.toast(`✨ Sugerido: ${result.value} kg`);
-    },
-    aiRecommend: async () => {
-        const state = getState();
-        const { ai } = await import('./ai.js');
-        const { ui } = await import('./ui.js');
-        const ex = await logic.getExercise(state.activeWeekId, state.activeSessionId, state.activeExerciseId);
-        if (!ex) return;
-        setState({ ...state, modal: 'ai_output', aiOutput: { title: '✨ Recomendación', loading: true, text: '', applyAction: 'aiApplyRecommend' } });
-        ui.render();
-        // [D.2] Si algo lanza (analytics malformado, etc.) el modal no puede
-        // quedarse en "Generando…" para siempre.
-        try {
-            const key = analytics.exerciseKey(ex);
-            const history = analytics.getExerciseHistory(key).slice(0, 6);
-            const recent = history.map((item) => `${item.reps}rep x ${item.load}kg RIR ${item.rir ?? '-'}`).join(' | ');
-            const result = await ai.recommend({
-                exerciseId: key,
-                name: ex.name,
-                goal: state.seasonObjective || 'fuerza',
-                metrics: recent || 'sin datos'
-            });
-            const current = getState();
-            if (!result.ok) {
-                setState({ ...current, aiOutput: { title: '✨ Recomendación', loading: false, text: '', error: result.error } });
-            } else {
-                setState({ ...current, aiOutput: { title: '✨ Recomendación', loading: false, text: result.value, applyAction: 'aiApplyRecommend' } });
-            }
-        } catch (error) {
-            console.error('Recomendación IA falló:', error);
-            setState({
-                ...getState(),
-                aiOutput: { title: '✨ Recomendación', loading: false, text: '', error: error.message }
-            });
-        }
-        ui.render();
-    },
-    aiApplyRecommend: async () => {
-        const state = getState();
-        const text = state.aiOutput?.text || '';
-        if (!text) return;
-        // [NOTAS-UNICAS] Recomendaciones y notas son un único cuadro: la sugerencia
-        // de IA se AÑADE a las notas existentes (no las pisa) y se guarda en `notes`.
-        const ex = await logic.getExercise(state.activeWeekId, state.activeSessionId, state.activeExerciseId);
-        const merged = (ex && ex.notes) ? `${ex.notes}\n\n${text}` : text;
-        await logic.updateExerciseNote(state.activeWeekId, state.activeSessionId, state.activeExerciseId, merged);
-        setState({ ...state, modal: null, aiOutput: null });
-        const { ui } = await import('./ui.js');
-        ui.render();
-        ui.toast('✓ Recomendación guardada');
-    },
-    aiInsight: async () => {
-        const state = getState();
-        const { ai } = await import('./ai.js');
-        const { ui } = await import('./ui.js');
-        const db = (await import('./data.js')).getDb();
-        const bounds = analytics.periodBounds('last_30_days', db.seasons);
-        const metrics = analytics.summarize(db, null, bounds);
-        const payload = {
-            tonelaje_kg: metrics.tonnage,
-            series_registradas: metrics.registered_sets,
-            series_duras: metrics.hard_sets,
-            sesiones_completadas: metrics.completed_sessions,
-            sesiones_previstas: metrics.planned_sessions,
-            adhesion_pct: metrics.adherence,
-            e1rm_referencia: metrics.reference_e1rm,
-            variacion_pct: metrics.change_percent
-        };
-        setState({ ...state, modal: 'ai_output', aiOutput: { title: '✨ Insight (últimos 30 días)', loading: true, text: '' } });
-        ui.render();
-        try {
-            const result = await ai.insight(payload);
-            const current = getState();
-            if (!result.ok) {
-                setState({ ...current, aiOutput: { title: '✨ Insight (últimos 30 días)', loading: false, text: '', error: result.error } });
-            } else {
-                setState({ ...current, aiOutput: { title: '✨ Insight (últimos 30 días)', loading: false, text: result.value } });
-            }
-        } catch (error) {
-            console.error('Insight IA falló:', error);
-            setState({
-                ...getState(),
-                aiOutput: { title: '✨ Insight (últimos 30 días)', loading: false, text: '', error: error.message }
-            });
-        }
-        ui.render();
-    },
-    aiGenerateRoutine: async () => {
-        const { ui } = await import('./ui.js');
-        await ui.openForm({
-            formId: 'ai_routine',
-            title: 'Generar rutina con IA local',
-            submitLabel: 'Generar',
-            fields: [
-                { name: 'goal', label: 'Objetivo (ej: fuerza, hipertrofia)', type: 'text', required: true, maxLength: 60, value: 'fuerza' },
-                { name: 'sessionCount', label: 'Sesiones (1-6)', type: 'number', required: true, min: 1, max: 6, value: '3' }
-            ]
-        });
-    },
-    /**
-     * F5 — Genera la rutina sesión a sesión (límite 256 tokens/llamada),
-     * arma la semana completa y la pasa por `validate.json` antes del preview.
-     * Cualquier fallo cae al flujo manual sin bloquear nada.
-     */
-    generateRoutineFromAI: async (values) => {
-        const { ai } = await import('./ai.js');
-        const { validate: validator } = await import('./validate.js');
-        const { ui } = await import('./ui.js');
-        const { getDb } = await import('./data.js');
-        const goal = String(values.goal || 'fuerza');
-        const sessionCount = Math.max(1, Math.min(6, parseInt(values.sessionCount, 10) || 3));
-
-        setState({ ...getState(), modal: 'ai_output', aiOutput: { title: '✨ Generando rutina', loading: true, text: '' } });
-        ui.render();
-
-        const sessions = [];
-        const used = [];
-        let failures = 0;
-        for (let i = 1; i <= sessionCount; i++) {
-            const result = await ai.generateSession({ goal, sessionIndex: i, avoid: [...used] });
-            if (!result.ok || !result.value) {
-                failures += 1;
-                continue;
-            }
-            const generated = result.value;
-            const sessionId = `ia_dia_${i}_${utils.uuid().slice(-6)}`;
-            const exercises = (generated.exercises || []).slice(0, 6).map((item, idx) => {
-                const id = String(item.exercise_id || '').trim();
-                if (id) used.push(id);
-                const plannedSets = Math.max(1, Math.min(10, parseInt(item.planned_sets, 10) || 3));
-                const plannedReps = Math.max(1, Math.min(30, parseInt(item.planned_reps, 10) || 8));
-                const plannedLoad = Math.max(0, Math.min(1000, parseFloat(item.planned_load) || 0));
-                return {
-                    exercise_id: id || `ia_ej_${idx}`,
-                    name: String(item.name || '').slice(0, 100) || `Ejercicio ${idx + 1}`,
-                    machine_name: 'IA local',
-                    equipment_csv_name: '',
-                    recommendations: '',
-                    baseline: { planned_sets: plannedSets, planned_reps: plannedReps, planned_load: plannedLoad },
-                    override: null,
-                    execution: { sets: [] },
-                    completion: { status: 'pending', completed_at: null },
-                    notes: '',
-                    modified_at: utils.isoNow()
-                };
-            });
-            sessions.push({
-                session_id: sessionId,
-                title: String(generated.title || `Día ${i}`).slice(0, 100),
-                goal_summary: goal,
-                estimated_duration_min: 45,
-                session_completion: { status: 'pending', started_at: null, completed_at: null },
-                scheduled_date: null,
-                session_notes: '',
-                exercises,
-                modified_at: utils.isoNow()
-            });
-        }
-
-        const current = getState();
-        if (sessions.length === 0) {
-            setState({
-                ...current,
-                aiOutput: {
-                    title: '✨ Generando rutina',
-                    loading: false,
-                    text: '',
-                    error: failures > 0 ? 'La IA local no pudo generar una rutina válida' : 'Sin salida de la IA'
-                }
-            });
-            ui.render();
-            return;
-        }
-
-        const db = getDb();
-        const weekNum = logic.nextWeekNumber(db);
-        const weekPayload = {
-            week: {
-                week_id: utils.uuid(),
-                week_number: weekNum,
-                source: 'IA local',
-                notes: `Generada con Gemini Nano · objetivo: ${goal}`,
-                modified_at: utils.isoNow()
-            },
-            sessions,
-            generated_at: utils.isoNow(),
-            schema_version: 1
-        };
-
-        let cleanWeek;
-        try {
-            cleanWeek = validator.json(JSON.stringify(weekPayload));
-        } catch (error) {
-            setState({
-                ...current,
-                aiOutput: { title: '✨ Generando rutina', loading: false, text: '', error: `JSON rechazado: ${error.message}` }
-            });
-            ui.render();
-            return;
-        }
-
-        pendingImportWeek = cleanWeek;
-        const warnings = [];
-        if (failures > 0) warnings.push(`${failures} sesión(es) no generadas por la IA; se importan solo las válidas.`);
-        const exercises = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises?.length || 0), 0);
-        const sets = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises || []).reduce((m, ex) => m + (ex.execution?.sets?.length || 0), 0), 0);
-        setState({
-            ...current,
-            modal: 'import_preview',
-            aiOutput: null,
-            importPreview: {
-                weekNumber: cleanWeek.week.week_number,
-                source: 'IA local',
-                sessions: cleanWeek.sessions.length,
-                exercises,
-                sets,
-                sessionTitles: cleanWeek.sessions.map(s => s.title),
-                schedule: buildScheduleState(cleanWeek.sessions),
-                warnings
-            }
-        });
-        ui.render();
     },
     goHome: async () => {
         const state = getState();
@@ -877,14 +608,15 @@ export const actions = {
         const { ui } = await import('./ui.js');
         ui.render();
     },
-    openSession: async (id) => {
+    openSession: async (id, weekId = getState().activeWeekId) => {
         const state = getState();
         setState({
             ...state,
+            activeWeekId: weekId,
             activeSessionId: id,
             view: 'session'
         });
-        await logic.startSession(state.activeWeekId, id);
+        await logic.startSession(weekId, id);
         const { ui } = await import('./ui.js');
         ui.render();
     },
@@ -950,6 +682,37 @@ export const actions = {
         if (!weekId || !sessionId) return;
         setState({ ...getState(), activeWeekId: weekId, activeSessionId: sessionId });
         await actions.openSession(sessionId);
+    },
+    editGoal: async (key) => {
+        const { ui } = await import('./ui.js');
+        const goal = readGoal(key);
+        const variant = analytics.getVariants().find(item => item.exercise_key === key);
+        if (!variant) return;
+        await ui.openForm({
+            formId: 'goal', title: 'Meta · ' + variant.display_name, submitLabel: 'Guardar meta',
+            fields: [
+                { name: 'load', label: 'Carga en kg', type: 'number', min: 0.01, max: 2000, required: true, value: goal?.load ?? '' },
+                { name: 'reps', label: 'Repeticiones en una serie', type: 'number', min: 1, max: 200, step: 1, required: true, value: goal?.reps ?? '' },
+                { name: 'key', type: 'text', hidden: true, maxLength: 1000, value: key }
+            ]
+        });
+    },
+    storeGoal: async (key, goal) => {
+        const { ui } = await import('./ui.js');
+        if (goal === null && !await ui.confirm({ title: 'Quitar meta', message: 'El historial se conservará.', confirmText: 'Quitar' })) return;
+        try {
+            saveGoal(key, goal);
+            ui.toast(goal ? 'Meta guardada' : 'Meta eliminada');
+        } catch {
+            ui.toast('No se pudo guardar la meta en este dispositivo.');
+        }
+        ui._lastRenderKey = null;
+        await ui.render();
+    },
+    openSettings: async () => {
+        const { ui } = await import('./ui.js');
+        setState({ ...getState(), view: 'settings' });
+        await ui.render();
     },
     openAnalytics: async () => {
         const state = getState();
@@ -1346,13 +1109,22 @@ export const actions = {
             // Preferimos las series registradas; si la semana viene solo con
             // planificación, contamos las series del plan para no mostrar 0.
             const sets = cleanWeek.sessions.reduce((n, ses) => n + (ses.exercises || []).reduce((m, ex) => m + (ex.execution?.sets?.length || ex.baseline?.set_plan?.length || Number(ex.baseline?.planned_sets) || 0), 0), 0);
+            const questions = resolveWeek(cleanWeek, db.catalogs).questions;
             const warnings = [];
-            if (exists) warnings.push('Ya existe una semana con este ID; se fusionará con la actual.');
+            if (exists) {
+                warnings.push('Ya existe una semana con este ID; se fusionará con la actual.');
+                for (const session of cleanWeek.sessions) {
+                    const local = db.weeks[cleanWeek.week.week_id].sessions.find(s=>s.session_id===session.session_id);
+                    if (!local) continue;
+                    const started = ['in_progress','completed'].includes(local.session_completion?.status) || local.exercises.some(e=>e.execution?.sets?.some(set=>set.reps>0));
+                    warnings.push(session.title + (started ? ' · se conserva la sesión ya iniciada.' : ' · sesión pendiente, se compararán las fechas de edición.'));
+                }
+            }
             if (exercises === 0) warnings.push('La semana no contiene ejercicios.');
             // [T-23] El preview debe enseñar qué se va a importar antes de
             // confirmar, no solo los totales. Detectamos equipo desconocido y
             // cargas a 0 para que el usuario pueda corregir el JSON.
-            const equipmentNames = new Set(Object.values(MACHINE_CATALOG).map(machine => String(machine.equipment_csv).toLowerCase()));
+            const equipmentNames = new Set(entries(db.catalogs,'machines').map(machine => String(machine.equipment_csv).toLowerCase()));
             const unknownEquipment = new Set();
             let zeroLoad = 0;
             const sessionDetails = cleanWeek.sessions.map(ses => ({
@@ -1360,13 +1132,17 @@ export const actions = {
                 exercises: (ses.exercises || []).map(ex => {
                     const plan = ex.baseline?.set_plan || [];
                     const first = plan[0] || {};
+                    if (plan.some(p=>p.load===null)) warnings.push(ex.name + ' · hay series sin peso indicado.');
+                    if (plan.some(p=>p.unit.toLowerCase()!=='kg')) throw new Error(ex.name + ' · usa kg en el plan. No se han convertido las unidades.');
                     const plannedSets = plan.length || Number(ex.baseline?.planned_sets) || ex.execution?.sets?.length || 0;
                     const reps = first.reps ?? ex.baseline?.planned_reps ?? null;
                     const load = first.load ?? ex.baseline?.planned_load ?? null;
                     const equipment = String(ex.equipment_csv_name || ex.machine_name || '').trim();
                     if (equipment && equipment.toLowerCase() !== 'general' && !equipmentNames.has(equipment.toLowerCase())) unknownEquipment.add(equipment);
-                    if (Number(load) === 0 && Number(reps) > 0) zeroLoad += 1;
-                    return { name: ex.name || 'Ejercicio', equipment: equipment || '—', sets: plannedSets, reps, load };
+                    if (load !== null && Number(load) === 0 && Number(reps) > 0) zeroLoad += 1;
+                    const series = plan.map(p => (p.reps ?? '—') + ' @ ' + (p.load ?? '—') + ' kg' + (!Number.isInteger(p.target_rir) ? '' : ' · RIR ' + p.target_rir));
+                    const summary = new Set(series).size > 1 ? series.join(' / ') : plannedSets + '×' + (series[0] || (reps ?? '—') + ' @ ' + (load ?? '—') + ' kg');
+                    return { name: ex.name || 'Ejercicio', equipment: equipment || '—', sets: plannedSets, reps, load, summary };
                 })
             }));
             if (unknownEquipment.size > 0) {
@@ -1387,6 +1163,7 @@ export const actions = {
                     sets,
                     sessionTitles: cleanWeek.sessions.map(s => s.title || s.session_id),
                     sessionDetails,
+                    questions, decisions: {},
                     schedule: buildScheduleState(cleanWeek.sessions),
                     warnings
                 }
@@ -1559,12 +1336,27 @@ restoreFromBackupJSON: async (mode) => {
         await actions.viewReport();
     },
     viewReport: async () => {
+        const { ui } = await import('./ui.js');
+        setState({ ...getState(), view: 'summary' });
+        await ui.render();
+        window.scrollTo?.(0, 0);
+    },
+    shareSummary: async () => {
+        const { activeWeekId, activeSessionId } = getState();
+        try {
+            await shareSummary(sessionSummary(getDb(), activeWeekId, activeSessionId));
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            const { ui } = await import('./ui.js');
+            ui.toast('No se pudo compartir la imagen.');
+        }
+    },
+    exportReport: async () => {
         const state = getState();
         const data = await logic.generateReport(state.activeWeekId, state.activeSessionId);
         await utils.download(data, `report_${state.activeSessionId}_${new Date().toISOString().split('T')[0]}.json`);
         const { ui } = await import('./ui.js');
-        ui.toast("✓ Reporte descargado");
-        await actions.goHome();
+        ui.toast("Informe preparado");
     },
     // [REVISIÓN UI 2026-12/BAJA] Acción huérfana INTENCIONAL: el botón JSON de
     // la cabecera de semana se retiró en S-4 (ver tests/test_ui_p3.mjs) y el

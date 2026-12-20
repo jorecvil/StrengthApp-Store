@@ -13,6 +13,8 @@ export const initAppListeners = async () => {
     const { actions } = await import('./actions.js');
 
     await appPlugin.addListener('backButton', async () => {
+        const picker = globalThis.document?.querySelector?.('dialog.catalog-dialog[open]');
+        if (picker) return picker.close();
         const state = getState();
         if (state.modal === 'confirm') {
             const { ui } = await import('./ui.js');

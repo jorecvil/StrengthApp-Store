@@ -26,19 +26,6 @@
     @com.google.gson.annotations.SerializedName <fields>;
 }
 
-# --- ML Kit GenAI (com.google.mlkit:genai-prompt, vía @capacitor/local-llm) ---
-# Las clases expuestas por el SDK deben conservarse: se invocan desde Kotlin
-# con nombres que sobreviven a la reescritura, pero sus implementaciones
-# internas cargan servicios por nombre.
--keep class com.google.mlkit.genai.** { *; }
--keep interface com.google.mlkit.genai.** { *; }
--dontwarn com.google.mlkit.genai.**
-
-# Dependencias opcionales de TFLite/MediaPipe que genai-prompt declara
--dontwarn org.tensorflow.lite.**
--dontwarn com.google.mlkit.common.**
--dontwarn com.google.android.gms.**
-
 # --- Líneas de depuración útiles en los stack traces de Play Console ---
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

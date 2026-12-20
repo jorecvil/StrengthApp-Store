@@ -1,8 +1,5 @@
 // Fase D: errores silenciosos.
-//   D.2 submitForm no deja el modal de IA en "Generando…"
-//   D.3 ai.init() no registra el listener de disponibilidad dos veces
 //   D.5 writeNow avisa (throttled) cuando el guardado definitivo falla
-//   D.6 ask() respeta un timeout corto (canonicalize no bloquea 45 s)
 //   D.1/D.4 comprobación estática de app.js (handler global + arranque)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -46,10 +43,7 @@ Object.defineProperty(globalThis, 'navigator', {
 
 const moduleUrl = (file) => new URL(`../www/js/${file}`, import.meta.url).href;
 const { ui } = await import(moduleUrl('ui.js'));
-const { actions } = await import(moduleUrl('actions.js'));
-const { getState, setState } = await import(moduleUrl('data.js'));
 const { utils } = await import(moduleUrl('utils.js'));
-const { ai } = await import(moduleUrl('ai.js'));
 
 const toasts = [];
 ui.toast = (msg) => { toasts.push(String(msg)); };
@@ -68,44 +62,6 @@ const test = async (name, fn) => {
 };
 
 console.log('--- Fase D: errores silenciosos ---');
-
-await test('D.2 si submitForm falla, el modal de IA no queda en "Generando…"', async () => {
-    setState({ ...getState(), aiOutput: { title: '✨ Generando rutina', loading: true, text: '' } });
-    await actions.submitForm('add_exercise', { weekId: 'nope', sessionId: 'nope', name: 'Press' });
-    const out = getState().aiOutput;
-    assert.equal(out.loading, false, 'loading sigue a true');
-    assert.equal(typeof out.error, 'string');
-    assert.ok(toasts.some((t) => t.startsWith('⚠️')), 'no se avisó del fallo');
-    setState({ ...getState(), aiOutput: null });
-});
-
-await test('D.3 init() sólo registra un listener de disponibilidad', async () => {
-    let listeners = 0;
-    ai._reset();
-    ai._setPlugin({
-        systemAvailability: async () => ({ status: 'available' }),
-        addListener: async () => { listeners += 1; return { remove: async () => {} }; },
-        prompt: async () => ({ text: 'x' })
-    });
-    await ai.init();
-    await ai.init();
-    await ai.init();
-    assert.equal(listeners, 1, `addListener se llamó ${listeners} veces`);
-});
-
-await test('D.6 ask() respeta opts.timeoutMs (canonicalize no bloquea 45 s)', async () => {
-    ai._reset();
-    ai._setPlugin({
-        systemAvailability: async () => ({ status: 'available' }),
-        prompt: () => new Promise(() => { /* nunca responde */ })
-    });
-    await ai.init();
-    const started = Date.now();
-    await assert.rejects(() => ai.ask('hola', 16, { timeoutMs: 120 }), /tardó demasiado/);
-    const elapsed = Date.now() - started;
-    assert.ok(elapsed < 3000, `tardó ${elapsed} ms`);
-    ai._reset();
-});
 
 await test('D.5 writeNow avisa cuando el guardado definitivo falla', async () => {
     let notified = 0;
@@ -151,4 +107,4 @@ await test('D.1/D.4 app.js instala el handler global y protege el arranque', asy
     assert.match(source, /init\(\)\.catch\(showBootError\)/, 'el arranque no está protegido');
 });
 
-console.log(`Errores silenciosos: ${passed}/7`);
+console.log(`Errores silenciosos: ${passed}/4`);

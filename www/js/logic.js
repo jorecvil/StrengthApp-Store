@@ -1,3 +1,4 @@
+import { entries } from './library.js';
 /**
  * ============================================================================
  * STRENGTH TRACKER — MÓDULO DE LÓGICA DE NEGOCIO
@@ -16,7 +17,6 @@ import {
     findExerciseEntry,
     findMachineEntry,
     listExerciseCatalog,
-    listMachineCatalog,
     normalizeCatalogKey,
     normalizeExerciseId,
     resolveMachine
@@ -46,8 +46,8 @@ const plannedNumber = (value, fallback, min, max) => {
 };
 
 const exerciseOptions = (catalogs, selectedId = '') => {
-    const entries = listExerciseCatalog(catalogs);
-    const options = entries.map((entry) => ({
+    const choices = entries(catalogs, 'exercises').filter(r=>!r.archived || r.id===selectedId);
+    const options = choices.map((entry) => ({
         value: entry.id,
         label: entry.group ? `${entry.name} · ${entry.group}` : entry.name
     }));
@@ -59,9 +59,9 @@ const exerciseOptions = (catalogs, selectedId = '') => {
 };
 
 const machineOptions = (catalogs, selectedKey = '', fallback = null) => {
-    const entries = listMachineCatalog(catalogs);
+    const choices = entries(catalogs, 'machines').filter(r=>!r.archived || r.id===selectedKey);
     const nameCounts = new Map();
-    entries.forEach((entry) => {
+    choices.forEach((entry) => {
         const key = String(entry.name || '').toLowerCase();
         nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
     });
@@ -69,7 +69,7 @@ const machineOptions = (catalogs, selectedKey = '', fallback = null) => {
         value: 'general',
         label: 'Sin máquina'
     }];
-    entries.forEach((entry) => {
+    choices.forEach((entry) => {
         if (entry.id === 'general') return;
         const key = String(entry.name || '').toLowerCase();
         const label = nameCounts.get(key) > 1
@@ -88,7 +88,8 @@ const machineOptions = (catalogs, selectedKey = '', fallback = null) => {
 const selectedExerciseEntry = (values, db) => {
     const id = String(values?.canonical_exercise_id || '').trim();
     if (!id || id.startsWith('__')) return null;
-    return findExerciseEntry(id, db.catalogs);
+    const entry = findExerciseEntry(id, db.catalogs);
+    return entry ? {...entry, ...db.catalogs?.library?.prefs?.['exercises:'+id]} : null;
 };
 
 const selectedMachineEntry = (values, db) => {
@@ -99,7 +100,7 @@ const selectedMachineEntry = (values, db) => {
     }
     const entry = findMachineEntry(key, db.catalogs);
     if (!entry) return null;
-    return { ...entry, key: entry.id };
+    return { ...entry, ...db.catalogs?.library?.prefs?.['machines:'+key], key: entry.id };
 };
 
 const exerciseMetadata = (exerciseEntry, machineEntry, db) => {
@@ -107,12 +108,14 @@ const exerciseMetadata = (exerciseEntry, machineEntry, db) => {
     const equipment = machineEntry.key === 'general' ? '' : (machineEntry.equipment_csv || machineEntry.name);
     const exerciseId = buildVariantKeyForExercise({
         canonical_exercise_id: exerciseEntry.id,
+        machine_id: machineEntry.key,
         exercise_id: exerciseEntry.id,
         name: exerciseEntry.name,
         machine_name: machineName,
         equipment_csv_name: equipment
-    }, db.catalogs);
+    }, { machines:db.catalogs?.machines });
     return {
+        machine_id: machineEntry.key,
         canonical_exercise_id: exerciseEntry.id,
         exercise_id: exerciseId,
         name: exerciseEntry.name,
@@ -179,13 +182,14 @@ export const logic = {
         ui.toast("✓ Sesión añadida");
         ui.render();
     },
-    createWeekFromImport: async (cleanWeekObj, actions) => {
+    createWeekFromImport: async (cleanWeekObj, actions, catalogs) => {
         const weekId = cleanWeekObj.week.week_id;
         const { mergeEngine } = await import('./merge.js');
         const { ui } = await import('./ui.js');
-        await mergeEngine.startDataMerge({
-            weeks: { [weekId]: cleanWeekObj }
+        const result = await mergeEngine.startDataMerge({
+            weeks: { [weekId]: cleanWeekObj }, catalogs, planImport:true
         }, actions, (msg) => ui.toast(msg));
+        if (result === false) throw new Error('Almacenamiento lleno');
         return weekId;
     },
     getWeek: async (id) => {
@@ -467,6 +471,7 @@ export const logic = {
         const ex = await logic.getExercise(wId, sId, exId);
         const index = Number(setIndex);
         if (!ex || !Number.isInteger(index) || index < 0 || index >= ex.execution.sets.length) return null;
+        ex.execution.sets.filter(s=>!s.is_extra).forEach((set,i)=>{ set.plan_index ??= i; });
         const [removed] = ex.execution.sets.splice(index, 1);
         ex.execution.sets.forEach((set, i) => { set.set_index = i; });
         ex.modified_at = utils.isoNow();
@@ -764,6 +769,7 @@ export const logic = {
         ));
         if (collision) throw new Error('Ya existe esa variante en la sesión; no se han cambiado las series');
 
+        if (metadata.exercise_id !== ex.exercise_id) ex.original_variant ||= buildVariantKeyForExercise(ex,db.catalogs);
         Object.assign(ex, metadata);
         ex.recommendations = validate.string(values.recommendations, 500, 'recommendations', ex.recommendations || '');
         ex.modified_at = utils.isoNow();

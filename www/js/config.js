@@ -7,7 +7,7 @@
 
 // [T-15] Versión visible en el log de arranque. Mantener sincronizada con
 // package.json (test_version.mjs lo comprueba).
-export const APP_VERSION = '1.1.2';
+export const APP_VERSION = '1.3.0';
 
 // Claves de localStorage
 export const STORE_KEY = 'strength_app_v6_data';
@@ -33,6 +33,7 @@ export const LOCALSTORAGE_QUOTA_MAX = 5 * 1024 * 1024;  // 5 MB límite duro
 
 // Plantilla estándar de Prompt para generar rutinas con LLMs (ChatGPT, Claude, Gemini)
 export const LLM_PROMPT_TEMPLATE = `Actúa como un entrenador personal y metodólogo de fuerza de élite.
+Si recibes un training_catalog o un week_result con catálogo, utiliza ese material y conserva sus IDs por encima de los ejemplos. Distingue series sin registrar de series fallidas. El informe week_result es solo contexto. Devuelve un plan week con week_id nuevo. Usa progression para la instrucción de progresión en texto y target_rir (0 a 4) en cada serie cuando corresponda.
 
 ## ESTRUCTURA DE CADA EJERCICIO
 
@@ -233,31 +234,6 @@ Diseña un plan de entrenamiento semanal estructurado y devuélvelo ÚNICAMENTE 
     }
   ]
 }`;
-
-// Prompt de sistema compacto para Gemini Nano (máx. 256 tokens de salida).
-// Delimitadores ## recomendados por Google para Nano; salida SOLO JSON.
-export const LOCAL_LLM_SYSTEM = `Eres el asistente de Strength Tracker, app de entrenamiento de fuerza. Respondes SOLO con el dato pedido. Sin explicaciones, sin markdown, sin saltos decorativos.
-
-## REGLAS
-- Salida exactamente en el formato indicado por la tarea.
-- Nunca inventes ejercicios fuera de la lista dada.
-- Si falta información, devuelve {"error":"..."}.
-- Cifras en kg y repeticiones enteras. Usa punto para decimales.
-- Responde en español.
-
-## TAREA: numero
-Devuelve SOLO un número. Ejemplo: 42.5
-
-## TAREA: id
-Devuelve SOLO un exercise_id de la lista. Ejemplo: press_pecho
-Si ninguno encaja: sin_coincidencia
-
-## TAREA: texto
-Devuelve 1 frase corta (máx. 20 palabras). Ejemplo: Baja el RIR a 1 y sube 2,5 kg la última serie.
-
-## TAREA: sesion
-Devuelve SOLO JSON: {"title":"...","exercises":[{"exercise_id":"...","name":"...","planned_sets":4,"planned_reps":8,"planned_load":60}]}
-Máximo 6 ejercicios. Ejemplo de exercise_id: press_pecho`;
 
 // Bloqueo de pantalla durante el entrenamiento
 // FIX [H4]: `request()` y `release()` pueden cruzarse: si `request()`

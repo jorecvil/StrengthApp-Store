@@ -4,10 +4,20 @@ Aplicación móvil y web de gestión de entrenamientos de fuerza, progresión y 
 
 Construida con HTML5/CSS3/JavaScript vanilla y empaquetada para Android con **Capacitor 8**.
 
-> **Estado:** v1.1.0 verificada (`npm run verify` en verde). Pendiente de firma de
-> producción y commit del trabajo de septiembre. Ver [`status.md`](status.md), la
-> [`auditoría técnica`](AUDITORIA-2026-10.md) y el
-> [`plan de implementación`](PLAN-IMPLEMENTACION-2026-10.md) (no iniciado).
+## Biblioteca y planificación semanal en la versión 1.3.0
+
+1. Abre **Biblioteca** y añade ejercicios o equipos. Usa los alias para reconocer un ejercicio con nombres distintos. En **Gimnasios**, selecciona el material disponible en cada centro.
+2. Para editar en bloque, exporta el CSV. Conserva los identificadores existentes y deja el campo `id` vacío en las altas. Utiliza `ejercicio` o `maquina` en la columna `tipo` y separa los alias con `|`. Revisa la vista previa antes de confirmar.
+
+   ```csv
+   tipo,id,nombre,grupo,patron,marca,modelo,alias
+   ejercicio,,Remo unilateral en banco,espalda,tiron,,,Remo en banco|One arm row
+   ```
+
+3. Comparte con tu asistente el **Catálogo para ChatGPT** del gimnasio y pide un plan semanal con esos identificadores. Importa el plan y revisa las coincidencias dudosas. Puedes vincularlas a fichas existentes, crearlas o dejarlas pendientes.
+4. Al terminar, abre **Revisar semana**. Comprueba las diferencias entre el plan, los ajustes y las series registradas. Elige si quieres incluir notas y copia o exporta el informe para preparar la semana siguiente. El asistente externo recibe solo lo que tú le envíes.
+
+La biblioteca admite hasta 500 ejercicios y 200 equipos personales. Para trasladar la biblioteca usa su JSON. Para conservar también metas y entrenamientos usa la copia de seguridad completa. El [plan de la versión](PLAN-1.3.0.md) describe el flujo y los criterios de prueba.
 
 ---
 
@@ -91,7 +101,7 @@ StrengthApp-Store/
 │   ├── js/                    # 20 módulos ES (app, ui, actions, logic, analytics, calendar…)
 │   └── dist/app.js            # Bundle IIFE generado por esbuild
 ├── android/                   # Proyecto Android nativo (Capacitor 8)
-├── tests/                     # 40 suites Node ESM (sin framework)
+├── tests/                     # Suites Node ESM (sin framework)
 ├── scripts/                   # build, prune de assets, benchmark, setup de entorno
 ├── docs/                      # Documentación para GitHub Pages (Privacy, Prompt IA, Release, PERF)
 ├── .github/workflows/         # CI/CD (Lint, Tests, Build AAB, GitHub Pages)
@@ -145,7 +155,7 @@ suites** automatizadas actuales. Áreas cubiertas:
 - numeración de semanas, bloqueo y reapertura de sesión, borrado/undo de series, búsqueda y archivos;
 - dispatcher de cambios, ausencia de manejadores inline y de diálogos nativos;
 - debounce de guardado, preview de importación, integridad de datos y auditoría;
-- versión/assets, formularios, confirms, IA on-device con mocks, rendimiento y regresiones heredadas.
+- versión/assets, formularios, confirms, biblioteca, intercambio de planes e informes, rendimiento y regresiones heredadas.
 
 > **Migración v4:** si actualizas desde la versión anterior, lee [`docs/MIGRACION-v4.md`](docs/MIGRACION-v4.md). La app guarda una copia `__pre_v4` antes de migrar.
 
@@ -175,7 +185,7 @@ personal y pruebas, pero no para publicar en Google Play.
 ## 🚀 Publicación y Google Play
 
 - **Bundle ID:** `com.strength.app`
-- **Versión:** `v1.1.0` (`versionCode 10100`, derivado de `package.json`)
+- **Versión:** `v1.3.0` (`versionCode 10300`, derivado de `package.json`)
 - **Política de Privacidad:** `https://jorecvil.github.io/StrengthApp-Store/privacy.html` (requiere activar GitHub Pages; comprueba que devuelve `200`).
 - **Ficha de Google Play:** Textos y capturas en `play-assets/STORE-LISTING.md`
 - **Build AAB:** Automatizado con GitHub Actions en `.github/workflows/release.yml`
