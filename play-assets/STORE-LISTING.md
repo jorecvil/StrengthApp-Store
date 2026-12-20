@@ -90,7 +90,22 @@ Descárgala gratis y lleva el control real de tu progresión de fuerza hoy mismo
 ## 6. Versión de Lanzamiento
 
 - **Bundle ID:** `com.strength.app`
-- **versionCode:** `10100` (derivado automáticamente de `package.json`: mayor·10000 + menor·100 + parche)
-- **versionName:** `1.1.0`
+- **versionCode:** `10200` (derivado automáticamente de `package.json`: mayor·10000 + menor·100 + parche)
+- **versionName:** `1.2.0`
 - **Target SDK:** 36 · **Min SDK:** 28 (Android 9) — requisito de `@capacitor/local-llm` (Gemini Nano)
-- **Firma:** upload key en `~/.config/strengthapp/strengthapp-upload.jks` + `android/keystore.properties` (gitignored). AAB listo en `~/Descargas/StrengthTracker-1.1.0/`.
+- **Firma:** upload key en `~/.keys/android/covaelabs-upload.jks` + `android/keystore.properties` (gitignored). AAB en `android/app/build/outputs/bundle/release/app-release.aab`.
+
+---
+
+## 7. Notas de la versión (What's new) — para pegar en Play Console
+
+**Strength Tracker 1.2.0** (versionCode 10200)
+
+```text
+Mejoras y correcciones de esta versión:
+• Notas y recomendaciones unificadas en un solo cuadro por ejercicio.
+• Pantalla de ejercicio reordenada: recomendaciones arriba y editar/eliminar abajo.
+• Modal de registro de series más compacto: cabe en el móvil sin scroll ni desbordes.
+• Corrección: al cambiar de máquina y de plan (series/reps/kg) a la vez, el plan ya no se perdía.
+• Más usabilidad y contraste alto en móvil.
+```

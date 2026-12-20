@@ -2,29 +2,18 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
-## [Unreleased] — Fix: cambiar máquina y plan a la vez perdía el plan (2026-12-16)
+## [1.2.0] — Cuadro único de notas, modal compacto y corrección de edición (2026-12-16)
 
-Al editar un ejercicio y cambiar **a la vez** la máquina y el plan
-(series/reps/kg), el cambio de plan se perdía en silencio: la app mostraba
-«✓ Guardado» pero el plan quedaba como estaba.
+Release de mejoras móviles y de un bug de edición, preparado para Google Play
+(versionCode 10200). Reúne los tres cambios que estaban en [Unreleased] sobre
+la 1.1.1.
 
-### Corregido
+### Añadido
 
-- **Máquina + plan en el mismo guardado**: `editExercise` cambia el
-  `exercise_id` (la clave de variante incluye la máquina), pero `submitForm`
-  seguía aplicando el plan con el `exerciseId` **viejo** que traía el
-  formulario → no encontraba el ejercicio y `applyFlatOverride` no hacía nada.
-  Ahora `editExercise` devuelve el id nuevo y `submitForm` lo usa para
-  `getExercise`/`applyFlatOverride` (con respaldo al id viejo). Verificado
-  end-to-end: máquina y plan persisten juntos en `localStorage`. Los tests
-  S-6c/S-6f (mock de `editExercise`→`undefined`) siguen en verde gracias al
-  respaldo.
-
-## [Unreleased] — Cuadro único de notas y recomendaciones, reorden y ajustes móviles (2026-12-14)
-
-Refactor de la pantalla de detalle de ejercicio con el feedback de Jorge
-(capturas 2026-12-14): «Recomendaciones» y «Notas del Ejercicio» se muestran
-ahora en un único cuadro y la pantalla se reordena para leerse mejor en móvil.
+- Regresión S-6e con caso de respaldo: sin notas, el cuadro fusionado muestra
+  las recomendaciones. S-6e y U-15 actualizados al cuadro único.
+- Regresiones en `tests/test_set_modal_compacto.mjs` (grid RIR con minmax, grid
+  de 3 columnas, fila de título ✕/🗑/⧉, solo-lectura en sesión completada).
 
 ### Cambiado
 
@@ -39,29 +28,27 @@ ahora en un único cuadro y la pantalla se reordena para leerse mejor en móvil.
   debajo de las series.
 - **Cabecera compacta**: el header baja a 57 px (chips de 44 px por decisión
   explícita de Jorge; el resto de la app conserva la diana táctil de 48 px).
+- Etiqueta RIR acortada a «¿Cuántas repeticiones te quedaban? (RIR · opcional)»;
+  la pista «toca de nuevo para quitarlo» vive en el atributo `title` del grupo.
+- El título del modal pasa de «✓ Guardar Set X de Y» a «Set X de Y» (el CTA
+  «✓ Guardar» ya indica la acción).
 
 ### Corregido
 
+- **Máquina + plan en el mismo guardado**: `editExercise` cambia el
+  `exercise_id` (la clave de variante incluye la máquina), pero `submitForm`
+  seguía aplicando el plan con el `exerciseId` **viejo** que traía el
+  formulario → no encontraba el ejercicio y `applyFlatOverride` no hacía nada.
+  Ahora `editExercise` devuelve el id nuevo y `submitForm` lo usa para
+  `getExercise`/`applyFlatOverride` (con respaldo al id viejo). Verificado
+  end-to-end: máquina y plan persisten juntos en `localStorage`. Los tests
+  S-6c/S-6f (mock de `editExercise`→`undefined`) siguen en verde gracias al
+  respaldo.
 - **Valores del plan desalineados**: «PLAN» quedaba a la derecha bajo una
   cabecera centrada; ahora los valores se centran bajo su etiqueta.
 - **Cada serie en una sola línea en ≤420 px**: la grid apilaba Plan y Real;
   ahora `28px minmax(0,0.8fr) minmax(0,1.6fr) 48px` mantiene la serie en una
   línea sin desborde (verificado a 360 y 320 px).
-
-### Añadido
-
-- Regresión S-6e con caso de respaldo: sin notas, el cuadro fusionado muestra
-  las recomendaciones. S-6e y U-15 actualizados al cuadro único.
-
-## [Unreleased] — Modal de serie compacto y sin desbordes (2026-12-14)
-
-Corrección de la pantalla de guardado de serie (captura de Jorge 2026-12-13):
-la fila RIR desbordaba la tarjeta («4+» fuera del borde) entre ~421 y ~475 px,
-los campos Reps/Carga medían distinto (el botón ✨ de IA restaba 56 px a Carga)
-y el modal exigía scroll en móvil (~1040 px de contenido en ~766 px visibles).
-
-### Corregido
-
 - **Fila RIR sin desbordar**: `repeat(6, 1fr)` no permitía encoger las columnas
   por debajo de su min-content; ahora `repeat(6, minmax(0, 1fr))` + `min-width: 0`
   en los botones. El «4+» ya no se sale de la tarjeta.
@@ -70,18 +57,6 @@ y el modal exigía scroll en móvil (~1040 px de contenido en ~766 px visibles).
 - **El modal cabe sin scroll en móvil**: de ~1040 px a ~680 px de contenido a
   360×800. El Cancelar pasa a un ✕ en la fila de título (mismo `closeSetModal`,
   protección U-3 intacta) y 🗑/⧉ suben a esa fila; paddings y márgenes reducidos.
-
-### Cambiado
-
-- Etiqueta RIR acortada a «¿Cuántas repeticiones te quedaban? (RIR · opcional)»;
-  la pista «toca de nuevo para quitarlo» vive en el atributo `title` del grupo.
-- El título del modal pasa de «✓ Guardar Set X de Y» a «Set X de Y» (el CTA
-  «✓ Guardar» ya indica la acción).
-
-### Añadido
-
-- Regresiones en `tests/test_set_modal_compacto.mjs` (grid RIR con minmax, grid
-  de 3 columnas, fila de título ✕/🗑/⧉, solo-lectura en sesión completada).
 
 ## [1.1.1] — Manejabilidad en pantalla de móvil (2026-12-13)
 
