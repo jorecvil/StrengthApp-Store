@@ -1,4 +1,7 @@
-import { healthSettings,healthAction } from './health.js';
+import { weekCard, dayList, dayDetails } from './dayView.js';
+import { compactExercise, bindCompact } from './compactExercise.js';
+import { settingsHtml, saveRestDuration, toggleRest } from './settings.js';
+import { healthAction } from './health.js';
 import { seriesReferences, referenceHtml, bindDifferences } from './seriesComparison.js';
 import { syncHtml,syncAction,updateWidget } from './sync.js';
 import { activityHtml, bindActivity } from './activity.js';
@@ -71,6 +74,7 @@ const setModalActionsHtml = () => `
 
 // [AUD26-1/S-2] El estado de una sesión se muestra en español (el modelo
 // conserva las claves en inglés porque son dato, no etiqueta).
+const startButton = '<button type="button" class="primary w-full" data-action="startSession">Iniciar sesión</button>';
 const statusLabel = (status) => ({ pending: 'Pendiente', in_progress: 'En curso', completed: 'Completada' })[status] || status;
 
 /**
@@ -161,6 +165,8 @@ export const ui = {
     getThemeIcon: () => document.body.className === 'dark' ? '☀️' : '🌙',
     buildRenderKey: (state, db) => [
         state.view,
+        state.view==='settings' ? state.settingsPage || '' : '',
+        state.modal==='backups' && state.driveOnly ? 'drive' : '',
         state.activeWeekId,
         state.activeSessionId,
         state.activeExerciseId,
@@ -205,6 +211,7 @@ export const ui = {
             case 'planes': await ui.renderPlanes(); break;
             case 'calendar': await ui.renderCalendar(); break;
             case 'week': await ui.renderWeek(); break;
+            case 'dayDetails':
             case 'session': await ui.renderSession(); break;
             case 'exercise': await ui.renderExercise(); break;
             case 'history': await ui.renderHistory(); break;
@@ -544,17 +551,20 @@ export const ui = {
     renderHome: async () => {
         const { getState, getDb } = await getUiDeps();
         const state = getState();
-        const settings = state.view === 'settings';
+        if (state.view === 'settings') {
+            ui.app.innerHTML=settingsHtml(state.settingsPage);
+            return;
+        }
         ui.app.innerHTML = `
             <header>
-                <h1>${settings ? 'Ajustes' : 'Strength Tracker'}</h1>
+                <h1>Strength Tracker</h1>
                 <div class="flex gap-s">
                     <button type="button" class="icon-btn ghost" data-action="openHelp" title="Ayuda" aria-label="Abrir ayuda" style="color: var(--danger); font-size: 1.35rem; font-weight: 800;">?</button>
                     <button type="button" class="icon-btn ghost" data-action="toggleTheme" title="Cambiar tema" aria-label="Cambiar tema" style="font-size: 1.35rem;">${ui.getThemeIcon()}</button>
                 </div>
             </header>
             <div class="container">
-                ${settings ? healthSettings() : `${dashboardHtml(getDb())}
+                ${dashboardHtml(getDb())}
                 <div class="nav-tiles">
                 <button type="button" class="nav-tile" data-action="openPlanes" aria-label="Abrir Mis Planes">
                     <div class="nav-tile-icon" aria-hidden="true">📝</div>
@@ -580,7 +590,6 @@ export const ui = {
                 </button>
                 </div>
 
-                `}
                 <div class="config-divider" role="separator" aria-label="Configuración">Configuración</div>
 
                 <div class="settings-grid">
@@ -593,10 +602,9 @@ export const ui = {
                         <div class="setting-tile-title">Importar</div>
                     </button>
                     <button class="setting-tile" data-action="library"><span class="setting-tile-icon" aria-hidden="true">📚</span><span class="setting-tile-title">Biblioteca</span></button>
-                    ${settings ? `<button class="secondary vibration-pref" data-action="toggleSaveVibration" aria-pressed="${utils.hapticsEnabled()}">Vibración al guardar series y sesiones · ${utils.hapticsEnabled() ? 'Sí' : 'No'}</button>` : ''}
                 </div>
             </div>
-            ${settings ? '' : '<button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vacía" title="Crear semana">＋</button>'}
+            <button type="button" class="fab" data-action="createManualWeek" aria-label="Crear nueva semana vacía" title="Crear semana">＋</button>
         `;
     },
     renderPlanes: async () => {
@@ -788,26 +796,7 @@ export const ui = {
                     <button class="danger small" data-action="deleteWeek" data-week-id="${utils.esc(w.week.week_id)}" aria-label="Borrar semana">Borrar</button>
                 </div>
                 ${w.sessions.length === 0 ? '<div class="card text-center text-muted">Semana vacía</div>' : ''}
-                ${w.sessions.map(s => {
-                    const st = s.session_completion.status;
-                    return `
-                    <div class="card ${st === 'in_progress' ? 'active' : ''}">
-                        <div class="flex justify-between mb-m">
-                            <h3>${utils.esc(s.title || 'Entreno')}</h3>
-                            <span class="badge ${st}">${utils.esc(statusLabel(st))}</span>
-                        </div>
-                        <p class="text-small note-text mb-m">${utils.esc(s.goal_summary || '')}</p>
-                        <label class="text-small text-muted display-block mb-m">Fecha programada
-                            <input type="date" value="${utils.esc(s.scheduled_date || '')}" data-change-action="updateScheduledDate" data-week-id="${utils.esc(w.week.week_id)}" data-session-id="${utils.esc(s.session_id)}">
-                        </label>
-                        <div class="flex gap-s">
-                            <button class="primary w-full" data-action="openSession" data-session-id="${utils.esc(s.session_id)}">
-                                ${st === 'completed' ? 'Ver Resultados' : 'Abrir Sesión'}
-                            </button>
-                            <button class="secondary small" data-action="exportSession" data-week-id="${utils.esc(w.week.week_id)}" data-session-id="${utils.esc(s.session_id)}" aria-label="Exportar día en JSON">JSON</button>
-                        </div>
-                    </div>`;
-                }).join('')}
+                ${w.sessions.map(s=>weekCard(w.week.week_id,s,statusLabel(s.session_completion.status))).join('')}
                 <button class="secondary w-full mt-m" data-action="addSessionToWeek" data-week-id="${utils.esc(w.week.week_id)}">
                     + Añadir Día (Ad-hoc)
                 </button>
@@ -854,85 +843,10 @@ export const ui = {
             actions.openWeek(wId);
             return;
         }
-        const locked = s.session_completion.status === 'completed';
-        const total = s.exercises.reduce((n, ex) => n + Math.max(logic.getResolvedPlan(ex).length, ex.execution.sets.length), 0);
-        const logged = s.exercises.reduce((n, ex) => n + ex.execution.sets.filter(set => set.reps > 0).length, 0);
-        ui.app.innerHTML = `
-            <header>
-                <button class="ghost" data-action="openWeek" data-week-id="${utils.esc(wId)}">← Semana</button>
-                <h3>${utils.esc(s.title || 'Sesión')}</h3>
-                <div class="flex gap-s">
-                    <button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button>
-                </div>
-            </header>
-            <div class="container">
-                <div class="mb-m">
-                    <div class="flex justify-between align-center">
-                        <h2>${utils.esc(s.title || 'Sin Título')}</h2>
-                        <button type="button" class="ghost small" data-action="editSession">✎ Editar</button>
-                    </div>
-                    ${total ? `<label class="text-small">${logged} de ${total} series registradas<progress max="${total}" value="${logged}"></progress></label>` : ''}
-                    <p class="text-small text-muted">Duración: ~${utils.esc(s.estimated_duration_min || '?')} min · Objetivo: ${utils.esc(s.goal_summary || '—')}${!locked && s.session_completion.started_at ? ` · Tiempo: <span id="session_chrono">${ui.formatElapsed(s.session_completion.started_at)}</span>` : ''}</p>
-                    <button type="button" class="ghost small mb-s" data-action="exportSession" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" aria-label="Exportar día en JSON">Exportar día</button>
-                    <label class="text-small text-muted display-block">Fecha programada
-                        <input type="date" value="${utils.esc(s.scheduled_date || '')}" data-change-action="updateScheduledDate" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}">
-                    </label>
-                </div>
-                ${s.exercises.map(ex => {
-                    const plan = logic.getResolvedPlan(ex);
-                    const setsDone = ex.execution.sets.filter(x => x.reps > 0).length;
-                    // [C.5] Series extra pueden superar el plan: sin el Math.max
-                    // el contador llegaba a mostrarse como "4 / 3 Sets".
-                    const totalSets = Math.max(plan.length, ex.execution.sets.length);
-                    const done = ex.completion.status === 'completed';
-                    const unassigned = isUnassignedMachine(ex);
-                    return `
-                    <div class="card" style="border-left: 4px solid ${done ? 'var(--accent)' : 'transparent'}">
-                        <div class="flex justify-between">
-                            <h3 style="${done ? 'opacity:0.6':''}">${utils.esc(ex.name)}${ex.superset?' · Superserie '+utils.esc(ex.superset):''}</h3>
-                            ${ex.target_1rm ? `<span class="badge">1RM: ${utils.esc(ex.target_1rm.value)}</span>` : ''}
-                        </div>
-                        <div class="text-small text-muted mt-m mb-m">
-                            ${utils.esc(ex.equipment_csv_name || ex.machine_name || 'General')}
-                            ${unassigned ? '<span class="badge" style="margin-left:8px;color:var(--danger);">Máquina sin asignar</span>' : ''}
-                        </div>
-                        <div class="flex justify-between align-center">
-                            <span class="text-small font-bold">${setsDone} / ${totalSets} Sets</span>
-                            <button class="primary small" data-action="openExercise" data-exercise-id="${utils.esc(ex.exercise_id)}">
-                                ${done ? 'Revisar' : 'Entrenar'}
-                            </button>
-                        </div>
-                    </div>`;
-                }).join('')}
-                ${!locked ? `
-                    <button class="primary w-full mb-s" data-action="sessionLibrary">Añadir desde Biblioteca</button>
-                    <button class="secondary w-full mb-m" data-action="addNewExerciseToSession" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}">
-                        + Añadir Ejercicio Extra
-                    </button>
-                ` : ''}
-                ${!locked ? `
-                    <div class="card">
-                        <label id="session_notes_label" for="session_notes_input" class="text-small text-muted mb-m display-block">Notas de la sesión</label>
-                        <textarea id="session_notes_input" rows="3" placeholder="Cómo te sentiste..."
-                            data-change-action="updateSessionNote" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}">${utils.esc(s.session_notes || '')}</textarea>
-                    </div>
-                ` : (s.session_notes ? `
-                    <div class="card">
-                        <label class="text-small text-muted mb-m display-block">Notas de la sesión</label>
-                        <p class="text-small note-text">${utils.esc(s.session_notes)}</p>
-                    </div>
-                ` : '')}
-                <div class="mt-m pt-m" style="border-top:1px solid var(--border)">
-                    ${locked 
-                        ? `<button type="button" class="secondary w-full" data-action="viewReport">Ver resumen</button>
-                           <button type="button" class="ghost w-full mt-s" data-action="reopenSession">↩ Reabrir sesión</button>`
-                        : `<button type="button" class="primary w-full" data-action="finishSession">Finalizar Sesión</button>`
-                    }
-                </div>
-            </div>
-        `;
+        const details=state.view==='dayDetails';
+        ui.app.innerHTML=details ? dayDetails(wId,s) : dayList(wId,s,state.activeExerciseId,ui.formatElapsed);
         ui.bindTimerBar();
-        ui.startSessionChrono(!locked ? s.session_completion.started_at : null);
+        ui.startSessionChrono(!details && s.session_completion.status==='in_progress' ? s.session_completion.started_at : null);
     },
     renderExercise: async () => {
         const { getState,getDb } = await getUiDeps();
@@ -948,6 +862,9 @@ export const ui = {
             return;
         }
         const locked = session.session_completion.status === 'completed';
+        const pending = session.session_completion.status === 'pending';
+        const training = !locked && !pending;
+        const compact = training && localStorage.getItem('exerciseLayout') !== 'detailed';
         const planArr = logic.getResolvedPlan(ex);
         const execArr = ex.execution.sets;
         const totalRows = Math.max(planArr.length, execArr.length);
@@ -960,19 +877,22 @@ export const ui = {
         ui.app.innerHTML = `
             <header>
                 <button class="ghost" data-action="openSession" data-session-id="${utils.esc(sId)}">← Volver</button>
-                ${locked
+                ${pending ? '<span class="badge">Sin iniciar</span>' : locked
                     ? `<span class="badge ${ex.completion.status === 'completed' ? 'completed' : ''}" title="Sesión completada: solo lectura">${ex.completion.status === 'completed' ? '✔ Hecho' : '○ Pendiente'}</span>`
                     : `<button class="${ex.completion.status === 'completed' ? 'secondary' : 'ghost'}" data-action="toggleComplete" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">
                     ${ex.completion.status === 'completed' ? '✔ Hecho' : 'Marcar Fin'}
                 </button>`}
             </header>
-            <div class="container">
+            <div class="container${compact?' training-compact':''}">
                 <h2 class="mb-m">${utils.esc(ex.name)}</h2>
-                ${!locked ? quickHtml(getDb(),session,ex,planArr,wId) : ''}
-                ${!locked ? gymPanel(getDb(),ex,planArr) : ''}
+                ${compact ? compactExercise(getDb(),session,ex,planArr,references,wId) : ''}
+                ${pending ? `<div class="mb-m">${startButton}</div>` : ''}
+                ${training ? quickHtml(getDb(),session,ex,planArr,compact) : ''}
+                ${compact ? '<details class="compact-options"><summary>Notas, historial y progresión</summary>' : ''}
+                ${training && !compact ? gymPanel(getDb(),ex,planArr,references) : ''}
                 ${ex.progression ? `<p class="card"><strong>Progresión</strong> · ${utils.esc(ex.progression)}</p>` : ''}
                 <div class="text-small text-muted mb-m">
-                    Máquina: ${utils.esc(ex.equipment_csv_name || ex.machine_name || 'Sin máquina')}
+                    ${compact ? '' : 'Máquina: '+utils.esc(ex.equipment_csv_name || ex.machine_name || 'Sin máquina')}
                     ${unassigned ? '<span class="badge" style="margin-left:8px;color:var(--danger);">Máquina sin asignar</span>' : ''}
                 </div>
                 ${!locked ? `
@@ -995,6 +915,12 @@ export const ui = {
                     <label class="text-small text-muted mb-m display-block">Notas y recomendaciones</label>
                     <p class="text-small">${utils.esc(ex.notes || ex.recommendations || '') || '—'}</p>
                 </div>`}
+                ${compact ? `</details>
+                <details class="compact-options"><summary>Equipo y descanso</summary>
+                    ${gymPanel(getDb(),ex,[],[])}
+                </details>
+                <details class="compact-options"><summary>Más opciones</summary>
+                    <button class="secondary w-full mb-s" data-action="useLastValidSet">Usar última serie válida</button>` : `
                 <div class="card" id="series16">
                     <div class="set-row header">
                         <div class="text-center">#</div>
@@ -1023,33 +949,35 @@ export const ui = {
                             <div class="flex gap-s set-row-inputs">
                                 <input type="text" inputmode="numeric" enterkeyhint="next" id="reps_${i}" class="stat-input" placeholder="Reps"
                                     aria-label="Repeticiones de la serie ${i + 1}"
-                                    value="${utils.esc(showReps)}" ${locked ? 'disabled' : ''}
-                                    ${locked ? '' : `data-change-action="updateSetReps" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}"`}>
+                                    value="${utils.esc(showReps)}" ${training ? '' : 'disabled'}
+                                    ${!training ? '' : `data-change-action="updateSetReps" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}"`}>
                                 <input type="text" inputmode="decimal" enterkeyhint="done" id="load_${i}" class="stat-input" placeholder="Kg"
                                     aria-label="Carga en kg de la serie ${i + 1}"
-                                    value="${utils.esc(showLoad)}" ${locked ? 'disabled' : ''}
-                                    ${locked ? '' : `data-change-action="updateSetLoad" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}"`}>
+                                    value="${utils.esc(showLoad)}" ${training ? '' : 'disabled'}
+                                    ${!training ? '' : `data-change-action="updateSetLoad" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}"`}>
                             </div>
                             <div class="flex justify-center gap-s">
-                                <button class="icon-btn check-btn ${isDone ? 'done' : ''}" aria-label="${locked ? 'Ver serie' : (isDone ? 'Editar serie completada' : 'Completar serie')} ${i + 1}" aria-pressed="${isDone}"
-                                    data-action="openSetModal" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
+                                <button class="icon-btn check-btn ${isDone ? 'done' : ''}" aria-label="${!training ? 'Ver serie' : (isDone ? 'Editar serie completada' : 'Completar serie')} ${i + 1}" aria-pressed="${isDone}"
+                                    ${pending ? 'disabled' : 'data-action="openSetModal"'} data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}" data-set-idx="${i}">
                                     ${isDone ? '✔' : '○'}
                                 </button>
                             </div>
                         </div>`;
                     }).join('')}
-                    ${!locked ? `
+                    ${training ? `
                     <div class="flex gap-s mt-m">
                         <button class="ghost w-full" data-action="addSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">+ Set Extra</button>
                         <button class="secondary w-full" data-action="useLastValidSet" data-week-id="${utils.esc(wId)}" data-session-id="${utils.esc(sId)}" data-exercise-id="${utils.esc(exId)}">⤓ Último válido</button>
                     </div>` : ''}
-                </div>
+                </div>`}
                 ${!locked ? `
                 <div class="flex gap-s mb-m">
                     <button type="button" class="ghost small" data-action="editExercise">${unassigned ? 'Asignar máquina' : '✎ Editar y plan'}</button>
                     <button type="button" class="danger small" data-action="deleteExercise">🗑 Eliminar</button>
                 </div>` : ''}
 
+                ${training ? `<button class="ghost w-full" data-action="exerciseLayout" data-layout="${compact?'detailed':'compact'}">${compact?'Ver lista detallada':'Ver lista compacta'}</button>` : ''}
+                ${compact ? '</details>' : ''}
                 ${!locked && nextEx ? `
                     <button class="primary w-full mt-m" data-action="openExercise" data-exercise-id="${utils.esc(nextEx.exercise_id)}">
                         Siguiente: ${utils.esc(nextEx.name)} →
@@ -1062,12 +990,13 @@ export const ui = {
                 ` : ''}
             </div>
         `;
-        if (!locked) {
-            bindDifferences(ui.app.querySelector?.('#series16'),references,ex);
+        if (training) {
+            if (compact) bindCompact(ui,session,ex,references,wId);
+            else bindDifferences(ui.app.querySelector?.('#series16'),references,ex);
             bindQuick(ui,getDb(),session,ex,planArr,wId);
             ui.startSessionChrono(session.session_completion.started_at);
         }
-        if (!locked) bindGym(ui,getDb(),ex,async machine_key=>{
+        if (training) bindGym(ui,getDb(),ex,async machine_key=>{
             const updated=await logic.editExercise(wId,sId,exId,{machine_key,quickSwitch:true});
             const {actions}=await import('./actions.js');
             await actions.openExercise(updated);
@@ -1489,8 +1418,9 @@ export const ui = {
                             <p><strong>📊 Historial</strong> — Consulta tu progreso y los récords de 1RM estimados.</p>
                             <p><strong>📈 Análisis</strong> — Métricas de volumen, esfuerzo (RIR) y carga total.</p>
                             <p><strong>Mapa muscular</strong> · Abre Mi progreso y toca la silueta para consultar el historial del grupo elegido.</p>
-                            <p><strong>Registro rápido</strong> · Guarda el objetivo en un toque. Para ajustar el peso o el RIR, abre el círculo de la serie.</p>
-                            <p><strong>Backups</strong> · En Android puedes vincular dos dispositivos. Crea un archivo distinto en cada uno y selecciona el del otro en la misma carpeta privada de Drive. Comprueba el estado del proveedor y conserva copias independientes.</p>
+                            <p><strong>Registro rápido</strong> · En la lista compacta, ajusta el peso, las repeticiones y el RIR. Pulsa Registrar serie o toca una fila para editarla.</p>
+                            <p><strong>Descanso</strong> · En Ajustes → Descanso puedes activar o apagar el contador y elegir la duración general. Al apagarlo se cancela la cuenta atrás actual.</p>
+                            <p><strong>Google Drive</strong> · En Android puedes vincular dos dispositivos desde Ajustes → Google Drive. Crea un archivo distinto en cada uno y selecciona el del otro en la misma carpeta privada de Drive. Comprueba el estado del proveedor y conserva copias independientes.</p>
                             <p><strong>📥 Importar</strong> — Carga rutinas generadas manualmente o por Inteligencia Artificial.</p>
                         </div>
 
@@ -1554,13 +1484,20 @@ export const ui = {
                     </div>
                 </div>`;
         }
+        if (state.modal === 'backups' && state.driveOnly) {
+            ui.app.innerHTML=`<div class="modal-overlay"><div class="modal-content" role="dialog" aria-modal="true" aria-label="Google Drive">
+                <button class="ghost" data-action="closeModal">← Ajustes</button>
+                ${syncHtml(true)}
+            </div></div>`;
+            return;
+        }
         if (state.modal === 'backups') {
             const backupList = backup.list();
             ui.app.innerHTML = `
                 <div class="modal-overlay">
                     <div class="modal-content">
                         <h3>Gestión de Backups</h3>
-                        ${syncHtml()}
+                        ${state.view==='settings'?'':syncHtml()}
                         ${recoveryHtml()}
                         <p class="text-small mb-m">Copias locales (hasta 10)</p>
                         ${backupList.length === 0 ? `
@@ -1785,7 +1722,7 @@ export const ui = {
                             <strong>${planSet ? utils.esc(formatContextSet(planSet)) : 'Sin plan'}</strong>
                         </div>
                         ${previousSet ? `<div class="flex justify-between text-small mt-s"><span>Serie anterior</span><strong>${utils.esc(formatContextSet(previousSet))}</strong></div>` : ''}
-                        ${lastHistory ? `<div class="flex justify-between text-small mt-s"><span>Sesión anterior · serie ${setIndex + 1}</span><strong>${utils.esc(formatContextSet(lastHistory))}</strong></div>` : ''}
+                        ${lastHistory ? `<div class="flex justify-between text-small mt-s"><span>Sesión anterior · serie ${setIndex + 1}<br>${utils.esc(utils.formatDate(lastHistory.date))}${lastHistory.origin ? `<br>${utils.esc(lastHistory.origin)}` : ''}</span><strong>${utils.esc(formatContextSet(lastHistory))}</strong></div>` : ''}
                     </div>
                     <div class="card mt-m">
                         <div class="set-modal-fields">
@@ -1986,7 +1923,14 @@ export const ui = {
                 case 'exportSeasonJSON': actions.exportSeasonJSON(get('seasonId')); break;
                 case 'editGoal': actions.editGoal(get('exKey')); break;
                 case 'clearGoal': actions.storeGoal(get('exKey'), null); break;
-                case 'openSettings': actions.openSettings(); break;
+                case 'openDrive': await actions.openBackups(true); break;
+                case 'openSettings': await actions.openSettings(get('page')); break;
+                case 'saveRestDuration': saveRestDuration(ui); break;
+                case 'toggleRest': toggleRest(target); break;
+                case 'toggleLarge':
+                    localStorage.setItem('gym14',localStorage.getItem('gym14')==='1'?'0':'1');
+                    target.setAttribute('aria-checked',String(localStorage.getItem('gym14')==='1'));
+                    break;
                 case 'toggleSaveVibration':
                     try {
                         localStorage.setItem('strength_save_vibration', utils.hapticsEnabled() ? 'off' : 'on');
@@ -1998,6 +1942,13 @@ export const ui = {
                 case 'shareSummary': actions.shareSummary(); break;
                 case 'exportReport': actions.exportReport(); break;
                 case 'viewReport': actions.viewReport(); break;
+                case 'exerciseLayout':
+                    localStorage.setItem('exerciseLayout',get('layout'));
+                    ui._lastRenderKey=null;
+                    await ui.render();
+                    window.scrollTo?.({top:0,behavior:'instant'});
+                    break;
+                case 'startSession': await actions.startSession(); break;
                 case 'finishSession': actions.finishSession(); break;
                 case 'exportAllRMs': actions.exportAllRMs(); break;
                 case 'copyPrevious':
@@ -2052,7 +2003,7 @@ export const ui = {
                 case 'deleteWeek': logic.deleteWeek(get('weekId')); break;
                 case 'addSessionToWeek': logic.addSessionToWeek(get('weekId')); break;
                 case 'addNewExerciseToSession': logic.addNewExerciseToSession(get('weekId'), get('sessionId')); break;
-                case 'toggleComplete': logic.toggleComplete(get('weekId'), get('sessionId'), get('exerciseId')); break;
+                case 'toggleComplete': await actions.toggleExercise(get('weekId'), get('sessionId'), get('exerciseId')); break;
                 case 'addSet': logic.addSet(get('weekId'), get('sessionId'), get('exerciseId')); break;
                 case 'openSetModal': actions.openSetModal(get('weekId'), get('sessionId'), get('exerciseId'), parseInt(get('setIdx'), 10)); break;
                 case 'exportWeek': actions.exportWeek(); break;
@@ -2070,7 +2021,9 @@ export const ui = {
                 case 'confirmDialogNo': ui.resolveConfirm(false); break;
                 case 'closeForm': ui.closeForm(); break;
                 case 'confirmImportPreview': actions.confirmImportPreview(); break;
-                case 'editSession': actions.editSession(); break;
+                case 'editSession': await actions.editSession(get('sessionId')); break;
+                case 'dayDetails': await actions.openDayDetails(); break;
+                case 'saveDayNotes': await actions.saveDayNotes(); break;
                 case 'editExercise': actions.editExercise(); break;
                 case 'deleteExercise': actions.deleteExercise(); break;
                 case 'deleteSet': actions.deleteSet(get('weekId'), get('sessionId'), get('exerciseId'), parseInt(get('setIdx'), 10)); break;

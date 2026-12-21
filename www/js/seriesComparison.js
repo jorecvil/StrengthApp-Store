@@ -1,4 +1,4 @@
-import { buildVariantKeyForExercise, resolveMachine } from './exerciseCatalog.js';
+import { buildVariantKeyForExercise, normalizeVariantKey, resolveMachine } from './exerciseCatalog.js';
 import { utils } from './utils.js';
 
 const kind=set=>set?.drop?'drop':set?.is_extra?'extra':'plan';
@@ -14,42 +14,77 @@ function slot(sets,index) {
     return type+':'+n;
 }
 
-// Only completed sessions before this one qualify. Grouped histories may still
-// contain different machines, so resolve the original equipment before matching.
+// Keep the recorded machine when the user switched equipment mid-session.
+function describe(ex, catalogs) {
+    const raw={machines:catalogs.machines};
+    const machine=resolveMachine(ex,raw);
+    const variant=buildVariantKeyForExercise(ex,raw);
+    const {links={},prefs={},variants={}}=catalogs.library || {};
+    return set=>{
+        const key=set?.variant || variant;
+        const equipment=set?.equipment_id || (machine.key==='general' && ex.machine_id ? ex.machine_id : machine.key);
+        const suffix='-'+equipment;
+        const canonical=variants[key]?.exercise || (key.endsWith(suffix) ? key.slice(0,-suffix.length) : key);
+        const pref=prefs['machines:'+equipment];
+        return {
+            key, normalized:normalizeVariantKey(key), equipment, canonical, equivalent:pref?.equivalent,
+            group:Object.hasOwn(links,key) ? links[key] : key,
+            name:pref?.name || set?.equipment_name || (equipment===machine.key ? machine.name : equipment)
+        };
+    };
+}
+
+function matchRank(a,b) {
+    if (a.normalized===b.normalized && a.equipment===b.equipment) return 3;
+    if (a.key!==b.key && a.group===b.group) return 2;
+    if (a.canonical===b.canonical && a.equipment!==b.equipment &&
+        (a.equivalent===b.equipment || b.equivalent===a.equipment)) return 1;
+    return 0;
+}
+
 export function seriesReferences(db,session,exercise,length) {
-    const raw={machines:db.catalogs?.machines};
-    const identity=(ex,set)=>JSON.stringify([set?.variant || buildVariantKeyForExercise(ex,raw),
-        set?.equipment_id || resolveMachine(ex,raw).key]);
+    const catalogs=db.catalogs || {};
     const sets=exercise.execution?.sets || [];
-    const current=Array.from({length},(_,i)=>identity(exercise,sets[i]));
-    const needed=new Set(current);
-    const cutoff=Date.parse(session?.session_completion?.completed_at || session?.session_completion?.started_at) || Date.now()+1;
-    const latest=new Map();
+    const current=describe(exercise,catalogs);
+    const targets=new Map();
+    const results=Array(length).fill(null);
+    for(let i=0;i<length;i++) {
+        const key=slot(sets,i);
+        if (!targets.has(key)) targets.set(key,[]);
+        targets.get(key).push({index:i,identity:current(sets[i]),rank:0,time:0});
+    }
+    const completion=session?.session_completion;
+    // Older versions started the clock on preview, sometimes days in advance.
+    const cutoff=completion?.status==='completed'
+        ? Date.parse(completion.completed_at || completion.started_at) : Date.now()+1;
+    if (!Number.isFinite(cutoff)) return results;
     for(const week of Object.values(db.weeks || {})) for(const past of week.sessions || []) {
         const c=past.session_completion;
-        const time=Date.parse(c?.completed_at);
+        const date=c?.completed_at || c?.started_at;
+        const time=Date.parse(date);
         if (past===session || c?.status!=='completed' || !Number.isFinite(time) || time>=cutoff) continue;
         for(const ex of past.exercises || []) {
             const previous=ex.execution?.sets || [];
+            if (!previous.length) continue;
+            const source=describe(ex,catalogs);
             previous.forEach((s,i)=>{
-                if (!(s?.reps>0)) return;
-                const id=identity(ex,s);
-                if (!needed.has(id)) return;
-                const found=latest.get(id);
-                if (found && found.time>time) return;
-                if (!found || found.time<time) latest.set(id,{time,date:c.completed_at,items:new Map()});
-                const items=latest.get(id).items;
-                const key=slot(previous,i);
-                // Ambiguous repeated blocks should not suggest an arbitrary result.
-                items.set(key,items.has(key)?null:s);
+                if (!Number.isFinite(s?.reps) || s.reps<=0) return;
+                const candidates=targets.get(slot(previous,i));
+                if (!candidates) return;
+                const from=source(s);
+                for(const target of candidates) {
+                    const rank=matchRank(target.identity,from);
+                    if (!rank || rank<target.rank || (rank===target.rank && time<target.time)) continue;
+                    const ambiguous=rank===target.rank && time===target.time;
+                    target.rank=rank;
+                    target.time=time;
+                    const origin=rank===3 ? '' : (rank===2 ? 'Historial agrupado' : 'Equipo equivalente')+' · '+from.name;
+                    results[target.index]=ambiguous ? null : {...s,date,origin};
+                }
             });
         }
     }
-    return current.map((id,i)=>{
-        const prior=latest.get(id);
-        const set=prior?.items.get(slot(sets,i));
-        return set ? {...set,date:prior.date} : null;
-    });
+    return results;
 }
 
 const fmt=n=>Number(n.toFixed(3)).toLocaleString('es-ES',{maximumFractionDigits:3});
@@ -69,7 +104,8 @@ export function referenceHtml(prior,actual,i) {
     const kg=Number.isFinite(prior.load)?fmt(prior.load)+' kg':'— kg';
     const rir=Number.isInteger(prior.rir)?' · RIR '+prior.rir+(prior.rir_is_open_ended?'+':''):'';
     return `<div class="ref16"><span>Anterior · ${utils.esc(utils.formatDate(prior.date))}</span>
-        <strong>${kg} × ${prior.reps}${rir}</strong>
+        ${prior.origin ? `<small>${utils.esc(prior.origin)}</small>` : ''}
+        <strong>${kg} × ${utils.esc(String(prior.reps))}${rir}</strong>
         <span data-delta16="${i}" aria-live="polite">${difference(prior,actual)}</span></div>`;
 }
 

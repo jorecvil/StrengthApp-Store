@@ -2,6 +2,25 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [1.6.2] — Pantalla del día (2026-12-21)
+
+- Edición del día desde Semana con retorno automático al guardar.
+- Lista compacta de ejercicios con progreso y acceso directo desde cada fila.
+- Detalles del día en pantalla completa con objetivo, duración y notas.
+- Al marcar el fin de un ejercicio se vuelve al día y se destaca el siguiente pendiente.
+
+## [1.6.1] — Entrenamiento y ajustes (2026-12-21)
+
+- Inicio manual del entrenamiento y tarjeta de inicio más compacta.
+- Lista de series con plan, referencia anterior, registro de hoy y RIR opcional.
+- Comparación por serie con búsqueda en sesiones anteriores, historiales agrupados y equipos equivalentes.
+- Ajustes por secciones y contador de descanso opcional que conserva los tiempos por ejercicio.
+
+## [1.6.0] — Comparación de series y Health Connect (2026-12-21)
+
+- Referencia por serie, variante y equipo con diferencias en kg y repeticiones y RIR anterior cuando está disponible.
+- Exportación opcional de sesiones de fuerza a Health Connect en Android, manual o automática al finalizar, con control del permiso de escritura.
+
 ## [1.5.0] — Mapa muscular y entrenamiento personalizado (2026-12-20)
 
 - Mapa interactivo, calendario de constancia, resumen mensual, objetivos y récords por repeticiones.

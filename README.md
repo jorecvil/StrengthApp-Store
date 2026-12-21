@@ -4,7 +4,27 @@ Aplicación móvil y web de gestión de entrenamientos de fuerza, progresión y 
 
 Construida con HTML5/CSS3/JavaScript vanilla y empaquetada para Android con **Capacitor 8**.
 
-## Versión 1.5.0 · Prueba interna
+## Versión 1.6.2 · Prueba interna
+
+En **Semana**, toca la tarjeta del día para abrirlo o **Editar día** para cambiar título, objetivo, fecha y duración. Al guardar vuelves a la semana. En el día, toca una fila para abrir el ejercicio. **Marcar fin** vuelve a la lista y destaca el siguiente pendiente. **Detalles del día** muestra el objetivo completo, la duración prevista, las notas y la exportación JSON.
+
+## Versión 1.6.1
+
+En **Ajustes → Descanso** puedes apagar el contador para todos los ejercicios o configurar la duración general y las notificaciones de Android. Al apagarlo se cancela la cuenta atrás activa y se conservan los tiempos específicos. En **Entrenamiento** puedes cambiar de vista, ampliar los controles y ajustar la vibración.
+
+Puedes abrir el entrenamiento para consultar el plan. Pulsa **Iniciar sesión** para empezar a contar el tiempo y registrar series.
+
+Durante el entrenamiento, la lista compacta muestra **Plan**, **Anterior** y **Hoy** en kg × repeticiones. Ajusta la primera serie pendiente, elige el RIR si quieres y pulsa **Registrar serie**. Toca una fila para editar o añadir una nota. En **Más opciones** puedes volver a la lista detallada. La preferencia se guarda en el dispositivo.
+
+Cada serie busca su última referencia en sesiones completadas. Si falta la tercera serie en la última sesión, se busca en sesiones anteriores. La prioridad es la misma máquina, después los historiales agrupados y finalmente el equipo equivalente indicado en Biblioteca para el mismo ejercicio. La referencia muestra su fecha y, cuando procede, su origen. Los historiales de equipos equivalentes se mantienen separados.
+
+## Versión 1.6.0
+
+Al entrenar, cada serie muestra la referencia de la última sesión completada con la misma variante y máquina. Al registrarla aparecen las diferencias de carga y repeticiones. Las series extra y descendentes se comparan por separado.
+
+En Android, abre el resumen y pulsa **Enviar esta sesión** o activa **Ajustes → Health Connect → Activar envío de próximas sesiones**. Se necesita una serie realizada y horas válidas. El único permiso de salud es `WRITE_EXERCISE`. Puedes revocarlo en Ajustes y eliminar registros desde Health Connect.
+
+## Versión 1.5.0
 
 En **Mi progreso** toca el mapa para ver las series del grupo muscular principal. El calendario muestra doce semanas de actividad. Configura tus objetivos en **Constancia y objetivos** o exporta el resumen mensual. Abre una máquina en **Biblioteca** para guardar asiento, respaldo, agarre, incremento y una referencia equivalente.
 
@@ -211,7 +231,7 @@ personal y pruebas, pero no para publicar en Google Play.
 ## 🚀 Publicación y Google Play
 
 - **Bundle ID:** `com.strength.app`
-- **Versión:** `v1.5.0` (`versionCode 10500`, derivado de `package.json`)
+- **Versión:** `v1.6.2` (`versionCode 10602`, derivado de `package.json`)
 - **Política de Privacidad:** `https://jorecvil.github.io/StrengthApp-Store/privacy.html` (requiere activar GitHub Pages; comprueba que devuelve `200`).
 - **Ficha de Google Play:** Textos y capturas en `play-assets/STORE-LISTING.md`
 - **Build AAB:** Automatizado con GitHub Actions en `.github/workflows/release.yml`

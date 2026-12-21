@@ -11,7 +11,7 @@ export function exerciseRecord(db,weekId,sessionId) {
     const c=s?.session_completion;
     const start=Date.parse(c?.started_at),end=Date.parse(c?.completed_at);
     if (c?.status!=='completed' || !(start>0 && end>start && end<=Date.now())) return null;
-    if (!s.exercises.some(e=>e.execution?.sets?.some(set=>set.reps>0))) return null;
+    if (!s.exercises?.some(e=>e.execution?.sets?.some(set=>set.reps>0))) return null;
     return {id:JSON.stringify([weekId,sessionId]),start,end};
 }
 
@@ -49,8 +49,8 @@ export function healthSummary() {
 export async function healthAction(cmd,ui) {
     const api=plugin();
     if (!api || running || (cmd==='finish' && !automatic())) return;
-    running=true;
     const record=current();
+    running=true;
     const say=message=>{
         const output=ui.app?.querySelector?.('[data-health16]');
         if(output) output.textContent=message;
@@ -78,6 +78,7 @@ export async function healthAction(cmd,ui) {
             } else {
                 const {state}=await api.exportSession(record);
                 if (state==='saved') localStorage.setItem('health16:'+record.id,String(record.end));
+                if (state==='denied') localStorage.removeItem(preference);
                 say(messages[state] || 'Sesión pendiente de envío');
             }
         }

@@ -1,5 +1,6 @@
+import { restTimer } from './restTimer.js';
 import { entries } from './library.js';
-import { buildVariantKeyForExercise, resolveMachine } from './exerciseCatalog.js';
+import { resolveMachine } from './exerciseCatalog.js';
 
 import { utils } from './utils.js';
 import { catalogPicker, machineDetails } from './catalogPicker.js';
@@ -7,33 +8,25 @@ import { catalogPicker, machineDetails } from './catalogPicker.js';
 const esc=utils.esc;
 const restKey = ex=>'rest14:'+(ex.canonical_exercise_id || ex.exercise_id);
 export function restSeconds(ex) {
+    if (!restTimer.enabled()) return 0;
     const n=Number(localStorage.getItem(restKey(ex)) ?? localStorage.getItem('rest14') ?? 90);
     return n===0 ? 0 : Number.isInteger(n) && n>=10 && n<=600 ? n : 90;
 }
 
-export function gymPanel(db,ex,plan) {
-    const key=buildVariantKeyForExercise(ex,db.catalogs);
-    let prev=null;
-    for (const w of Object.values(db.weeks)) for (const s of w.sessions || []) {
-        const date=s.session_completion?.completed_at;
-        if (s.session_completion?.status!=='completed' || !date || (prev && prev.date>date)) continue;
-        for (const other of s.exercises || []) {
-            const variant=buildVariantKeyForExercise(other,db.catalogs);
-            for (const set of other.execution?.sets || []) {
-                const actual=set.variant || variant;
-                const linked=Object.hasOwn(db.catalogs?.library?.links || {},actual)?db.catalogs.library.links[actual]:actual;
-                if (linked===key && set.reps>0 && Number.isFinite(set.load)) prev={...set,date};
-            }
-        }
-    }
-    const next=plan.find((p,i)=>!ex.execution.sets[i]?.reps);
+export function gymPanel(db,ex,plan,references=[]) {
+    const index=plan.findIndex((p,i)=>!ex.execution.sets[i]?.reps && !ex.execution.sets[i]?.is_extra);
+    const next=plan[index];
+    const prev=references[index];
     const gyms=Object.values(db.catalogs?.library?.gyms || {});
     const rest=(name,label,value,optional)=>`<label>${label}<input type="number" min="0" max="600" step="1" name="${name}" placeholder="${optional?'Usar general':'90'}" value="${esc(value)}"></label>`;
     return `<section class="library card" id="gym-panel">
     ${next?`<p data-next-goal><b>Objetivo</b> · ${esc(next.load ?? '—')} kg × ${esc(next.reps)}${Number.isInteger(next.target_rir)?' · RIR '+next.target_rir:''}</p>`:''}
-    <p>${prev?`<b>Última serie</b> · ${esc(utils.formatDate(prev.date))}<br>${prev.load} kg × ${prev.reps} · RIR ${prev.rir ?? '—'}${prev.rir_is_open_ended?'+':''}`:'Sin historial comparable'}</p>
+    ${prev?`<p><b>Anterior · serie ${index+1}</b> · ${esc(utils.formatDate(prev.date))}
+        ${prev.origin?`<br>${esc(prev.origin)}`:''}
+        <br>${esc(prev.load ?? '—')} kg × ${esc(prev.reps)} · RIR ${esc(prev.rir ?? '—')}${prev.rir_is_open_ended?'+':''}</p>`:''}
     <details><summary>Modo gimnasio y descanso · ${restSeconds(ex) ? restSeconds(ex)+' s' : 'desactivado'}</summary>
     <label class="lib-check"><input type="checkbox" name="large" ${localStorage.getItem('gym14')==='1'?'checked':''}>Controles grandes</label>
+    ${!restTimer.enabled()?'<p>Contador apagado en Ajustes → Descanso.</p>':''}
     <small>De 10 a 600 segundos. Usa 0 para desactivar.</small>
     ${rest('default','Descanso general',localStorage.getItem('rest14') ?? '90')}
     ${rest('specific','Solo este ejercicio',localStorage.getItem(restKey(ex)) ?? '',true)}

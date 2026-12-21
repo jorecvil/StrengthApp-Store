@@ -9,7 +9,7 @@ export function setupText(m) {
     return [m.stepKg && 'Paso '+m.stepKg+' kg',m.seat && 'Asiento '+m.seat,m.backrest && 'Respaldo '+m.backrest,m.grip && 'Agarre '+m.grip].filter(Boolean).join(' · ');
 }
 
-export function quickHtml(db,session,ex,plan) {
+export function quickHtml(db,session,ex,plan,compact=false) {
     const machine=resolveMachine(ex,db.catalogs);
     const m=db.catalogs?.library?.prefs?.['machines:'+machine.key] || {};
     const sets=ex.execution.sets;
@@ -21,12 +21,13 @@ export function quickHtml(db,session,ex,plan) {
     const choices=['','A','B','C','D'];
     const esc=utils.esc;
     return `<section class="card library quick15">
-        <b>${esc(m.name || machine.name)}</b> · <span id="session_chrono">${session.session_completion.started_at?'…':'Sin iniciar'}</span>
+        ${compact ? '' : `<b>${esc(m.name || machine.name)}</b> · <span id="session_chrono">${session.session_completion.started_at?'…':'Sin iniciar'}</span>`}
         ${setupText(m)?'<p>'+esc(setupText(m))+'</p>':''}
-        ${canRegister ? `<button class="primary w-full" data-fast15="${i}">Registrar serie ${i+1} · ${next.load} kg × ${next.reps}</button><small>Guarda el objetivo sin RIR. Pulsa ✔ para editar.</small>`:''}
+        ${!compact && canRegister ? `<button class="primary w-full" data-fast15="${i}">Registrar serie ${i+1} · ${next.load} kg × ${next.reps}</button><small>Guarda el objetivo sin RIR. Pulsa ✔ para editar.</small>`:''}
         ${mates.map(x=>`<button class="secondary w-full" data-action="openExercise" data-exercise-id="${esc(x.exercise_id)}">Superserie ${esc(ex.superset)} → ${esc(x.name)}</button>`).join('')}
-        <details><summary>Vista y técnicas de entrenamiento</summary>
-        <label class="lib-check"><input type="checkbox" data-simple15 ${localStorage.getItem('simple15')==='1'?'checked':''}>Vista sencilla</label>
+        <details><summary>${compact?'Superseries y descendentes':'Vista y técnicas de entrenamiento'}</summary>
+        ${compact?'':`
+        <label class="lib-check"><input type="checkbox" data-simple15 ${localStorage.getItem('simple15')==='1'?'checked':''}>Vista sencilla</label>`}
         <label>Superserie · asigna la misma letra a los ejercicios<select data-pair15>${choices.map(v=>`<option value="${v}" ${v===ex.superset?'selected':''}>${v || 'Sin grupo'}</option>`).join('')}</select></label>
         ${last?.reps>0 && last.load>0 && sets.length>=plan.length && sets.length<50 && !last.variant?`<label>Serie descendente · peso en kg<input data-drop15 type="number" min="0" max="${last.load}" step="any" value="${Math.max(0,last.load-(Number(m.stepKg)||2.5))}"></label>
         <button class="secondary" data-drop-add>Añadir serie descendente</button>`:'<small>Al registrar la última serie con peso podrás añadir una descendente.</small>'}
@@ -36,10 +37,11 @@ export function bindQuick(ui,db,session,ex,plan,wId) {
     const panel=ui.app.querySelector?.('.quick15');
     if (!panel?.querySelector) return;
     const simple=panel.querySelector('[data-simple15]');
-    if (!simple) return;
-    const toggle=()=>panel.parentElement.classList.toggle('simple15',simple.checked);
-    toggle();
-    simple.addEventListener('change',()=>{localStorage.setItem('simple15',simple.checked?'1':'0');toggle();});
+    if (simple) {
+        const toggle=()=>panel.parentElement.classList.toggle('simple15',simple.checked);
+        toggle();
+        simple.addEventListener('change',()=>{localStorage.setItem('simple15',simple.checked?'1':'0');toggle();});
+    }
     const save=async()=>{
         ex.modified_at=session.modified_at=utils.isoNow();
         utils.save(db,backup.auto);

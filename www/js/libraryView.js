@@ -27,7 +27,7 @@ export function openLibrary(ui, session = false) {
     state = empty();
     state.session = session;
     pending = null;
-    setState({ ...getState(), view:'library', librarySession:session });
+    setState({ ...getState(), view:'library', librarySession:session, libraryFromSettings:getState().view==='settings' });
     ui._lastRenderKey = null;
     window.scrollTo?.({top:0,behavior:'instant'});
     return ui.render();
@@ -165,7 +165,7 @@ export function renderLibrary(ui) {
     const refresh = () => { root.querySelector('#lib-results').innerHTML = results(rows); };
     const exit = async () => {
         const { actions } = await import('./actions.js');
-        return state.session ? actions.openSession(getState().activeSessionId) : actions.goHome();
+        return actions.goBack();
     };
     ui.app.querySelector('header [data-lib="back"]').addEventListener('click', () => {
         if (state.edit || state.id || state.exchange) { state.edit=false; state.id=''; state.exchange=false; pending=null; redraw(); }

@@ -279,7 +279,22 @@ await test('Ajustes ofrece biblioteca y copias sin descarga de modelo', async ()
     assert.match(app.innerHTML, /settings-grid/);
     assert.match(app.innerHTML, /data-action="openBackups"/);
     assert.match(app.innerHTML, /data-action="library"/);
-    assert.doesNotMatch(app.innerHTML, /aiDownload|IA local/);
+    assert.doesNotMatch(app.innerHTML, /aiDownload|IA local|toggleSaveVibration|toggleRest/);
+    await actions.openSettings('rest');
+    await ui.renderHome();
+    assert.match(app.innerHTML,/data-action="toggleRest"/);
+    assert.doesNotMatch(app.innerHTML,/data-action="openBackups"/);
+    await actions.goBack();
+    await ui.renderHome();
+    assert.equal(getState().view,'settings');
+    assert.match(app.innerHTML,/data-page="training"/);
+    await actions.openSettings('training');
+    await ui.renderHome();
+    assert.match(app.innerHTML,/data-action="toggleSaveVibration"/);
+    await actions.openSettings('appearance');
+    await ui.renderHome();
+    assert.match(app.innerHTML,/data-action="toggleTheme"/);
+    await actions.openSettings();
 });
 
 await test('S-2: la semana no muestra IDs internos y los estados van en español', async () => {
@@ -555,7 +570,9 @@ await test('U-4/U-9b/U-15: diálogo de serie, filas de grid y pares label/for', 
     assert.match(src, /for="modal_reps"/);
     assert.match(src, /for="modal_load"/);
     assert.match(src, /for="modal_notes"/);
-    assert.match(src, /for="session_notes_input"/);
+    const daySrc=await fs.readFile(new URL('../www/js/dayView.js', import.meta.url), 'utf8');
+    assert.match(daySrc, /for="session_notes_input"/);
+    assert.match(daySrc, /id="session_notes_input"/);
     assert.match(src, /for="ex_notes_input"/);
     assert.match(src, /aria-labelledby="rir_group_label"/, 'el grupo RIR se etiqueta por referencia');
 });

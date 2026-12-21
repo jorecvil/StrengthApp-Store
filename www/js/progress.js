@@ -47,12 +47,14 @@ export function dashboardHtml(db) {
     const { planned, done, monthly, streak, record, next } = dashboard(db);
     const resume = next?.session.session_completion?.status === 'in_progress';
     const hasPlans = Object.keys(db?.weeks || {}).length > 0;
-    return `<section class="training-today">
+    return `<section class="training-today home-training">
+        <div class="home-training-title">
         <small>${resume ? 'EN CURSO' : 'HOY'}</small>
         <h2>${next ? utils.esc(next.session.title || next.session.session_id) : hasPlans ? 'Sin sesión programada' : 'Tu primera semana'}</h2>
-        ${next ? `<button data-action="trainToday" data-week-id="${utils.esc(next.weekId)}" data-session-id="${utils.esc(next.session.session_id)}">${resume ? 'Continuar' : 'Empezar'} entrenamiento →</button>` :
+        </div>
+        ${next ? `<button data-action="trainToday" data-week-id="${utils.esc(next.weekId)}" data-session-id="${utils.esc(next.session.session_id)}">${resume ? 'Continuar' : 'Ver'} entrenamiento →</button>` :
         `<button data-action="${hasPlans ? 'openPlanes' : 'createManualWeek'}">${hasPlans ? 'Elegir sesión' : 'Crear semana'} →</button>`}
-        <div class="flex justify-between"><span>Plan semanal</span><strong>${planned ? done + ' de ' + planned : 'Sin programar'}</strong></div>
+        <div class="flex justify-between home-week"><span>Plan semanal</span><strong>${planned ? done + ' de ' + planned : 'Sin programar'}</strong></div>
         ${planned ? `<progress aria-label="Sesiones programadas completadas" max="${planned}" value="${done}"></progress>` : ''}
         <div class="today-stats"><span>Sesiones este mes <b>${monthly}</b></span><span>Racha semanal <b>${streak}</b></span></div>
         ${record ? `<small>Último récord estimado · ${utils.esc(record.display_name)} · ${record.adjusted_e1rm} kg · ${record.date}</small>` : ''}

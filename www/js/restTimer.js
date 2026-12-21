@@ -53,7 +53,16 @@ const vibrate = (pattern) => {
     } catch (_e) { /* noop */ }
 };
 
+const enabledKey='strength_rest_enabled';
 export const restTimer = {
+    enabled: () => {
+        try { return localStorage.getItem(enabledKey)!=='off'; }
+        catch { return true; }
+    },
+    setEnabled: enabled => {
+        localStorage.setItem(enabledKey,enabled?'on':'off');
+        if (!enabled) restTimer.stop();
+    },
     get: () => ({ ...timerState }),
     subscribe: (fn) => {
         listeners.add(fn);
@@ -61,6 +70,7 @@ export const restTimer = {
     },
     start: (seconds) => {
         restTimer.stop();
+        if (!restTimer.enabled()) return;
         const duration = Math.max(10, Math.min(600, Number(seconds) || 90));
         timerState = {
             running: true,
@@ -113,6 +123,7 @@ export const restTimer = {
     // plazo venció durante la ausencia, se limpia en silencio (sin vibrar:
     // el descanso terminó fuera de la app).
     restore: () => {
+        if (!restTimer.enabled()) return restTimer.stop();
         if (timerState.running || intervalId) return;
         let raw = null;
         try {

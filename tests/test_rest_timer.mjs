@@ -134,3 +134,52 @@ await test('bindTimerBar es idempotente entre renders', () => {
 });
 
 console.log('Temporizador: ciclo de vida OK');
+
+await test('El interruptor cancela incluso en pausa y conserva las duraciones específicas', async () => {
+    const { REST_TIMER_KEY } = await import(moduleUrl('config.js'));
+    const { restSeconds } = await import(moduleUrl('gymMode.js'));
+    const { settingsHtml, saveRestDuration } = await import(moduleUrl('settings.js'));
+    const exercise={exercise_id:'remo'};
+    const field={valueAsNumber:75,focus(){}};
+    const screen={app:{querySelector:()=>field},toast(){}};
+    saveRestDuration(screen);
+    field.valueAsNumber=9;
+    saveRestDuration(screen);
+    assert.equal(restSeconds(exercise),75);
+    localStorage.setItem('rest14:remo','120');
+    restTimer.start(120);
+    restTimer.pause();
+    const snapshot=localStorage.getItem(REST_TIMER_KEY);
+    assert.ok(snapshot);
+    restTimer.setEnabled(false);
+    assert.equal(restTimer.isActive(),false);
+    assert.equal(localStorage.getItem(REST_TIMER_KEY),null);
+    assert.equal(restSeconds(exercise),0);
+    assert.equal(restSeconds({exercise_id:'otro'}),0);
+    restTimer.start(90);
+    assert.equal(restTimer.isActive(),false);
+    localStorage.setItem(REST_TIMER_KEY,snapshot);
+    restTimer.restore();
+    assert.equal(restTimer.isActive(),false);
+    assert.equal(localStorage.getItem(REST_TIMER_KEY),null);
+    assert.match(settingsHtml('rest'),/aria-checked="false"[^>]*data-action="toggleRest"/);
+    restTimer.setEnabled(true);
+    assert.equal(restSeconds(exercise),120);
+    assert.equal(restSeconds({exercise_id:'otro'}),75);
+    assert.equal(restTimer.isActive(),false);
+    assert.match(settingsHtml('rest'),/aria-checked="true"[^>]*data-action="toggleRest"/);
+});
+
+await test('Android separa las notificaciones de descanso, Drive y Health Connect', async () => {
+    const { settingsHtml }=await import(moduleUrl('settings.js'));
+    const { syncHtml }=await import(moduleUrl('sync.js'));
+    window.Capacitor={Plugins:{TrainingTools:{},StrengthHealth:{}}};
+    try {
+        assert.match(settingsHtml(null),/data-action="openDrive"/);
+        assert.match(settingsHtml(null),/data-page="health"/);
+        assert.doesNotMatch(settingsHtml(null),/data-action="health16"/);
+        assert.match(settingsHtml('health'),/data-action="health16"/);
+        assert.match(settingsHtml('rest'),/data-cmd="alerts"/);
+        assert.doesNotMatch(syncHtml(true),/data-cmd="alerts"/);
+    } finally { delete window.Capacitor; }
+});

@@ -154,11 +154,12 @@ export async function syncNow(ui,choices={}) {
     }
 }
 
-export function syncHtml() {
+export const hasTrainingTools=()=>!!tools();
+export function syncHtml(expanded=false) {
     if (!tools()) return '';
     const on=!!localStorage.getItem(enabled);
     const button=(cmd,title)=>`<button class="secondary w-full mb-s" data-action="sync15" data-cmd="${cmd}">${title}</button>`;
-    return `<details class="library card" ${pending.length?'open':''}><summary>Drive · sincronización opcional</summary>
+    return `<details class="library card" ${expanded || pending.length?'open':''}><summary>Drive · sincronización opcional</summary>
     <p>Usa una carpeta privada en Drive. Cada móvil escribe su propio archivo y lee el del otro al abrir y al finalizar sesiones. Incluye entrenamientos, notas, metas y biblioteca. Excluye fotos y perfil deportivo.</p>
     <p>Primero crea un archivo distinto en cada móvil. Después vincula el del otro en ambos dispositivos. Si el segundo está vacío, recibe el plan del primero antes de vincular la vuelta.</p>
     <p>Los archivos son legibles por quien tenga acceso a la carpeta. La subida depende del proveedor. Los borrados no se propagan.</p>
@@ -171,8 +172,7 @@ export function syncHtml() {
         <label>En el otro<textarea readonly rows="5">${esc(JSON.stringify(r.value,null,2))}</textarea></label>
         <select aria-label="Versión a conservar" data-choice15="${i}"><option value="">Elegir versión</option><option value="local">Este móvil</option><option value="peer">El otro móvil</option></select></details>`).join('')}
     ${button('now',pending.length?'Aplicar decisiones y sincronizar':'Sincronizar ahora')}
-    ${button('disconnect','Desconectar y conservar archivos')}`}</details>
-    <button class="secondary w-full mb-s" data-action="sync15" data-cmd="alerts">${localStorage.getItem('alerts15')?'Desactivar':'Activar'} cuenta atrás en notificaciones</button>`;
+    ${button('disconnect','Desconectar y conservar archivos')}`}</details>`;
 }
 
 export async function syncAction(cmd,ui) {
@@ -181,7 +181,12 @@ export async function syncAction(cmd,ui) {
     try {
         if (cmd==='alerts') {
             if (localStorage.getItem('alerts15')) {localStorage.removeItem('alerts15');await plugin.timer({end:0});}
-            else {await plugin.enableAlerts();localStorage.setItem('alerts15','1');}
+            else {
+                await plugin.enableAlerts();
+                localStorage.setItem('alerts15','1');
+                const timer=restTimer.get();
+                if (timer.running && !timer.paused) await plugin.timer({end:timer.endsAt});
+            }
         } else if (cmd==='disconnect') {
             localStorage.removeItem(enabled);
             await plugin.disconnect();
@@ -223,8 +228,9 @@ export function initTools(ui) {
     let lastEnd=0;
     const update=timer=>{
         const end=timer.running && !timer.paused?timer.endsAt:0;
-        if (end===lastEnd || !localStorage.getItem('alerts15')) return;
+        if (end===lastEnd) return;
         lastEnd=end;
+        if (!localStorage.getItem('alerts15')) return;
         plugin.timer({end}).catch(()=>ui.toast('No se pudo mostrar el descanso'));
     };
     restTimer.subscribe(update);

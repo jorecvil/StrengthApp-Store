@@ -140,7 +140,7 @@ await test('la sesión en curso muestra el tiempo transcurrido', async () => {
     setState({ ...getState(), view: 'session', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: null });
     await ui.renderSession();
     assert.match(app.innerHTML, /id="session_chrono"/);
-    assert.match(app.innerHTML, /Tiempo:/);
+    assert.match(app.innerHTML, /aria-label="Tiempo transcurrido">[^<]*min/);
 });
 
 await test('la sesión deja la exportación fuera de la cabecera estrecha', async () => {
@@ -149,6 +149,10 @@ await test('la sesión deja la exportación fuera de la cabecera estrecha', asyn
     await ui.renderSession();
     const header = app.innerHTML.split('</header>')[0];
     assert.doesNotMatch(header, /data-action="exportSession"/);
+    assert.match(app.innerHTML, /data-action="dayDetails"/);
+    assert.doesNotMatch(app.innerHTML,/data-action="editSession"|type="date"/);
+    setState({...getState(),view:'dayDetails'});
+    await ui.renderSession();
     assert.match(app.innerHTML, /data-action="exportSession"[^>]*>Exportar día<\/button>/);
 });
 
@@ -162,7 +166,9 @@ await test('Planes conserva el acceso al calendario con un botón compacto etiqu
 await test('cada campo de la fila de serie tiene nombre accesible y el modal agrupa los campos', async () => {
     setDb(JSON.parse(JSON.stringify(db)));
     setState({ ...getState(), view: 'exercise', activeWeekId: 'w1', activeSessionId: 's1', activeExerciseId: 'e1', setModal: null });
+    localStorage.setItem('exerciseLayout','detailed');
     await ui.renderExercise();
+    localStorage.removeItem('exerciseLayout');
     assert.match(app.innerHTML, /class="flex gap-s set-row-inputs"/);
     assert.match(app.innerHTML, /aria-label="Repeticiones de la serie 1"/);
     assert.match(app.innerHTML, /aria-label="Carga en kg de la serie 1"/);
@@ -202,6 +208,103 @@ await test('series gestionables: 🗑/⧉ viven en el modal de serie (S-6) y la 
     setState({ ...getState(), view: 'exercise', activeExerciseId: 'e1', setModal: { wId: 'w1', sId: 's1', exId: 'e1', setIndex: 0 }, selectedRIR: null, selectedRIRIsOpenEnded: false });
     await ui.renderSetModal();
     assert.doesNotMatch(app.innerHTML, /deleteSetFromModal/, 'sesión completada: el modal de serie es de solo lectura');
+});
+
+await test('Consultar no inicia la sesión y volver conserva la hora elegida', async () => {
+    const { actions } = await import(moduleUrl('actions.js'));
+    const { logic } = await import(moduleUrl('logic.js'));
+    const { wakeLock } = await import(moduleUrl('config.js'));
+    const copy = structuredClone(db);
+    const session = copy.weeks.w1.sessions[0];
+    session.session_completion = { status: 'pending', started_at: null, completed_at: null };
+    session.exercises[0].execution.sets = [];
+    setDb(copy);
+    setState({ ...getState(), modal: null, setModal: null, activeWeekId: 'w1' });
+    const render = ui.render;
+    const refs = wakeLock.refs();
+    ui.render = async () => {};
+    try {
+        await actions.openSession('s1');
+        await ui.renderSession();
+        assert.match(app.innerHTML, /data-action="startSession"/);
+        assert.doesNotMatch(app.innerHTML, /session_chrono|data-action="finishSession"/);
+        await actions.openExercise('e1');
+        await ui.renderExercise();
+        assert.match(app.innerHTML, /data-action="startSession"/);
+        assert.doesNotMatch(app.innerHTML, /updateSetReps|openSetModal|Registrar serie/);
+        assert.equal(await logic.finishSession('w1','s1'), null);
+        assert.equal(session.session_completion.started_at, null);
+        assert.equal(wakeLock.refs(), refs);
+        await actions.startSession();
+        const started = session.session_completion.started_at;
+        assert.ok(Date.parse(started));
+        assert.equal(session.session_completion.status, 'in_progress');
+        await ui.renderExercise();
+        assert.match(app.innerHTML, /data-compact-set="0"/);
+        assert.match(app.innerHTML, /aria-label="Carga en kg de la serie 1"/);
+        assert.match(app.innerHTML, /aria-label="Repeticiones de la serie 1"/);
+        assert.match(app.innerHTML, /Registrar serie 1/);
+        assert.doesNotMatch(app.innerHTML,/data-fast15=|updateSetReps/);
+        await actions.openSession('s1');
+        await actions.startSession();
+        await ui.renderSession();
+        assert.equal(session.session_completion.started_at, started);
+        assert.equal(wakeLock.refs(), refs + 1);
+        assert.match(app.innerHTML, /data-action="finishSession"/);
+        assert.match(app.innerHTML, /session_chrono/);
+    } finally {
+        ui.render = render;
+        ui.stopSessionChrono();
+        if (wakeLock.refs() > refs) await wakeLock.release();
+        const { utils } = await import(moduleUrl('utils.js'));
+        utils.flushSave({ final: true });
+    }
+});
+
+await test('Semana edita el día elegido y los detalles conservan el objetivo completo', async () => {
+    const { actions }=await import(moduleUrl('actions.js'));
+    const copy=structuredClone(db);
+    const first=copy.weeks.w1.sessions[0];
+    const second={...structuredClone(first),session_id:'s2',title:'Segundo día',goal_summary:'a'.repeat(500)};
+    copy.weeks.w1.sessions.push(second);
+    setDb(copy);
+    setState({...getState(),activeWeekId:'w1',activeSessionId:'s1',view:'week',modal:null,setModal:null});
+    await ui.renderWeek();
+    assert.match(app.innerHTML,/data-action="openSession" data-session-id="s2"/);
+    assert.match(app.innerHTML,/data-action="editSession" data-session-id="s2"/);
+    const open=ui.openForm;
+    let fields;
+    ui.openForm=async form=>{fields=form.fields;};
+    try { await actions.editSession('s2'); } finally {ui.openForm=open;}
+    assert.equal(fields.find(f=>f.name==='sessionId').value,'s2');
+    assert.equal(fields.find(f=>f.name==='goal_summary').type,'textarea');
+    setState({...getState(),activeSessionId:'s2',view:'dayDetails'});
+    await ui.renderSession();
+    assert.ok(app.innerHTML.includes(second.goal_summary));
+    assert.match(app.innerHTML,/data-action="saveDayNotes"/);
+    second.session_completion.status='completed';
+    await ui.renderSession();
+    assert.doesNotMatch(app.innerHTML,/saveDayNotes|updateSessionNote/);
+});
+
+await test('Marcar fin vuelve al día y selecciona el siguiente ejercicio', async () => {
+    const {actions}=await import(moduleUrl('actions.js'));
+    const {utils}=await import(moduleUrl('utils.js'));
+    const copy=structuredClone(db);
+    const s=copy.weeks.w1.sessions[0];
+    s.session_completion.status='in_progress';
+    s.exercises[0].completion.status='pending';
+    s.exercises.push({...structuredClone(s.exercises[0]),exercise_id:'e2',execution:{sets:[]}});
+    setDb(copy);
+    setState({...getState(),activeWeekId:'w1',activeSessionId:'s1',activeExerciseId:'e1',view:'exercise'});
+    const render=ui.render;
+    ui.render=async()=>{};
+    try {
+        await actions.toggleExercise('w1','s1','e1');
+        assert.equal(getState().view,'session');
+        await ui.renderSession();
+        assert.match(app.innerHTML,/data-exercise-id="e2" aria-current="step"/);
+    } finally { ui.render=render;ui.stopSessionChrono();utils.flushSave({final:true}); }
 });
 
 console.log('UI P3: OK');

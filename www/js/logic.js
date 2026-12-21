@@ -315,7 +315,7 @@ export const logic = {
     },
     finishSession: async (wId, sId) => {
         const s = await logic.getSession(wId, sId);
-        if (!s) return null;
+        if (s?.session_completion.status !== 'in_progress') return null;
         s.session_completion.status = 'completed';
         s.session_completion.completed_at = utils.isoNow();
         s.modified_at = utils.isoNow();
@@ -540,7 +540,9 @@ export const logic = {
         utils.save(db, backup.auto);
         setDb(db);
         const { ui } = await import('./ui.js');
-        ui.render();
+        const completed=ex.completion.status==='completed';
+        if (!completed) await ui.render();
+        return completed;
     },
     openAddExerciseForm: async (wId, sId, preset = {}) => {
         const { getDb } = await getLogicDeps();

@@ -214,11 +214,17 @@ export const actions = {
             return;
         }
         switch (state.view) {
+            case 'settings':
+                if (state.settingsPage) await actions.openSettings();
+                else await actions.goHome();
+                break;
             case 'library':
                 if (state.librarySession) await actions.openSession(state.activeSessionId);
+                else if (state.libraryFromSettings) await actions.openSettings();
                 else await actions.goHome();
                 break;
             case 'week_result': await actions.openWeek(state.activeWeekId); break;
+            case 'dayDetails':
             case 'summary':
             case 'exercise': await actions.openSession(state.activeSessionId); break;
             case 'session': await actions.openWeek(state.activeWeekId); break;
@@ -290,20 +296,20 @@ export const actions = {
             ui.toast(`⚠️ ${error.message}`);
         }
     },
-    editSession: async () => {
+    editSession: async (id=getState().activeSessionId) => {
         const state = getState();
-        const session = await logic.getSession(state.activeWeekId, state.activeSessionId);
+        const session = await logic.getSession(state.activeWeekId, id);
         if (!session) return;
         const { ui } = await import('./ui.js');
         await ui.openForm({
             formId: 'edit_session',
-            title: 'Editar sesión',
+            title: 'Editar día',
             submitLabel: 'Guardar',
             fields: [
                 { name: 'weekId', type: 'text', value: state.activeWeekId, hidden: true },
-                { name: 'sessionId', type: 'text', value: state.activeSessionId, hidden: true },
+                { name: 'sessionId', type: 'text', value: id, hidden: true },
                 { name: 'title', label: 'Título', type: 'text', required: true, maxLength: 100, value: session.title || '' },
-                { name: 'goal_summary', label: 'Objetivo', type: 'text', maxLength: 500, value: session.goal_summary || '' },
+                { name: 'goal_summary', label: 'Objetivo', type: 'textarea', rows: 6, maxLength: 500, value: session.goal_summary || '' },
                 { name: 'scheduled_date', label: 'Fecha programada', type: 'date', value: session.scheduled_date || '' },
                 { name: 'estimated_duration_min', label: 'Duración (min)', type: 'number', min: 1, max: 600, required: true, value: String(session.estimated_duration_min || 45) }
             ]
@@ -419,7 +425,10 @@ export const actions = {
         const { ui } = await import('./ui.js');
         // [C.2] Si la serie no existía en el DOM, updateSet la crea pero
         // patchSetRow no encuentra ningún nodo: se guardaba sin verse nada.
-        if (document.getElementById(`reps_${idx}`)) {
+        if (ui.app?.querySelector?.('[data-compact-set]')) {
+            ui._lastRenderKey=null;
+            await ui.render();
+        } else if (document.getElementById(`reps_${idx}`)) {
             ui.patchSetRow(idx, { reps: last.reps, load: last.load, isDone: true });
         } else {
             await ui.render();
@@ -609,10 +618,13 @@ export const actions = {
         setState({
             ...state,
             activeWeekId: id,
+            activeExerciseId: null,
+            activeSessionId: null,
             view: 'week'
         });
         const { ui } = await import('./ui.js');
-        ui.render();
+        await ui.render();
+        window.scrollTo?.({top:0,behavior:'instant'});
     },
     openSession: async (id, weekId = getState().activeWeekId) => {
         const state = getState();
@@ -620,11 +632,30 @@ export const actions = {
             ...state,
             activeWeekId: weekId,
             activeSessionId: id,
+            activeExerciseId: state.activeWeekId===weekId && state.activeSessionId===id ? state.activeExerciseId : null,
             view: 'session'
         });
-        await logic.startSession(weekId, id);
         const { ui } = await import('./ui.js');
-        ui.render();
+        await ui.render();
+        window.scrollTo?.({top:0,behavior:'instant'});
+    },
+    openDayDetails: async () => {
+        const { ui } = await import('./ui.js');
+        setState({...getState(),view:'dayDetails'});
+        await ui.render();
+        window.scrollTo?.({top:0,behavior:'instant'});
+    },
+    saveDayNotes: async () => {
+        const {activeWeekId,activeSessionId}=getState();
+        const field=document.getElementById('session_notes_input');
+        const session=await logic.getSession(activeWeekId,activeSessionId);
+        if (!field || !session || session.session_completion.status==='completed') return;
+        if (field.value!==session.session_notes) await logic.updateSessionNote(activeWeekId,activeSessionId,field.value);
+        await actions.openSession(activeSessionId,activeWeekId);
+    },
+    toggleExercise: async (week,id,exercise) => {
+        const completed=await logic.toggleComplete(week,id,exercise);
+        if (completed) await actions.openSession(id,week);
     },
     openExercise: async (id) => {
         const state = getState();
@@ -634,7 +665,8 @@ export const actions = {
             view: 'exercise'
         });
         const { ui } = await import('./ui.js');
-        ui.render();
+        await ui.render();
+        window.scrollTo?.({top:0,behavior:'instant'});
     },
     openPlanes: async () => {
         const state = getState();
@@ -715,9 +747,10 @@ export const actions = {
         ui._lastRenderKey = null;
         await ui.render();
     },
-    openSettings: async () => {
+    openSettings: async (page=null) => {
         const { ui } = await import('./ui.js');
-        setState({ ...getState(), view: 'settings' });
+        setState({ ...getState(), view: 'settings', settingsPage:page });
+        window.scrollTo?.({top:0,behavior:'instant'});
         await ui.render();
     },
     openAnalytics: async () => {
@@ -893,9 +926,9 @@ export const actions = {
         const { ui } = await import('./ui.js');
         ui.render();
     },
-    openBackups: async () => {
+    openBackups: async (driveOnly=false) => {
         const state = getState();
-        setState({ ...state, modal: 'backups' });
+        setState({ ...state, modal: 'backups', driveOnly });
         const { ui } = await import('./ui.js');
         ui.render();
     },
@@ -935,12 +968,17 @@ export const actions = {
 
         const exercise = await logic.getExercise(wId, sId, exId);
         const set = exercise?.execution?.sets?.[setIndex];
-        const selectedRIR = set?.rir === null || set?.rir === undefined ? null : set.rir;
-        const selectedRIRIsOpenEnded = Boolean(set?.rir_is_open_ended);
+        const draft = repsInput?.closest?.('[data-compact-set]');
+        const effort = draft?.querySelector('[data-effort][aria-pressed="true"]')?.dataset.effort;
+        const plan = !set?.is_extra && logic.getResolvedPlan(exercise)[set?.plan_index ?? setIndex];
+        const selectedRIR = draft ? (effort ? Number(effort[0]) : null) : (set?.rir ?? null);
+        const selectedRIRIsOpenEnded = draft ? effort==='4+' : Boolean(set?.rir_is_open_ended);
         const state = getState();
         setState({
             ...state,
-            setModal: { wId, sId, exId, setIndex, currentReps, currentLoad },
+            setModal: { wId, sId, exId, setIndex,
+                currentReps: currentReps ?? set?.reps ?? plan?.reps,
+                currentLoad: currentLoad ?? set?.load ?? plan?.load },
             selectedRIR,
             selectedRIRIsOpenEnded
         });
@@ -1333,10 +1371,17 @@ restoreFromBackupJSON: async (mode) => {
         ui.toast('✓ Fusión completada con tus decisiones');
         await actions.goHome();
     },
+    startSession: async () => {
+        const { activeWeekId, activeSessionId } = getState();
+        await logic.startSession(activeWeekId, activeSessionId);
+        const { ui } = await import('./ui.js');
+        ui._lastRenderKey = null;
+        await ui.render();
+    },
     finishSession: async () => {
         const state = getState();
         const s = await logic.getSession(state.activeWeekId, state.activeSessionId);
-        if (!s) return;
+        if (s?.session_completion.status !== 'in_progress') return;
         const incomplete = s.exercises.filter(e => e.completion.status !== 'completed');
         const { ui } = await import('./ui.js');
         let message = '¿Finalizar sesión?';

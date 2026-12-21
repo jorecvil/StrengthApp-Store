@@ -149,7 +149,7 @@ await test('C.5 el contador usa el máximo entre plan y series extra', async () 
     setDb(makeDb(extraSets()));
     showSession();
     await ui.render();
-    assert.match(app.innerHTML, /1 \/ 4 Sets/, '3 de plan + 1 extra => "1 / 4", ni "1 / 3" ni "4 / 3"');
+    assert.match(app.innerHTML, /1 de 4 series/, '3 de plan + 1 extra => "1 / 4", ni "1 / 3" ni "4 / 3"');
     assert.equal((app.innerHTML.match(/check-btn/g) || []).length, 0, 'en la vista de sesión no hay checks');
 });
 
@@ -157,6 +157,13 @@ await test('C.1/C.5 la fila sólo sale ✔ con reps > 0', async () => {
     setDb(makeDb(extraSets()));
     showExercise();
     await ui.render();
+    assert.equal((app.innerHTML.match(/aria-label="Editar serie/g) || []).length,1);
+    assert.equal((app.innerHTML.match(/data-action="openSetModal"/g) || []).length,4);
+    assert.match(app.innerHTML,/data-compact-set="1"/);
+    assert.match(app.innerHTML,/Registrar serie 2/);
+    localStorage.setItem('exerciseLayout','detailed');
+    await ui.renderExercise();
+    localStorage.removeItem('exerciseLayout');
     const html = app.innerHTML;
     assert.equal((html.match(/check-btn done/g) || []).length, 1, 'sólo la serie con reps > 0 sale como ✔');
     assert.equal((html.match(/check-btn /g) || []).length, 4, 'las 4 series deben tener su botón');
