@@ -5,7 +5,7 @@ title: "Strength Tracker - Política de Privacidad"
 
 # Política de Privacidad — Strength Tracker
 
-**Última actualización:** 2026-12-20
+**Última actualización:** 2026-12-21
 
 ## Resumen
 Strength Tracker es una aplicación **offline-first** de gestión de entrenamientos de gimnasio. El desarrollador no recibe tus datos de entrenamiento. Puedes guardar archivos mediante el proveedor que elijas.
@@ -46,6 +46,14 @@ Los archivos JSON contienen sesiones, notas, temporadas, biblioteca, ajustes de 
 
 Usa una carpeta privada. Quien tenga acceso a los archivos podrá leerlos. Si eliges Google Drive, el almacenamiento y la transferencia dependen del servicio de Google. Al compartir resultados con un asistente externo puedes añadir tu perfil deportivo de forma explícita.
 
+## Health Connect en Android
+
+Con tu permiso de escritura, Strength Tracker guarda en Health Connect cada sesión que elijas desde el resumen para que puedas consultarla junto con tu actividad física. En Ajustes puedes activar el envío automático de las próximas sesiones que finalices en este dispositivo. Está desactivado inicialmente.
+
+Se guarda el tipo de actividad (entrenamiento de fuerza), el inicio y el fin, junto con un identificador técnico para evitar duplicados. No se incluyen cargas, repeticiones, notas, fotos ni tu perfil. Strength Tracker no lee registros de Health Connect. El desarrollador no recibe estos datos.
+
+Puedes detener el envío o retirar el permiso en Ajustes. Los registros ya enviados se conservan en Health Connect, donde puedes eliminarlos y controlar qué otras aplicaciones tienen acceso.
+
 ## Permisos y visibilidad
 
 - El selector de documentos da acceso a los archivos que eliges. Android gestiona el proveedor de almacenamiento.
@@ -60,4 +68,4 @@ Si esta política cambiara, se publicará una versión actualizada en esta misma
 
 ---
 
-*Strength Tracker v1.5.0 — Offline-first strength training tracker.*
+*Strength Tracker v1.6.0 — Offline-first strength training tracker.*
