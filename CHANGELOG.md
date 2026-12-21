@@ -2,6 +2,21 @@
 
 Todas las fechas en formato ISO (`YYYY-MM-DD`).
 
+## [1.5.0] — Mapa muscular y entrenamiento personalizado (2026-12-20)
+
+- Mapa interactivo, calendario de constancia, resumen mensual, objetivos y récords por repeticiones.
+- Fotos en el selector, configuración de equipo y referencias entre gimnasios.
+- Registro rápido, vista sencilla, superseries, descensos y perfil opcional para preparar planes.
+- Android con intercambio opcional entre dos archivos, widget de hoy y notificación de descanso.
+
+## [1.4.0] — Planificación, gimnasio y recuperación (2026-12-20)
+
+- Informe para preparar la próxima semana con instrucciones editables y hasta tres semanas adicionales.
+- Resumen por grupo muscular, cumplimiento de series, RIR y aviso de posible estancamiento.
+- Modo gimnasio con controles grandes, referencia anterior, descanso configurable y cambio de equipo por serie.
+- Selector de variantes con búsqueda, alias recordados, fotos locales y alternativas por material.
+- Copias programadas al abrir, recuperación previa a importaciones y guardado manual mediante el selector de documentos de Android.
+
 ## [1.3.0] — Biblioteca y revisión semanal (2026-12-20)
 
 - Biblioteca ampliable con alias, favoritos, gimnasios, variantes y agrupación reversible de historiales.

@@ -95,7 +95,7 @@ export function previewLibrary(raw, current) {
     return { catalogs: draftCatalog(catalogs), changes };
 }
 
-export function resolveWeek(week, source, decisions = {}) {
+export function resolveWeek(week, source, decisions = {}, remember = {}) {
     const catalogs = draftCatalog(source);
     const copy = clone(week);
     const questions = new Map();
@@ -124,7 +124,12 @@ export function resolveWeek(week, source, decisions = {}) {
             const result = addEntry(catalogs, type, { name, group: ex.group, pattern: ex.pattern });
             return result.entry;
         }
-        return byId.get(choice);
+        const selected=byId.get(choice);
+        if (selected && remember[token] && norm(name) && !matches.length) {
+            const pref=catalogs.library.prefs[keyOf(type,choice)] ||= {};
+            pref.aliases=[...new Set([...(pref.aliases || []),name])];
+        }
+        return selected;
     }
     for (const session of copy.sessions) {
         for (const ex of session.exercises) {

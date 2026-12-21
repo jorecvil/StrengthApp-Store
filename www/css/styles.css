@@ -1401,3 +1401,36 @@ button.catalog-trigger::after { content: '⌄'; position: absolute; right: 12px;
 .catalog-dialog section button[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--bg-hover); }
 .catalog-dialog section button[aria-pressed="true"]::before { content: '✓ '; }
 .catalog-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.gym-large .set-row:not(.header) { grid-template-columns: 30px 1fr 54px; gap: 8px; }
+.gym-large .set-row .set-row-inputs { grid-column: 1 / -1; grid-row: 2; }
+.gym-large .set-row .stat-input, .gym-large .check-btn, .gym-large .modal-content button { min-height: 52px; font-size: 1.15rem; }
+.gym-large .set-row.header { display: none; }
+.gym-large .check-btn { min-width: 52px; }
+#gym-panel summary { color: var(--text-main); }
+.library textarea { width: 100%; }
+
+.figures15, .scale15 { display:flex; justify-content:space-evenly; margin:12px auto; }
+.figures15 svg { width:46%; max-height:260px; }
+.figures15 path[data-muscle] { cursor:pointer; }
+.figures15 path.picked { stroke:#bf762b; stroke-width:2; }
+.scale15 i { display:inline-block; width:12px; height:12px; border-radius:4px; margin-right:4px; }
+.muscle15 select { width:100%; margin-bottom:12px; }
+.days15 { display:grid; grid-template-rows:repeat(7,1fr); grid-auto-flow:column; gap:4px; margin:12px 0; }
+.days15 span { aspect-ratio:1; border-radius:4px; }
+.habits15 input { width:5rem; }
+.habits15 progress { display:block; width:100%; margin:8px 0 14px; }
+.thumb15 { width:56px; height:56px; object-fit:cover; border-radius:8px; float:right; margin-left:8px; }
+.catalog-dialog section button { display:flow-root; }
+.simple15 .exercise-notes15, .simple15 #gym-panel > p {display:none;}
+.quick15 button { margin-block:6px; }
+.muscle15 select, .habits15 input { background:var(--bg-input); color:var(--text-main); border:1px solid var(--border); border-radius:10px; min-height:46px; font-size:1rem; padding:8px; }
+.muscle15 [data-muscle-info] { margin-bottom:12px; }
+.muscle15 small { color:var(--text-muted); }
+
+/* Contexto de la misma serie durante el entrenamiento. */
+.ref16 { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; padding:9px 10px;
+    background:var(--bg-input); border-radius:10px; font-size:.86rem; line-height:1.4; margin-top:10px; }
+.ref16 strong { font-size:.98rem; }
+.ref16 [data-delta16]:not(:empty) { flex-basis:100%; font-weight:650; color:var(--text-main); }
+.ref16.muted16 { color:var(--text-muted); }

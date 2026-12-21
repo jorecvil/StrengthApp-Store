@@ -1,3 +1,4 @@
+import { instructions, previousWeeks, shortHistory, comparison } from './weeklyReview.js';
 import { utils } from './utils.js';
 import { logic } from './logic.js';
 import { compactCatalog } from './library.js';
@@ -31,19 +32,20 @@ export function weekResult(db, weekId, {notes=false, catalog=false, gym=''} = {}
                 totals.logged++;
                 totals.reps+=Number(set.reps);
                 totals.volume_kg+=set.reps*(set.load || 0);
-                slot.actual={reps:set.reps,load:set.load ?? null,unit:'kg',rir:set.rir ?? null,rir_is_open_ended:!!set.rir_is_open_ended};
+                slot.actual={...(set.drop?{drop:true}:{}),variant:set.variant || buildVariantKeyForExercise(ex,db.catalogs),machine_id:set.equipment_id || resolveMachine(ex,db.catalogs).key,reps:set.reps,load:set.load ?? null,unit:'kg',rir:set.rir ?? null,rir_is_open_ended:!!set.rir_is_open_ended};
                 if (notes && set.notes) slot.actual.notes=set.notes;
             }
             for (const slot of slots) {
                 if (slot.planned && !slot.actual) totals.missing++;
                 const target=ex.override ? slot.adjusted : slot.planned;
-                if (target && slot.actual && (!ex.original_variant || ex.original_variant===buildVariantKeyForExercise(ex,db.catalogs))) {
+                if (target && slot.actual && slot.actual.variant===(ex.original_variant || buildVariantKeyForExercise(ex,db.catalogs))) {
                     slot.delta_reps=slot.actual.reps-target.reps;
                     if (target.load !== null && slot.actual.load !== null && target.unit === 'kg') slot.delta_kg=Number((slot.actual.load-target.load).toFixed(3));
                 }
                 for (const item of [slot.planned,slot.adjusted]) if (item) item.set_index=slot.set_index;
             }
-            return {exercise_id:buildVariantKeyForExercise(ex,db.catalogs),instance_id:ex.exercise_id,canonical_exercise_id:ex.canonical_exercise_id,
+            for (const slot of slots) slot.status=slot.actual ? (slot.planned?'logged':'extra') : session.session_completion?.status==='completed'?'omitted':'pending';
+            return {superset:ex.superset,exercise_id:buildVariantKeyForExercise(ex,db.catalogs),instance_id:ex.exercise_id,canonical_exercise_id:ex.canonical_exercise_id,
                 name:ex.name,machine_id:resolveMachine(ex,db.catalogs).key,planned_variant:ex.original_variant,pattern:ex.pattern,progression:ex.progression,
                 sets:slots,...(notes ? {notes:ex.notes,recommendations:ex.recommendations} : {})};
         });
@@ -60,6 +62,7 @@ export function renderWeekResult(ui,db,id) {
     const esc=utils.esc;
     const result=weekResult(db,id);
     const t=result.totals;
+    const older=previousWeeks(db,id).slice(0,3).map(k=>weekResult(db,k));
     const format = s=>s ? (s.load===null?'Carga sin registrar':s.load+' kg')+' × '+s.reps+(s.rir!==undefined && s.rir!==null?' · RIR '+s.rir+(s.rir_is_open_ended?'+':''):'') : '—';
     ui.app.innerHTML=`<header><button class="ghost" data-action="openWeek" data-week-id="${esc(id)}">← Semana</button><h3>Resultados</h3></header>
     <main class="container library"><section class="training-today"><small>SEMANA ${esc(result.week_ref.week_number)}</small>
@@ -67,15 +70,24 @@ export function renderWeekResult(ui,db,id) {
         <p>${t.partial} ${t.partial===1?'parcial':'parciales'} · ${t.pending} ${t.pending===1?'pendiente':'pendientes'}</p>
         <p>${t.logged} series registradas · ${t.reps} repeticiones · ${t.volume_kg} kg</p>
         <small>${t.planned} ${t.planned===1?'prevista':'previstas'} · ${t.missing} sin registrar · ${t.extra} adicionales</small></section>
+    ${comparison(db,result,older[0])}
     ${result.sessions.map(s=>`<details class="card"><summary>${esc(s.title)} · ${({completed:'Completada',partial:'Parcial',pending:'Pendiente'})[s.status]}</summary>
         ${s.exercises.map(ex=>`<h3>${esc(ex.name)}</h3><small>${esc(ex.machine_id)} ${ex.planned_variant ? ' · Prevista: '+esc(ex.planned_variant):''}</small>
-        ${ex.sets.map(row=>`<p><b>${row.set_index}.</b> Plan ${esc(format(row.planned))}${row.adjusted ? ' · Ajuste '+esc(format(row.adjusted)):''}<br>${row.actual ? 'Realizado '+esc(format(row.actual)) : 'Sin registrar'}</p>`).join('')}`).join('')}</details>`).join('')}
-    <section class="card"><h2>Preparar la siguiente semana</h2>
+        ${ex.sets.map(row=>`<p><b>${row.set_index}.</b> Plan ${esc(format(row.planned))}${row.adjusted ? ' · Ajuste '+esc(format(row.adjusted)):''}<br>${row.actual ? 'Realizado '+esc(format(row.actual))+' · '+esc(row.actual.machine_id) : row.status==='omitted'?'Omitida':'Pendiente'}</p>`).join('')}`).join('')}</details>`).join('')}
+    <section class="card"><h2>Exportar resultados</h2>
         <label class="lib-check"><input type="checkbox" name="notes">Incluir notas y recomendaciones</label>
-        <label>Catálogo para ChatGPT<select name="gym"><option value="">Sin catálogo</option><option value="all">Todo el material activo</option>${Object.values(db.catalogs?.library?.gyms || {}).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></label>
+        <label>Catálogo para ChatGPT<select name="gym"><option value="all">Todo el material activo</option><option value="">Sin catálogo</option>${Object.values(db.catalogs?.library?.gyms || {}).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></label>
         <details><summary>Vista previa del JSON</summary><textarea rows="9" readonly aria-label="Informe semanal"></textarea></details>
         <div class="lib-line"><button class="primary" data-week-file>Guardar JSON</button><button class="secondary" data-week-copy>Copiar</button></div>
         <p class="text-small">Comparte el informe con ChatGPT y pide el siguiente plan en formato week. Mantén los identificadores y respeta las instrucciones de progresión.</p>
+        <details><summary>Preparar próxima semana</summary>
+        <label class="lib-check"><input name="useProfile" type="checkbox">Incluir perfil deportivo</label>
+        ${[['objective','Objetivo'],['days','Días disponibles'],['minutes','Minutos por sesión'],['preferences','Preferencias']].map(([key,title])=>`<label>${title}<input data-profile="${key}" maxlength="300" value="${esc(localStorage.getItem('profile15:'+key)||'')}"></label>`).join('')}
+        <label>Instrucciones<textarea rows="6" name="instructions">${esc(instructions)}</textarea></label>
+        <label>Historial adicional<select name="history"><option value="0">Solo esta semana</option>${older.map((_,i)=>`<option value="${i+1}">Semanas anteriores · ${i+1}</option>`).join('')}</select></label>
+        <p>Revisa las instrucciones, el material y los resultados antes de compartirlos.</p>
+        <textarea readonly rows="6" aria-label="Contenido para ChatGPT" name="out"></textarea>
+        <div class="lib-line"><button class="primary" data-send-copy>Copiar todo</button><button class="secondary" data-send-file>Guardar archivo</button></div></details>
     </section></main>`;
     const root=ui.app.querySelector('main');
     let payload;
@@ -84,8 +96,21 @@ export function renderWeekResult(ui,db,id) {
         payload=weekResult(db,id,{notes:root.querySelector('[name="notes"]').checked,catalog:!!gym,gym:gym==='all'?'':gym});
         root.querySelector('textarea').value=JSON.stringify(payload,null,2);
     };
+    const out=root.querySelector('[name="out"]');
+    const prepare=()=>{
+        const data={instructions:root.querySelector('[name="instructions"]').value,report:payload,previous:older.slice(0,Number(root.querySelector('[name="history"]').value)).map(shortHistory)};
+        if (root.querySelector('[name="useProfile"]').checked) data.profile=Object.fromEntries([...root.querySelectorAll('[data-profile]')].map(e=>[e.dataset.profile,e.value]));
+        out.value=JSON.stringify(data,null,2);
+    };
     refresh();
-    root.addEventListener('change',refresh);
+    prepare();
+    root.addEventListener('input',e=>{if(e.target.dataset.profile) localStorage.setItem('profile15:'+e.target.dataset.profile,e.target.value);prepare();});
+    root.querySelector('[data-send-copy]').addEventListener('click',async()=>{
+        try {await navigator.clipboard.writeText(out.value);ui.toast('Planificación copiada');}
+        catch {out.focus();out.select();ui.toast('Texto seleccionado para copiar');}
+    });
+    root.querySelector('[data-send-file]').addEventListener('click',()=>utils.download(JSON.parse(out.value),'proxima-semana.json'));
+    root.addEventListener('change',()=>{refresh();prepare();});
     root.querySelector('[data-week-file]').addEventListener('click',()=>utils.download(payload,'resultados-semana-'+result.week_ref.week_number+'.json'));
     root.querySelector('[data-week-copy]').addEventListener('click',async ()=>{
         try { await navigator.clipboard.writeText(JSON.stringify(payload)); ui.toast('Informe copiado'); }

@@ -1,3 +1,4 @@
+import { healthSummary } from './health.js';
 import { analytics } from './analytics.js';
 import { utils } from './utils.js';
 import { scheduling } from './scheduling.js';
@@ -10,10 +11,12 @@ function totals(session, catalogs) {
     const keys = [];
     let volume = 0, sets = 0, reps = 0;
     for (const exercise of session.exercises || []) {
-        const key = analytics.exerciseKey(exercise, catalogs);
-        keys.push(key);
+        const current = analytics.exerciseKey(exercise, catalogs);
+        keys.push(current);
         for (const set of exercise.execution?.sets || []) {
             if (!(set.reps > 0)) continue;
+            const key=set.variant ? (Object.hasOwn(catalogs?.library?.links || {},set.variant) ? catalogs.library.links[set.variant] : set.variant) : current;
+            if (key!==current && !keys.includes(key)) keys.push(key);
             sets++;
             reps += Number(set.reps);
             if (!(set.load > 0)) continue;
@@ -102,6 +105,7 @@ export function summaryHtml(data) {
                 ${data.comparison ? '<small>Comparación con la última sesión con los mismos ejercicios y máquinas.</small>' : ''}
             </section>
             ${data.records.length ? `<section class="card"><h3>Nuevos récords</h3>${data.records.map(item => `<p>${utils.esc(item)}</p>`).join('')}</section>` : ''}
+            ${healthSummary()}
             <button class="primary w-full" data-action="shareSummary">Compartir imagen</button>
             <button class="secondary w-full mt-s" data-action="exportReport">Exportar informe JSON</button>
             <button class="ghost w-full mt-s" data-action="goHome">Volver al inicio</button>
@@ -111,7 +115,7 @@ export function summaryHtml(data) {
 // Solo se dibujan las métricas visibles, nunca notas ni identificadores.
 export async function shareSummary(data) {
     const canvas = document.createElement('canvas');
-    const rows = [...lines(data), ['Nuevos récords', data.records.length]];
+    const rows = data.monthly ? [['Sesiones',data.month],['Series',data.sets],['Volumen',data.volume+' kg']] : [...lines(data), ['Nuevos récords', data.records.length]];
     canvas.width = 1080;
     canvas.height = 420 + rows.length * 112;
     const ctx = canvas.getContext('2d');
@@ -124,7 +128,7 @@ export async function shareSummary(data) {
         ctx.fillText(text, right ? 1000 : 80, y, right ? 300 : size === 38 ? 610 : 920);
     }
     write('STRENGTH TRACKER', 95, 34, '#9de8bc');
-    write('¡Sesión completada!', 205, 72, '#fff');
+    write(data.monthly?'Resumen mensual':'¡Sesión completada!', 205, 72, '#fff');
     write(data.title, 282, 46, '#dceae5');
     rows.forEach(([label, value], i) => {
         write(label, 410 + i * 112, 38, '#dceae5');

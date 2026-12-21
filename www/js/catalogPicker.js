@@ -1,3 +1,4 @@
+import { photo } from './equipment.js';
 import { normalizeCatalogKey as norm } from './exerciseCatalog.js';
 
 export function filterChoices(items, query) {
@@ -9,8 +10,8 @@ export function filterChoices(items, query) {
 export function catalogPicker(select, title, describe = () => ({})) {
     if (!select || typeof window === "undefined" || typeof window.HTMLDialogElement?.prototype.showModal !== 'function') return;
     const items = Array.from(select.options, option => {
-        const { detail = '', keywords = '', label = option.textContent } = describe(option.value);
-        return { option, label, detail, search: norm([label, detail, keywords, option.value].join(' ')) };
+        const { photoId, detail = '', keywords = '', label = option.textContent } = describe(option.value);
+        return { option, label, detail, photoId, search: norm([label, detail, keywords, option.value].join(' ')) };
     });
     const trigger = document.createElement('button');
     trigger.type = 'button';
@@ -44,11 +45,16 @@ export function catalogPicker(select, title, describe = () => ({})) {
         const render = () => {
             const matches = filterChoices(items,search.value);
             dialog.querySelector('small').textContent = matches.length ? matches.length + (matches.length === 1 ? ' opción' : ' opciones') : 'Sin coincidencias. Prueba otro nombre.';
-            results.replaceChildren(...matches.map(({option,label,detail}) => {
+            results.replaceChildren(...matches.map(({option,label,detail,photoId}) => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.setAttribute('aria-pressed',String(option.selected));
                 button.textContent = label;
+                if (photoId && window.indexedDB) photo(photoId).then(src=>{
+                    if (!src || !button.isConnected) return;
+                    const img=document.createElement('img');
+                    img.src=src;img.alt='';img.className='thumb15';button.prepend(img);
+                }).catch(()=>{});
                 if (detail) {
                     const info = document.createElement('small');
                     info.textContent = detail;
@@ -78,6 +84,6 @@ export function machineDetails(machines) {
     return id => {
         const row = byId.get(id);
         if (!row) return {};
-        return { label:row.name, detail:[row.brand,row.model,row.archived && 'Archivada',id].filter(Boolean).join(' · '), keywords:row.terms?.join(' ') };
+        return { photoId:id,label:row.name, detail:[row.brand,row.model,row.stepKg && 'Paso '+row.stepKg+' kg',row.archived && 'Archivada',id].filter(Boolean).join(' · '), keywords:row.terms?.join(' ') };
     };
 }

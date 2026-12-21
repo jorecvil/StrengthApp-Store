@@ -4,7 +4,33 @@ Aplicación móvil y web de gestión de entrenamientos de fuerza, progresión y 
 
 Construida con HTML5/CSS3/JavaScript vanilla y empaquetada para Android con **Capacitor 8**.
 
-## Biblioteca y planificación semanal en la versión 1.3.0
+## Versión 1.5.0 · Prueba interna
+
+En **Mi progreso** toca el mapa para ver las series del grupo muscular principal. El calendario muestra doce semanas de actividad. Configura tus objetivos en **Constancia y objetivos** o exporta el resumen mensual. Abre una máquina en **Biblioteca** para guardar asiento, respaldo, agarre, incremento y una referencia equivalente.
+
+Durante una sesión puedes registrar directamente el objetivo de una serie sin RIR. Para editarlo, utiliza el círculo de la serie. En **Vista y técnicas de entrenamiento** asigna la misma letra a los ejercicios de una superserie. Tras completar el último peso puedes añadir una serie descendente. En **Revisar semana** puedes activar la inclusión del perfil deportivo al preparar el próximo plan.
+
+### Vincular dos Android mediante Drive
+
+1. Guarda una copia independiente en cada móvil. En una carpeta privada de Drive, crea desde **Backups → Drive** un archivo de sincronización diferente por dispositivo. Identifica los archivos por su nombre y fecha.
+2. En el segundo móvil selecciona **Vincular archivo del otro móvil** y abre el del primero. Si el segundo estaba vacío, espera a recibir el primer plan y a que Drive termine de subir su archivo.
+3. En el primero vincula el archivo del segundo. Comprueba los resultados en ambos móviles. Si hay un conflicto, revisa las dos versiones de la sesión antes de elegir.
+4. Si el proveedor no admite permisos persistentes, usa la copia manual. La app intenta intercambiar datos al abrir y al finalizar sesiones. No hay un servicio continuo en segundo plano. Los borrados no se propagan automáticamente.
+
+Los archivos de intercambio contienen datos personales y notas en JSON legible. Desconectar mantiene ambos archivos. Las fotos y el perfil deportivo se quedan en cada dispositivo. Consulta el [plan de la entrega](PLAN-1.5.0.md).
+
+## Novedades de la versión 1.4.0
+
+- **Semana → Revisar semana → Preparar próxima semana**. Revisa las instrucciones, el gimnasio y las últimas semanas que quieras incluir. Copia el contenido o guarda el JSON para compartirlo manualmente. Las notas y el historial adicional son opcionales.
+- **Entrenar → Ejercicio**. Activa los controles grandes, ajusta el descanso general o por ejercicio y cambia de equipo para las series siguientes. Una corrección conserva el temporizador.
+- **Mi progreso → Comparar semanas y grupos musculares**. Consulta el porcentaje de series previstas registradas, el volumen por grupo y la diferencia de RIR. Los avisos de posible estancamiento usan cuatro sesiones comparables.
+- **Biblioteca**. Añade fotos locales a las máquinas y revisa alternativas por patrón y gimnasio. En la vista previa de un plan puedes recordar nombres nuevos. Para revocarlos edita los alias de la ficha.
+- **Backups**. Elige copia diaria o semanal al abrir con cambios. Puedes deshacer la última importación mientras exista su copia previa. Revisa las diferencias antes de restaurar, porque la restauración abarca la base completa.
+- **Android → Backups → Guardar en Drive o en el dispositivo**. Selecciona la ubicación y comprueba la subida en Drive. En otro móvil, elige **Restaurar desde archivo**, abre la copia y elige fusionar o sobrescribir. El archivo incluye notas de entrenamiento. Las fotos y los ajustes locales quedan fuera.
+
+Consulta el [plan y las pruebas de aceptación](PLAN-1.4.0.md).
+
+## Biblioteca y planificación semanal
 
 1. Abre **Biblioteca** y añade ejercicios o equipos. Usa los alias para reconocer un ejercicio con nombres distintos. En **Gimnasios**, selecciona el material disponible en cada centro.
 2. Para editar en bloque, exporta el CSV. Conserva los identificadores existentes y deja el campo `id` vacío en las altas. Utiliza `ejercicio` o `maquina` en la columna `tipo` y separa los alias con `|`. Revisa la vista previa antes de confirmar.
@@ -185,7 +211,7 @@ personal y pruebas, pero no para publicar en Google Play.
 ## 🚀 Publicación y Google Play
 
 - **Bundle ID:** `com.strength.app`
-- **Versión:** `v1.3.0` (`versionCode 10300`, derivado de `package.json`)
+- **Versión:** `v1.5.0` (`versionCode 10500`, derivado de `package.json`)
 - **Política de Privacidad:** `https://jorecvil.github.io/StrengthApp-Store/privacy.html` (requiere activar GitHub Pages; comprueba que devuelve `200`).
 - **Ficha de Google Play:** Textos y capturas en `play-assets/STORE-LISTING.md`
 - **Build AAB:** Automatizado con GitHub Actions en `.github/workflows/release.yml`

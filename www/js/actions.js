@@ -1,3 +1,7 @@
+import { healthAction } from './health.js';
+import { syncNow,updateWidget } from './sync.js';
+import { checkpoint, recordImport } from './recovery.js';
+import { restSeconds } from './gymMode.js';
 import { resolveWeek } from './libraryExchange.js';
 import { entries } from './library.js';
 /**
@@ -531,11 +535,13 @@ export const actions = {
         const clean = pendingImportSession;
         setState({ ...getState(), modal: null, importSessionPreview: null });
         try {
+            const ts=await checkpoint();
             const result = await logic.importSessionIntoWeek(clean.session, preview.targetWeekId, {
                 mode: preview.mode,
                 scheduledDate: preview.scheduledDate || null,
                 replaceSessionId: preview.session.session_id
             });
+            recordImport(ts);
             pendingImportSession = null;
             await actions.openWeek(result.weekId);
             const { ui } = await import('./ui.js');
@@ -566,7 +572,7 @@ export const actions = {
             : pendingImportWeek;
         setState({ ...getState(), modal: null, importPreview: null });
         try {
-            const resolved = resolveWeek(week,getDb().catalogs,preview?.decisions);
+            const resolved = resolveWeek(week,getDb().catalogs,preview?.decisions,preview?.remember);
             await logic.createWeekFromImport(resolved.week, actions, resolved.catalogs);
             pendingImportWeek = null;
         } catch (e) {
@@ -1027,6 +1033,8 @@ export const actions = {
         // existe, NO se cierra el modal, no se tacha la fila, no hay toast
         // de éxito ni timer — antes la UI celebraba un guardado que nunca
         // llegó a la DB (doble toast contradictorio con el 🔒).
+        const exercise = await logic.getExercise(wId,sId,exId);
+        const editing=exercise?.execution?.sets?.[setIndex]?.reps>0;
         const ok = await logic.updateSet(wId, sId, exId, setIndex, {
             reps: repsVal,
             load: loadVal,
@@ -1042,7 +1050,17 @@ export const actions = {
         ui.syncRenderKey();
         ui.toast('✓ Set guardado');
         utils.haptic(15);
-        restTimer.start(90);
+        const goal=ui.app?.querySelector?.('[data-next-goal]');
+        if (goal && exercise) {
+            const next=logic.getResolvedPlan(exercise).find((_,i)=>!exercise.execution.sets[i]?.reps);
+            goal.textContent=next ? 'Objetivo · '+(next.load ?? '—')+' kg × '+next.reps+(Number.isInteger(next.target_rir)?' · RIR '+next.target_rir:'') : 'Series previstas registradas';
+        }
+        const seconds=exercise ? restSeconds(exercise) : 90;
+        if (!editing && seconds) restTimer.start(seconds);
+        if (ui.app?.querySelector?.('.quick15')?.isConnected) {
+            ui._lastRenderKey=null;
+            await ui.render();
+        }
         ui.bindTimerBar();
     },
     pasteFromClipboard: async () => pasteIntoTextarea({
@@ -1163,7 +1181,7 @@ export const actions = {
                     sets,
                     sessionTitles: cleanWeek.sessions.map(s => s.title || s.session_id),
                     sessionDetails,
-                    questions, decisions: {},
+                    questions, decisions: {}, remember: {},
                     schedule: buildScheduleState(cleanWeek.sessions),
                     warnings
                 }
@@ -1211,8 +1229,7 @@ restoreFromBackupJSON: async (mode) => {
                     danger: true
                 });
                 if (!okReplace) return;
-                utils.flushSave();
-                backup.auto();
+                const beforeImport=await checkpoint();
                 const saved = utils.save(data, null, true);
                 if (!saved) {
                     ui.toast('⚠️ No se pudo restaurar: almacenamiento lleno');
@@ -1220,6 +1237,7 @@ restoreFromBackupJSON: async (mode) => {
                 }
                 const newDb = utils.load();
                 setDb(newDb);
+                recordImport(beforeImport);
                 ui.toast(data.skipped_weeks > 0
                     ? `✓ BD reemplazada · ${data.skipped_weeks} semana(s) ignorada(s)`
                     : '✓ Base de datos reemplazada');
@@ -1301,6 +1319,7 @@ restoreFromBackupJSON: async (mode) => {
             return;
         }
         setDb(nextData);
+        if (state.beforeImport) recordImport(state.beforeImport);
         setState({
             ...state,
             conflictQueue: [],
@@ -1334,6 +1353,9 @@ restoreFromBackupJSON: async (mode) => {
         await logic.finishSession(state.activeWeekId, state.activeSessionId);
         utils.haptic([30, 40, 30]);
         await actions.viewReport();
+        updateWidget(getDb());
+        healthAction('finish',ui);
+        syncNow(ui);
     },
     viewReport: async () => {
         const { ui } = await import('./ui.js');

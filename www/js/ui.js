@@ -1,3 +1,12 @@
+import { healthSettings,healthAction } from './health.js';
+import { seriesReferences, referenceHtml, bindDifferences } from './seriesComparison.js';
+import { syncHtml,syncAction,updateWidget } from './sync.js';
+import { activityHtml, bindActivity } from './activity.js';
+import { quickHtml, bindQuick } from './fastTraining.js';
+import { recoveryHtml, backupDetails, savePortable, undoImport, periodic } from './recovery.js';
+import { suggestions } from './equipment.js';
+import { gymPanel, bindGym } from './gymMode.js';
+import { progressReview } from './weeklyReview.js';
 import { catalogPicker, machineDetails } from './catalogPicker.js';
 import { openLibrary, renderLibrary } from './libraryView.js';
 import { entries } from './library.js';
@@ -201,12 +210,13 @@ export const ui = {
             case 'history': await ui.renderHistory(); break;
             case 'exercise_history': await ui.renderExerciseHistory(); break;
             case 'analytics': await ui.renderAnalytics(); break;
-            default: await ui.renderHome();
+            default: await ui.renderHome(); updateWidget((await getUiDeps()).getDb());
         }
         ui.app.insertAdjacentHTML?.('beforeend', bottomNav(state.view));
     },
     render: async () => {
         const deps = await getUiDeps();
+        if (deps.getState().view!=='exercise') ui.app?.classList?.remove('gym-large');
         ui._depsCache = deps;
         const state = deps.getState();
         const db = deps.getDb();
@@ -544,7 +554,7 @@ export const ui = {
                 </div>
             </header>
             <div class="container">
-                ${settings ? '' : `${dashboardHtml(getDb())}
+                ${settings ? healthSettings() : `${dashboardHtml(getDb())}
                 <div class="nav-tiles">
                 <button type="button" class="nav-tile" data-action="openPlanes" aria-label="Abrir Mis Planes">
                     <div class="nav-tile-icon" aria-hidden="true">📝</div>
@@ -879,7 +889,7 @@ export const ui = {
                     return `
                     <div class="card" style="border-left: 4px solid ${done ? 'var(--accent)' : 'transparent'}">
                         <div class="flex justify-between">
-                            <h3 style="${done ? 'opacity:0.6':''}">${utils.esc(ex.name)}</h3>
+                            <h3 style="${done ? 'opacity:0.6':''}">${utils.esc(ex.name)}${ex.superset?' · Superserie '+utils.esc(ex.superset):''}</h3>
                             ${ex.target_1rm ? `<span class="badge">1RM: ${utils.esc(ex.target_1rm.value)}</span>` : ''}
                         </div>
                         <div class="text-small text-muted mt-m mb-m">
@@ -925,7 +935,7 @@ export const ui = {
         ui.startSessionChrono(!locked ? s.session_completion.started_at : null);
     },
     renderExercise: async () => {
-        const { getState } = await getUiDeps();
+        const { getState,getDb } = await getUiDeps();
         const state = getState();
         const wId = state.activeWeekId;
         const sId = state.activeSessionId;
@@ -941,6 +951,7 @@ export const ui = {
         const planArr = logic.getResolvedPlan(ex);
         const execArr = ex.execution.sets;
         const totalRows = Math.max(planArr.length, execArr.length);
+        const references=seriesReferences(getDb(),session,ex,totalRows);
         const nextEx = await logic.getNextExercise(wId, sId, exId);
         const unassigned = isUnassignedMachine(ex);
         // [REVISIÓN Chew 2026-12] Sesión completada: recomendaciones y notas
@@ -957,13 +968,15 @@ export const ui = {
             </header>
             <div class="container">
                 <h2 class="mb-m">${utils.esc(ex.name)}</h2>
+                ${!locked ? quickHtml(getDb(),session,ex,planArr,wId) : ''}
+                ${!locked ? gymPanel(getDb(),ex,planArr) : ''}
                 ${ex.progression ? `<p class="card"><strong>Progresión</strong> · ${utils.esc(ex.progression)}</p>` : ''}
                 <div class="text-small text-muted mb-m">
                     Máquina: ${utils.esc(ex.equipment_csv_name || ex.machine_name || 'Sin máquina')}
                     ${unassigned ? '<span class="badge" style="margin-left:8px;color:var(--danger);">Máquina sin asignar</span>' : ''}
                 </div>
                 ${!locked ? `
-                <div class="card">
+                <div class="card exercise-notes15">
                     <div class="flex justify-between align-center mb-m">
                         <button type="button" class="ghost small" data-action="openExerciseHistory" data-ex-key="${utils.esc(analytics.exerciseKey(ex))}">
                             📊 Historial
@@ -982,7 +995,7 @@ export const ui = {
                     <label class="text-small text-muted mb-m display-block">Notas y recomendaciones</label>
                     <p class="text-small">${utils.esc(ex.notes || ex.recommendations || '') || '—'}</p>
                 </div>`}
-                <div class="card">
+                <div class="card" id="series16">
                     <div class="set-row header">
                         <div class="text-center">#</div>
                         <div class="text-center" style="border-right:1px solid var(--border)">Plan</div>
@@ -990,7 +1003,7 @@ export const ui = {
                         <div class="text-center"></div>
                     </div>
                     ${Array.from({length: totalRows}).map((_, i) => {
-                        const p = planArr[i] || { reps: '-', load: '-', unit: '' };
+                        const p = (!execArr[i]?.is_extra && planArr[execArr[i]?.plan_index ?? i]) || { reps: '-', load: '-', unit: '' };
                         const e = execArr[i] || { reps: null, load: null };
                         const showReps = (e.reps !== null && e.reps !== '') ? e.reps : (p.reps !== '-' ? p.reps : '');
                         const showLoad = (e.load !== null && e.load !== '') ? e.load : (p.load !== '-' ? p.load : '');
@@ -998,6 +1011,9 @@ export const ui = {
                         // está completada si tiene reps registradas > 0.
                         const isDone = e.reps !== null && e.reps > 0;
                         return `
+                        ${referenceHtml(references[i],e,i)}
+                        ${e.drop?'<small>Serie descendente</small>':''}
+                        ${e.equipment_name ? `<small class="text-muted">${utils.esc(e.equipment_name)}</small>` : ''}
                         <div class="set-row">
                             <div class="text-center font-bold text-muted">${i+1}</div>
                             <div class="plan-col">
@@ -1046,6 +1062,16 @@ export const ui = {
                 ` : ''}
             </div>
         `;
+        if (!locked) {
+            bindDifferences(ui.app.querySelector?.('#series16'),references,ex);
+            bindQuick(ui,getDb(),session,ex,planArr,wId);
+            ui.startSessionChrono(session.session_completion.started_at);
+        }
+        if (!locked) bindGym(ui,getDb(),ex,async machine_key=>{
+            const updated=await logic.editExercise(wId,sId,exId,{machine_key,quickSwitch:true});
+            const {actions}=await import('./actions.js');
+            await actions.openExercise(updated);
+        });
         ui.bindTimerBar();
     },
     renderAnalytics: async () => {
@@ -1099,6 +1125,8 @@ export const ui = {
             <header><button type="button" class="ghost" data-action="goHome">← Inicio</button><h3>Mi progreso</h3><button type="button" class="icon-btn ghost" data-action="toggleTheme" aria-label="Cambiar tema">${ui.getThemeIcon()}</button></header>
             <main class="container analytics-view">
                 ${progressNav('analytics')}
+                ${activityHtml(db,selected)}
+                ${progressReview(db,selected)}
                 <div class="quick-periods">${periods.filter(([id]) => ['last_7_days', 'last_30_days', 'last_3_months', 'last_year'].includes(id)).map(([id, label]) => `<button class="small" data-action="quickPeriod" data-period="${id}" aria-pressed="${period === id}">${label}</button>`).join('')}</div>
                 <label class="text-small text-muted">Periodo<select data-change-action="selectAnalyticsPeriod">${periods.map(([id, label, disabled]) => `<option value="${utils.esc(id)}" ${disabled ? 'disabled' : ''} ${id === period && !disabled ? 'selected' : ''}>${utils.esc(label)}${disabled ? ' (crea una temporada)' : ''}</option>`).join('')}</select></label>
                 <label class="text-small text-muted">Variante<select data-change-action="selectAnalyticsVariant">${variants.length ? variants.map(item => `<option value="${utils.esc(item.exercise_key)}" ${item.exercise_key === selected ? 'selected' : ''}>${utils.esc(item.display_name)}${item.equipment_name !== 'General' ? ` (${utils.esc(item.equipment_name)})` : ''}</option>`).join('') : '<option>Sin series completadas</option>'}</select></label>
@@ -1125,6 +1153,7 @@ export const ui = {
                     return `<div class="table-scroll"><table class="progress-table"><thead><tr><th>Fecha</th><th>Carga</th><th>RIR</th><th>e1RM ajustado</th><th>e1RM bruto</th><th>Confianza</th></tr></thead><tbody>${visibleObs.map(item => `<tr><td>${utils.esc(item.date)}</td><td>${item.load} × ${item.reps}</td><td>${item.rir_is_open_ended ? '4+' : item.rir ?? '—'}</td><td>${display(item.adjusted_e1rm, ' kg')}</td><td>${display(item.raw_e1rm, ' kg')}</td><td>${confidenceLabel(item.confidence)}</td></tr>`).join('')}</tbody></table></div>${obsRemaining > 0 ? `<button type="button" class="secondary w-full mt-m" data-action="loadMoreObservations">Ver más (${obsRemaining} restantes)</button>` : ''}`;
                 })() : '<p class="text-muted">No hay series completadas para este periodo.</p>'}</section>
             </main>`;
+        bindActivity(ui,db);
     },
     renderHistory: async () => {
         const { getState } = await getUiDeps();
@@ -1387,10 +1416,11 @@ export const ui = {
                         ${preview.warnings?.length ? `<div class="card" style="border-color: var(--warning, #f59e0b);"><strong>⚠️ Avisos</strong><ul class="metric-list">${preview.warnings.map(w => `<li>${utils.esc(w)}</li>`).join('')}</ul></div>` : ''}
                         ${preview.questions?.length ? `<section class="card library"><h3>Revisar biblioteca</h3>
                             <p>Referencias nuevas o ambiguas. Cada elección se aplica a todas sus apariciones.</p>
-                            ${preview.questions.map((q,i)=>`<label>${q.type==='exercises'?'Ejercicio':'Máquina'} · ${utils.esc(q.name)} (${q.count})
+                            ${preview.questions.map((q,i)=>`<div><label>${q.type==='exercises'?'Ejercicio':'Máquina'} · ${utils.esc(q.name)} (${q.count})
                                 <select data-change-action="libraryChoice" data-index="${i}"><option value="">Dejar pendiente</option>
                                 <option value="new" ${preview.decisions[q.token]==='new'?'selected':''}>Añadir a mi biblioteca</option>
-                                ${choices[q.type].map(r=>`<option value="${utils.esc(r.id)}" ${preview.decisions[q.token]===r.id?'selected':''}>${utils.esc(r.label || r.name)}</option>`).join('')}</select></label>`).join('')}</section>` : ''}
+                                ${choices[q.type].map(r=>`<option value="${utils.esc(r.id)}" ${preview.decisions[q.token]===r.id?'selected':''}>${utils.esc(r.label || r.name)}</option>`).join('')}</select></label>
+                                <label class="lib-check"><input type="checkbox" data-index="${i}" data-change-action="rememberChoice" ${preview.remember?.[q.token]?'checked':''}>Recordar como alias si el nombre es nuevo</label></div>`).join('')}</section>` : ''}
                         ${preview.schedule ? `<div class="card mt-m">
                             <div class="flex justify-between align-center mb-s"><strong>Agenda</strong><span class="text-small text-muted">${utils.esc(preview.schedule.preservedCount)} fechas existentes se conservan</span></div>
                             <label class="flex align-center gap-s text-small"><input type="checkbox" ${preview.schedule.enabled ? 'checked' : ''} data-change-action="updateImportScheduleField" data-field="enabled"> Programar automáticamente</label>
@@ -1410,8 +1440,18 @@ export const ui = {
             ui.app.querySelectorAll?.('select[data-change-action="libraryChoice"]').forEach(select=>{
                 const q = preview.questions[Number(select.dataset.index)];
                 const equipment = q.type === 'machines';
-                catalogPicker(select, equipment ? 'Vincular máquina' : 'Vincular ejercicio',
-                    equipment ? machineDetails(choices.machines) : id=>({detail:id && id!=='new' ? id : ''}));
+                const suggested=suggestions(choices[q.type],q.name);
+                const options=Array.from(select.options);
+                for (const id of suggested.reverse()) {
+                    const option=options.find(o=>o.value===id);
+                    if (option) select.insertBefore(option,select.options[2]);
+                }
+                const describe=equipment ? machineDetails(choices.machines) : id=>({detail:id && id!=='new' ? id : ''});
+                catalogPicker(select, equipment ? 'Vincular máquina' : 'Vincular ejercicio',id=>{
+                    const info=describe(id);
+                    if (suggested.includes(id)) info.detail='Sugerencia · '+info.detail;
+                    return info;
+                });
             });
             return;
         }
@@ -1448,7 +1488,9 @@ export const ui = {
                             <p><strong>📝 Mis Planes</strong> — Gestiona y consulta tus semanas de entrenamiento o crea una nueva.</p>
                             <p><strong>📊 Historial</strong> — Consulta tu progreso y los récords de 1RM estimados.</p>
                             <p><strong>📈 Análisis</strong> — Métricas de volumen, esfuerzo (RIR) y carga total.</p>
-                            <p><strong>💾 Backups</strong> — Crea copias de seguridad automáticas o restaura versiones anteriores.</p>
+                            <p><strong>Mapa muscular</strong> · Abre Mi progreso y toca la silueta para consultar el historial del grupo elegido.</p>
+                            <p><strong>Registro rápido</strong> · Guarda el objetivo en un toque. Para ajustar el peso o el RIR, abre el círculo de la serie.</p>
+                            <p><strong>Backups</strong> · En Android puedes vincular dos dispositivos. Crea un archivo distinto en cada uno y selecciona el del otro en la misma carpeta privada de Drive. Comprueba el estado del proveedor y conserva copias independientes.</p>
                             <p><strong>📥 Importar</strong> — Carga rutinas generadas manualmente o por Inteligencia Artificial.</p>
                         </div>
 
@@ -1518,7 +1560,9 @@ export const ui = {
                 <div class="modal-overlay">
                     <div class="modal-content">
                         <h3>Gestión de Backups</h3>
-                        <p class="text-small mb-m">Backups automáticos (últimos 5):</p>
+                        ${syncHtml()}
+                        ${recoveryHtml()}
+                        <p class="text-small mb-m">Copias locales (hasta 10)</p>
                         ${backupList.length === 0 ? `
                             <div class="card text-center text-muted">
                                 No hay backups disponibles.
@@ -1531,7 +1575,7 @@ export const ui = {
                                 ${backupList.map(date => `
                                     <div class="card">
                                         <div class="flex justify-between align-center mb-m">
-                                            <span class="font-bold">${utils.formatDate(date)}</span>
+                                            <span class="font-bold">${utils.formatDate(date)} · ${new Date(date).toLocaleTimeString('es-ES')}<br><small>${backupDetails(date)}</small></span>
                                         </div>
                                         <div class="flex gap-s">
                                             <button class="secondary w-full" data-action="restoreBackup" data-timestamp="${utils.esc(date)}">
@@ -1711,11 +1755,11 @@ export const ui = {
             : selectedRIR === 4 && selectedRIRIsOpenEnded;
 
         // [T-33] Contexto para no tener que memorizar el plan ni la serie previa.
-        const planSet = planArr[setIndex] || planArr[planArr.length - 1] || null;
+        const planSet = set.is_extra ? null : planArr[set.plan_index ?? setIndex] || null;
         const previousSet = setIndex > 0 ? ex.execution.sets[setIndex - 1] : null;
         const exerciseKey = analytics.exerciseKey(ex);
-        const history = analytics.getExerciseHistory(exerciseKey).filter(item => item.reps > 0 && item.load > 0);
-        const lastHistory = history.find(item => item.session_key === history[0].session_key && item.set_index === setIndex);
+        const { getDb }=await getUiDeps();
+        const lastHistory=seriesReferences(getDb(),modalSession,ex,totalSets)[setIndex];
         const best1rm = ex.target_1rm?.value || analytics.getBest1RM(exerciseKey);
         const formatContextSet = (item) => `${item.reps ?? '—'} × ${item.load ?? '—'} kg`;
 
@@ -1880,9 +1924,10 @@ export const ui = {
             switch (action) {
                 case 'library': await openLibrary(ui); break;
                 case 'sessionLibrary': await openLibrary(ui,true); break;
+                case 'dismissTrend': localStorage.setItem(get('key'),'1'); target.closest('.card')?.remove(); break;
                 case 'weekResult': {
                     const { getState,setState } = await getUiDeps();
-                    setState({...getState(),view:'week_result'});
+                    setState({...getState(),activeWeekId:get('weekId') || getState().activeWeekId,view:'week_result'});
                     await ui.render();
                     break;
                 }
@@ -1924,6 +1969,11 @@ export const ui = {
                 case 'doImport': actions.doImport(); break;
                 case 'confirmImportSession': actions.confirmImportSession(); break;
                 case 'exportSession': actions.exportSession(get('weekId'), get('sessionId')); break;
+                case 'health16': await healthAction(get('cmd'),ui); break;
+                case 'sync15': await syncAction(get('cmd'),ui);break;
+                case 'savePortable': await savePortable(ui); break;
+                case 'pickPortable': document.getElementById('backupFileUpload').click(); break;
+                case 'undoImport': await undoImport(ui,actions); break;
                 case 'downloadAllBackups': backup.downloadAll(); break;
                 case 'pasteBackupFromClipboard': actions.pasteBackupFromClipboard(); break;
                 case 'restoreFromBackupJSON': actions.restoreFromBackupJSON(get('mode')); break;
@@ -2045,11 +2095,20 @@ export const ui = {
             const { actions } = await import('./actions.js');
 
             switch (action) {
+                case 'scheduleBackup':
+                    localStorage.setItem('schedule14',target.value);
+                    await periodic();
+                    ui._lastRenderKey=null;
+                    await ui.render();
+                    ui.toast(target.value==='0'?'Programación desactivada':'Programación guardada');
+                    break;
+                case 'rememberChoice':
                 case 'libraryChoice': {
                     const { getState } = await getUiDeps();
                     const preview = getState().importPreview;
                     const question = preview?.questions?.[Number(get('index'))];
-                    if (question) preview.decisions[question.token] = target.value;
+                    if (question && action==='rememberChoice') (preview.remember ||= {})[question.token]=target.checked;
+                    else if (question) preview.decisions[question.token] = target.value;
                     break;
                 }
                 case 'selectAnalyticsPeriod': actions.selectAnalyticsPeriod(target.value); break;
@@ -2062,6 +2121,7 @@ export const ui = {
                     break;
                 case 'handleBackupFileSelect':
                     await actions.handleBackupFileSelect(target).catch((error) => console.warn('Error al cargar backup:', error));
+                    document.getElementById('backupJsonInput')?.scrollIntoView?.({block:'center'});
                     break;
                 case 'updateSessionNote':
                     logic.updateSessionNote(get('weekId'), get('sessionId'), target.value);

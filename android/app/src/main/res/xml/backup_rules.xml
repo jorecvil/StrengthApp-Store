@@ -8,5 +8,6 @@
 <full-backup-content>
     <include domain="database" path="." />
     <include domain="sharedpref" path="." />
+        <exclude domain="sharedpref" path="training15.xml" />
     <include domain="file" path="." />
 </full-backup-content>

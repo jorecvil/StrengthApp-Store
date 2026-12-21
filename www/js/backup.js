@@ -13,18 +13,22 @@ const yieldToMain = () => new Promise(resolve => setTimeout(resolve, 0));
 export const backup = {
     auto: async (opts = {}) => {
         try {
-            const data = utils.load();
+            const data = opts.data || utils.load();
+            const snapshot = JSON.stringify({...data,backup_reason:opts.reason || 'Automática'});
             // En el cierre de la página (pagehide) no hay garantía de que un
             // setTimeout llegue a ejecutarse: en modo síncrono se escribe ya.
             if (!opts.sync) await yieldToMain();
-            const ts = utils.isoNow();
+            let ts = utils.isoNow();
+            while (localStorage.getItem(BACKUP_PREFIX+ts)) ts = new Date(Date.parse(ts)+1).toISOString();
             const backupKey = `${BACKUP_PREFIX}${ts}`;
-            localStorage.setItem(backupKey, JSON.stringify(data));
+            localStorage.setItem(backupKey, snapshot);
+            if (localStorage.getItem(backupKey)!==snapshot) throw new Error('Error al comprobar la copia');
             const allKeys = Object.keys(localStorage);
             const backupKeys = allKeys.filter(k => k.startsWith(BACKUP_PREFIX)).sort().reverse();
             if (backupKeys.length > BACKUP_KEEP_COUNT) {
                 backupKeys.slice(BACKUP_KEEP_COUNT).forEach(k => localStorage.removeItem(k));
             }
+            return ts;
         } catch(e) {
             console.error('Error backup:', e);
         }
@@ -109,8 +113,11 @@ export const backup = {
 
         // Copia de seguridad PREVIA al reemplazo: si el backup elegido era el
         // equivocado, la copia recién creada permite volver atrás.
-        utils.flushSave();
-        await backup.auto();
+        if (!utils.flushSave() || !await backup.auto({sync:true,reason:'Antes de restaurar'})) {
+            toastFn('No se pudo crear una copia previa por almacenamiento lleno o no disponible. Restauración cancelada.');
+            return false;
+        }
+        delete restoredData.backup_reason;
 
         const { setDb } = await import('./data.js');
         // FIX [H2]: `utils.save` puede devolver false si la cuota se agota

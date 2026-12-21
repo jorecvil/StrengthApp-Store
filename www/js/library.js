@@ -15,7 +15,7 @@ export function cleanLibrary(raw = {}) {
         const [type, id] = key.split(':');
         if (!kinds.includes(type) || !safeId(id) || !p || key !== keyOf(type, id)) continue;
         lib.prefs[key] = { favorite: !!p.favorite, archived: !!p.archived, aliases: strings(p.aliases) };
-        for (const field of ['name', 'group', 'pattern', 'brand', 'model']) {
+        for (const field of ['name', 'group', 'pattern', 'brand', 'model','stepKg','seat','grip','backrest','equivalent']) {
             if (text(p[field])) lib.prefs[key][field] = text(p[field]);
         }
     }
@@ -113,6 +113,17 @@ export function indexLibrary(db) {
     for (const [weekId, week] of Object.entries(db.weeks || {})) {
         for (const session of week.sessions || []) {
             for (const ex of session.exercises || []) {
+                for (const set of ex.execution?.sets || []) {
+                    if (!set.variant || !set.equipment_id || !(set.reps>0)) continue;
+                    if (!variants.has(set.variant)) variants.set(set.variant,{id:set.variant,exercise:ex.canonical_exercise_id || set.variant.split('-')[0],machine:set.equipment_id,name:ex.name,equipment:set.equipment_name});
+                    for (const key of [keyOf('variants',set.variant),keyOf('machines',set.equipment_id)]) {
+                        if (!usage.has(key)) usage.set(key,{sessions:new Set(),last:''});
+                        const use=usage.get(key);
+                        use.sessions.add(JSON.stringify([weekId,session.session_id]));
+                        const date=session.session_completion?.completed_at;
+                        if (date && date>use.last) use.last=date;
+                    }
+                }
                 const id = buildVariantKeyForExercise(ex, rawCatalog);
                 const machine = resolveMachine(ex, c).key;
                 const exercise = ex.canonical_exercise_id || (id.endsWith('-' + machine) ? id.slice(0, -machine.length - 1) : id);

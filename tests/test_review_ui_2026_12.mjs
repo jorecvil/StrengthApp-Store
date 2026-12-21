@@ -233,7 +233,11 @@ await test('MEDIA-1: control — en sesión en curso el guardado sigue celebrán
     await actions.saveSet();
     assert.equal(getState().setModal, null, 'el modal se cierra');
     assert.ok(toastCalls.some(t => t.includes('✓ Set guardado')), 'toast de éxito presente');
-    assert.deepEqual(timerStarts, [90], 'timer arrancado con 90 s');
+    assert.deepEqual(timerStarts, [], 'corregir una serie registrada mantiene el descanso');
+    firstSet().reps=null;
+    setState(setModalState());
+    await actions.saveSet();
+    assert.deepEqual(timerStarts, [90], 'una serie nueva arranca el descanso de 90 s');
     assert.equal(firstSet().reps, 9, 'la DB muta');
     assert.equal(firstSet().load, 90, 'la DB muta');
 });

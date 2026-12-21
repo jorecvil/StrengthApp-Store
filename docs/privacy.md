@@ -8,37 +8,49 @@ title: "Strength Tracker - Política de Privacidad"
 **Última actualización:** 2026-12-20
 
 ## Resumen
-Strength Tracker es una aplicación **offline-first** de gestión de entrenamientos de gimnasio. **No recopila, almacena ni transmite ningún dato personal.**
+Strength Tracker es una aplicación **offline-first** de gestión de entrenamientos de gimnasio. El desarrollador no recibe tus datos de entrenamiento. Puedes guardar archivos mediante el proveedor que elijas.
 
 ## Datos que maneja la aplicación
 - **Datos de entrenamiento** (semanas, sesiones, ejercicios, series, cargas, repeticiones, valoraciones RIR/RPE y notas).
-- Estos datos se generan y se almacenan **exclusivamente en tu dispositivo** (almacenamiento local del navegador/IndexedDB del sistema).
+- Estos datos se generan y se almacenan en tu dispositivo de forma predeterminada (almacenamiento local del navegador/IndexedDB del sistema).
 
 ## No recopilamos
 - **No** recopilamos datos personales (nombre, email, teléfono, ubicación).
 - **No** usamos analítica de terceros, publicidad ni cookies de seguimiento.
-- **No** transmitimos datos a ningún servidor. La aplicación funciona 100% sin conexión.
+- Puedes registrar y consultar entrenamientos sin conexión. Si eliges Drive, el proveedor necesita conexión para intercambiar archivos.
 - **No** tenemos cuentas de usuario ni inicio de sesión.
 
 ## Almacenamiento y exportación
-- Toda la información vive en tu dispositivo.
+- El historial principal se guarda en tu dispositivo.
 - La aplicación permite **exportar** tus datos como archivos JSON y **respaldar** copias en tu dispositivo, acción que realizas tú de forma voluntaria.
 - En Android está activada la copia automática del sistema (`allowBackup`): la copia de seguridad en la nube de tu dispositivo puede incluir los datos locales de la app — tu entrenamiento y preferencias, que viven en el almacenamiento del WebView —; las cachés quedan excluidas mediante `dataExtractionRules`. Este comportamiento está declarado en el formulario de seguridad de datos de Play Console. Puedes desactivarla desde los ajustes de copia de tu dispositivo.
 - Si desinstalas la aplicación o borras los datos de la app, la información se elimina de forma permanente (salvo que el sistema la conserve en su copia de seguridad).
 
 ## Biblioteca e informes semanales
 
-La versión 1.3.0 guarda en el dispositivo los ejercicios, los equipos, los gimnasios y las metas. Puedes exportar la biblioteca o compartir un catálogo y un informe semanal. Las notas personales quedan excluidas del informe salvo que actives su inclusión. Revisa el contenido antes de compartirlo.
+La aplicación guarda en el dispositivo los ejercicios, los equipos, los gimnasios y las metas. Puedes exportar la biblioteca o compartir un catálogo y un informe semanal. Las notas personales quedan excluidas del informe salvo que actives su inclusión. Revisa el contenido antes de compartirlo.
 
 La aplicación ya no utiliza Gemini Nano. Si decides copiar o enviar un archivo a un asistente externo, el proveedor tratará los datos que compartas según su política de privacidad.
 
-## Permisos
-- La aplicación solicita únicamente el permiso de **Internet**, utilizado para el correcto funcionamiento del WebView (no se realizan comunicaciones de red en funcionamiento normal).
-- Puede solicitar acceso al sistema de archivos únicamente cuando **tú** eliges importar/exportar tus datos desde una carpeta.
+## Fotos y copias de seguridad desde la versión 1.4.0
 
-## Seguridad
-- Al no existir transmisión de datos, no hay superficie de exposición externa.
-- No se requiere ninguna contraseña porque no existe cuenta.
+Si añades una foto a una máquina, la aplicación almacena una versión comprimida en el dispositivo. Las exportaciones JSON, incluido el contenido para ChatGPT, excluyen las fotos.
+
+Las copias programadas se crean en el dispositivo al abrir la aplicación. La copia completa que exportas manualmente contiene el historial, las notas, la biblioteca y las metas. En Android puedes seleccionar una ubicación local o un proveedor como Google Drive mediante el selector de documentos. Si eliges Drive, Google recibe el archivo en la cuenta seleccionada. La aplicación no solicita acceso general a tu Drive.
+
+## Sincronización opcional desde la versión 1.5.0
+
+En Android puedes crear un archivo de intercambio y autorizar la lectura del archivo de otro dispositivo desde Backups. La aplicación conserva el acceso a los documentos seleccionados e intenta actualizar los datos al abrir, al finalizar una sesión o al recuperar la conexión en Inicio. Puedes iniciar el intercambio manualmente.
+
+Los archivos JSON contienen sesiones, notas, temporadas, biblioteca, ajustes de máquinas y metas por ejercicio. El perfil deportivo para ChatGPT, las fotos y los objetivos locales de constancia quedan fuera. El dispositivo conserva una copia del último estado recibido para detectar cambios. Si desconectas la función, se libera el acceso concedido y se elimina esa referencia local. Los archivos externos siguen en la ubicación elegida hasta que tú los elimines.
+
+Usa una carpeta privada. Quien tenga acceso a los archivos podrá leerlos. Si eliges Google Drive, el almacenamiento y la transferencia dependen del servicio de Google. Al compartir resultados con un asistente externo puedes añadir tu perfil deportivo de forma explícita.
+
+## Permisos y visibilidad
+
+- El selector de documentos da acceso a los archivos que eliges. Android gestiona el proveedor de almacenamiento.
+- Puedes activar las notificaciones para ver el tiempo de descanso. El dispositivo puede vibrar al terminar.
+- El widget opcional muestra el título de la sesión en la pantalla de inicio. Ten en cuenta quién puede verlo.
 
 ## Contacto
 Si tienes preguntas sobre esta política, contacta con el desarrollador a través del email publicado en la ficha de Google Play.
@@ -48,4 +60,4 @@ Si esta política cambiara, se publicará una versión actualizada en esta misma
 
 ---
 
-*Strength Tracker v1.1.0 — Offline-first strength training tracker.*
+*Strength Tracker v1.5.0 — Offline-first strength training tracker.*

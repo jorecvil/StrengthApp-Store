@@ -222,7 +222,7 @@ export const logic = {
             throw new Error('Día no válido');
         }
         const { getDb, setDb } = await getLogicDeps();
-        const db = getDb();
+        const db = cloneValue(getDb());
         if (!db.weeks || typeof db.weeks !== 'object') db.weeks = {};
         const now = utils.isoNow();
         let weekId = targetWeekId;
@@ -271,7 +271,7 @@ export const logic = {
 
         target.modified_at = now;
         if (target.week) target.week.modified_at = now;
-        utils.save(db, backup.auto);
+        if (!utils.save(db, backup.auto,true)) throw new Error('No se ha podido guardar la sesión');
         setDb(db);
         return { weekId, sessionId, createdWeek };
     },
@@ -733,6 +733,7 @@ export const logic = {
         if (!ex) throw new Error('Ejercicio no encontrado');
         const s = await logic.getSession(wId, sId);
         if (!s) throw new Error('Sesión no encontrada');
+        if (s.session_completion?.status==='completed') throw new Error('Reabre la sesión para cambiar de equipo.');
         const { getDb, setDb } = await getLogicDeps();
         const db = getDb();
         if (!db.catalogs) db.catalogs = { exercises: {}, machines: {} };
@@ -769,7 +770,18 @@ export const logic = {
         ));
         if (collision) throw new Error('Ya existe esa variante en la sesión; no se han cambiado las series');
 
-        if (metadata.exercise_id !== ex.exercise_id) ex.original_variant ||= buildVariantKeyForExercise(ex,db.catalogs);
+        const rawCatalog={machines:db.catalogs?.machines};
+        const before=buildVariantKeyForExercise(ex,rawCatalog);
+        if (metadata.exercise_id !== before) {
+            ex.original_variant ||= before;
+            for (const set of ex.execution?.sets || []) {
+                if (set.reps>0 && !set.variant) {
+                    set.variant=before;
+                    set.equipment_id=currentMachine.key;
+                    set.equipment_name=currentMachine.name;
+                }
+            }
+        }
         Object.assign(ex, metadata);
         ex.recommendations = validate.string(values.recommendations, 500, 'recommendations', ex.recommendations || '');
         ex.modified_at = utils.isoNow();
@@ -777,7 +789,7 @@ export const logic = {
         utils.save(db, backup.auto);
         setDb(db);
         const { ui } = await import('./ui.js');
-        ui.render();
+        if (!values.quickSwitch) ui.render();
         ui.toast('✓ Ejercicio actualizado');
         return ex.exercise_id;
     },

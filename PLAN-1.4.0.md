@@ -1,6 +1,6 @@
 # Strength Tracker 1.4.0 · Del entrenamiento al siguiente plan
 
-**Propuesta del 20 de diciembre de 2026.** La base es la 1.3.0 publicada en prueba interna. Este documento define trabajo pendiente. La aplicación seguirá funcionando sin conexión y la progresión seguirá siendo la del plan importado.
+**Estado a 20 de diciembre de 2026.** Bloques 1 a 5 implementados sobre 1.3.0. El bloque 6 se reserva para una entrega posterior. Las copias a Drive se guardan desde el selector de documentos de Android. Falta validar en dos dispositivos reales la actualización, la transferencia del archivo y su recuperación. La [guía de uso](README.md) explica las opciones de la nueva versión.
 
 ## Orden de entrega propuesto
 
@@ -44,7 +44,7 @@ Ampliar [Progreso](www/js/progress.js) y [Análisis](www/js/analytics.js) con un
 
 ## 4. Ampliar la biblioteca sin multiplicar duplicados
 
-**Primera mejora implementada en local.** Selector con búsqueda y filas de varias líneas al agrupar variantes, vincular referencias importadas y elegir máquina en una sesión. El nombre tiene prioridad visual sobre el identificador. Al agrupar se muestran primero las variantes del mismo ejercicio, con el número de sesiones y una confirmación antes de guardar. Pendiente de prueba en Android real y publicación.
+**Selector de máquinas.** Selector con búsqueda y filas de varias líneas al agrupar variantes, vincular referencias importadas y elegir máquina en una sesión. El nombre tiene prioridad visual sobre el identificador. Al agrupar se muestran primero las variantes del mismo ejercicio, con el número de sesiones y una confirmación antes de guardar. Pendiente de prueba en Android real.
 
 - En la [importación](www/js/libraryExchange.js), ofrecer **Recordar equivalencia** al vincular un nombre desconocido. Guardar la decisión solo al confirmar la importación. Permitir consultarla y eliminarla desde la ficha.
 - Sugerir coincidencias por nombre, alias, fabricante y modelo. Ante dos candidatos, pedir una elección. Conservar la agrupación reversible de historiales.

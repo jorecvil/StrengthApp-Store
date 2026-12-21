@@ -263,7 +263,8 @@ export const validate = {
             if (rawExercises.length > 50) throw new Error('El día contiene demasiados ejercicios (máximo 50)'); // [AUD26-1/F-9]
             const instanceIds = new Set();
             const cleanExercises = rawExercises.map((e, eIdx) => {
-                const rawExId = validate.id(e.exercise_id, 'exercise_id');
+                const rawExId = typeof e.exercise_id==='string' && /^[a-zA-Z0-9_]{1,64}-[a-zA-Z0-9_]{1,64}$/.test(e.exercise_id)
+                    ? e.exercise_id : validate.id(e.exercise_id, 'exercise_id');
                 const baseId = normalizeExerciseId(rawExId);
                 let exId = baseId;
                 let suffix = 2;
@@ -346,6 +347,10 @@ export const validate = {
 
                     return {
                         set_index: stIdx,
+                        ...(st.drop===true?{drop:true}:{}),
+                        ...(typeof st.variant==='string' && /^[a-zA-Z0-9_-]{1,200}$/.test(st.variant) && !Object.hasOwn(Object.prototype,st.variant) ? {
+                            variant:st.variant,equipment_id:validate.string(st.equipment_id,100),equipment_name:validate.string(st.equipment_name,100)
+                        } : {}),
                         ...(Number.isInteger(st.plan_index) && st.plan_index >= 0 && st.plan_index < 50 ? {plan_index:st.plan_index} : {}),
                         reps: reps,
                         load: load,
@@ -360,6 +365,7 @@ export const validate = {
                 const exCompletion = e.completion || {};
                 return {
                     exercise_id: exId,
+                    ...(['A','B','C','D'].includes(e.superset)?{superset:e.superset}:{}),
                     canonical_exercise_id: canonicalExerciseId,
                     ...(machineId && ID_PATTERN.test(machineId) ? {machine_id:validate.string(machineId,64)} : {}),
                     ...(e.pattern ? {pattern:validate.string(e.pattern,50)} : {}),

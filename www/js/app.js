@@ -1,3 +1,5 @@
+import { initTools } from './sync.js';
+import { periodic } from './recovery.js';
 /**
  * ============================================================================
  * STRENGTH TRACKER — PUNTO DE ENTRADA PRINCIPAL
@@ -89,6 +91,8 @@ export const init = async () => {
         }
     } catch (_e) { /* noop */ }
     await ui.render();
+    try { initTools(ui); } catch (e) { console.warn('Integración Android no disponible',e); }
+    periodic().catch(e=>console.warn('Copia programada',e));
     console.log(`%c Strength Tracker v${APP_VERSION}`, 'background: #10b981; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;');
 };
 

@@ -1,3 +1,4 @@
+import { checkpoint, recordImport } from './recovery.js';
 import { checkLimits, mergeLibrary } from './library.js';
 /**
  * ============================================================================
@@ -88,8 +89,9 @@ export const mergeEngine = {
         // vuelco antes de copiar el backup y trabajo sobre la referencia en
         // memoria. utils.load() devolvía una copia de localStorage, y el
         // setDb() posterior destruía los cambios pendientes.
-        utils.flushSave();
-        backup.auto();
+        let beforeImport;
+        try { beforeImport=await checkpoint(); }
+        catch (e) {toastFn('⚠️ '+e.message);return false;}
         await yieldToMain();
 
         const currentData = { ...getDb() };
@@ -100,6 +102,10 @@ export const mergeEngine = {
         const mergedSeasons = { ...currentData.seasons };
         const mergedCatalogs = mergeEngine.mergeCatalogs(currentData.catalogs, importedData.catalogs);
 
+        // A confirmed plan contains a draft of this device's own catalog, including new aliases.
+        if (importedData.planImport && importedData.catalogs?.library) {
+            mergedCatalogs.library=mergeLibrary(importedData.catalogs.library,currentData.catalogs?.library);
+        }
         const incomingSeasons = Object.values(importedData.seasons || {});
         for (let si = 0; si < incomingSeasons.length; si++) {
             const incomingSeason = incomingSeasons[si];
@@ -175,6 +181,7 @@ export const mergeEngine = {
             const state = getState();
             setState({
                 ...state,
+                beforeImport,
                 pendingMergeData: mergedWeeks,
                 pendingMergeSeasons: mergedSeasons,
                 pendingMergeCatalogs: mergedCatalogs,
@@ -196,6 +203,7 @@ export const mergeEngine = {
                 return false;
             }
             setDb(currentData);
+            recordImport(beforeImport);
             toastFn('✓ Datos fusionados sin conflictos');
             const state = getState();
             setState({ ...state, modal: null });
