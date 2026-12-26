@@ -52,7 +52,11 @@ En Ajustes → Pulsómetro puedes buscar dispositivos cercanos y seleccionar un 
 
 Al seleccionar un sensor se activa la lectura de la frecuencia cardíaca durante el entrenamiento. Guardamos en el dispositivo las pulsaciones, los tiempos y su asociación a ejercicios y series para mostrar gráficas, recuperación y comparaciones. La captura se detiene al salir de las vistas de entrenamiento o finalizar la sesión. Puedes entrenar sin usar esta función.
 
-Estos registros se almacenan aparte y se excluyen de la copia de Android, las exportaciones JSON, Drive y Health Connect. El desarrollador no recibe estos datos. En Ajustes → Pulsómetro puedes desvincular el dispositivo para eliminar su identificación y detener la captura automática. Las mediciones se conservan hasta que uses Borrar historial de pulsaciones, borres los datos locales de la aplicación o la desinstales.
+La gráfica y las muestras individuales se almacenan aparte y se excluyen de las copias. La sincronización automática, la copia del sistema Android y Health Connect excluyen las pulsaciones.
+
+Desde la versión 1.7.2 puedes activar en Copias de seguridad la inclusión de resúmenes de pulso al guardar o descargar archivos JSON. Está desactivada inicialmente. Incluye medias y máximos por sesión y ejercicio, pulso al registrar cada serie, máximo estimado y recuperación. Si eliges Drive u otro proveedor, el archivo se guarda en el destino que indiques. Quien tenga acceso al archivo podrá leer estos datos. Puedes restaurarlos en otro Android. Desactivar la opción o borrar los datos locales no elimina los archivos ya exportados.
+
+El desarrollador no recibe estos datos. En Ajustes → Pulsómetro puedes desvincular el dispositivo para eliminar su identificación y detener la captura automática. Las mediciones se conservan hasta que uses Borrar historial de pulsaciones, borres los datos locales de la aplicación o la desinstales.
 
 ## Health Connect en Android
 
