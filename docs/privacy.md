@@ -5,7 +5,7 @@ title: "Strength Tracker - Política de Privacidad"
 
 # Política de Privacidad — Strength Tracker
 
-**Última actualización:** 2026-12-21
+**Última actualización:** 2026-12-26
 
 ## Resumen
 Strength Tracker es una aplicación **offline-first** de gestión de entrenamientos de gimnasio. El desarrollador no recibe tus datos de entrenamiento. Puedes guardar archivos mediante el proveedor que elijas.
@@ -46,6 +46,14 @@ Los archivos JSON contienen sesiones, notas, temporadas, biblioteca, ajustes de 
 
 Usa una carpeta privada. Quien tenga acceso a los archivos podrá leerlos. Si eliges Google Drive, el almacenamiento y la transferencia dependen del servicio de Google. Al compartir resultados con un asistente externo puedes añadir tu perfil deportivo de forma explícita.
 
+## Pulsómetro Bluetooth opcional
+
+En Ajustes → Pulsómetro puedes buscar dispositivos cercanos y seleccionar un sensor. Android 12 o posterior solicita permisos de búsqueda y conexión Bluetooth. Android 9 a 11 requiere permiso de ubicación para detectar dispositivos Bluetooth. La aplicación no determina tu posición. Durante la búsqueda muestra los nombres e identificadores de los dispositivos detectados. Conserva el nombre y la dirección Bluetooth del sensor que elijas para volver a conectarlo.
+
+Al seleccionar un sensor se activa la lectura de la frecuencia cardíaca durante el entrenamiento. Guardamos en el dispositivo las pulsaciones, los tiempos y su asociación a ejercicios y series para mostrar gráficas, recuperación y comparaciones. La captura se detiene al salir de las vistas de entrenamiento o finalizar la sesión. Puedes entrenar sin usar esta función.
+
+Estos registros se almacenan aparte y se excluyen de la copia de Android, las exportaciones JSON, Drive y Health Connect. El desarrollador no recibe estos datos. En Ajustes → Pulsómetro puedes desvincular el dispositivo para eliminar su identificación y detener la captura automática. Las mediciones se conservan hasta que uses Borrar historial de pulsaciones, borres los datos locales de la aplicación o la desinstales.
+
 ## Health Connect en Android
 
 Con tu permiso de escritura, Strength Tracker guarda en Health Connect cada sesión que elijas desde el resumen para que puedas consultarla junto con tu actividad física. En Ajustes puedes activar el envío automático de las próximas sesiones que finalices en este dispositivo. Está desactivado inicialmente.
@@ -68,4 +76,4 @@ Si esta política cambiara, se publicará una versión actualizada en esta misma
 
 ---
 
-*Strength Tracker v1.6.0 — Offline-first strength training tracker.*
+*Strength Tracker v1.7.0 — Offline-first strength training tracker.*
